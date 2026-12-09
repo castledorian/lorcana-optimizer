@@ -7,6 +7,7 @@ import { createDeckBuilderView } from './views/deck-builder.js';
 import { createDeckAnalyzerView } from './views/deck-analyzer.js';
 import metaStore from './core/meta-store.js';
 import { initShell } from './ui/shell.js';
+import { saveDeck, loadDeck } from './core/deck-storage.js';
 import './ui/tilt.js';
 import { initPwa } from './ui/pwa.js';
 
@@ -18,7 +19,12 @@ initPwa();
 
 // Chargement initial des cartes
 cardDB.load(store.language).then(() => {
+    // Restaure le deck enregistré (avant d'afficher, pour que toutes les vues le voient).
+    const saved = loadDeck(cardDB);
+    if (saved) store.currentDeck = saved;
+    store.on('deck-changed', deck => saveDeck(deck || store.currentDeck, cardDB));
     store.emit('data-loaded');
+    store.emit('deck-changed', store.currentDeck);
     // Précharge les autres langues en arrière-plan : changement de langue instantané.
     cardDB.preloadOthers();
     // Charger les données méta (non bloquant)

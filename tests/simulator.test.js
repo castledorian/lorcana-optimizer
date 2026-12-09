@@ -79,3 +79,16 @@ test('simulateGame ignore les cartes inconnues', () => {
     const deck = makeDeck([['A', 4], ['Inconnue', 4]]);
     assert.doesNotThrow(() => simulateGame(deck, db, { rng: createRng(1) }));
 });
+
+import { analyzeDeck } from '../js/analyzers/deck-analyzer.js';
+test("l'analyse ne compte pas le séparateur « • » comme une synergie", () => {
+    const cards = [];
+    for (let i = 0; i < 15; i++) cards.push(card(`S${i}`, { color: 'Amber', subtypesText: 'Storyborn • Héros • Prince', subtypes: undefined }));
+    const db = makeDB(cards);
+    const deck = makeDeck(cards.map(c => [c.fullName, 4]));
+    const a = analyzeDeck(deck, db);
+    const types = a.synergies.map(s => s.type);
+    assert.ok(!types.includes('•'));
+    assert.ok(types.includes('Héros') && types.includes('Prince'));
+    assert.ok(Number.isFinite(a.probInkable) && Number.isFinite(a.probEarlyPlay));
+});

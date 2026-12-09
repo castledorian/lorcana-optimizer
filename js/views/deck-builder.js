@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { showToast } from '../ui/toast.js';
 import { compareCardsBySetDesc } from '../core/playability.js';
 import { createCardPool } from '../components/card-pool.js';
 import { createDeckPanel } from '../components/deck-panel.js';
@@ -60,6 +61,22 @@ export function createDeckBuilderView() {
     mainContainer.appendChild(deckPanel.element);
     container.appendChild(mainContainer);
 
+    // Sur mobile, le deck est sous la liste : un bouton flottant y mène et montre le total.
+    const deckJump = document.createElement('button');
+    deckJump.type = 'button';
+    deckJump.className = 'deck-jump';
+    const updateJump = () => {
+        const total = store.currentDeck ? store.currentDeck.getTotalCards() : 0;
+        deckJump.innerHTML = `Mon deck <strong>${total}</strong>/60`;
+        deckJump.classList.remove('bump');
+        void deckJump.offsetWidth; // relance l'animation
+        deckJump.classList.add('bump');
+    };
+    deckJump.addEventListener('click', () => deckPanel.element.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    container.appendChild(deckJump);
+    updateJump();
+    store.on('deck-changed', updateJump);
+
     // --- Zone d'import (modale) ---
     const importArea = document.createElement('div');
     importArea.style.cssText = 'display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:200; justify-content:center; align-items:center;';
@@ -84,6 +101,7 @@ export function createDeckBuilderView() {
 
     // Gestion de l'import
     importBtn.addEventListener('click', () => {
+        importArea.querySelector('h3').textContent = 'Importer un deck';
         importArea.style.display = 'flex';
         importTextarea.value = '';
         importMessage.textContent = '';
@@ -114,16 +132,22 @@ export function createDeckBuilderView() {
     exportBtn.addEventListener('click', () => {
         const deck = store.currentDeck;
         const text = exportDeckToText(deck);
-        if (text) {
-            navigator.clipboard.writeText(text).then(() => {
-                alert('Deck copié dans le presse-papiers !');
-            }).catch(() => {
-                const win = window.open('', '_blank', 'width=600,height=400');
-                win.document.write('<pre>' + text + '</pre>');
-                win.document.close();
-            });
+        if (!text) {
+            showToast('Le deck est vide.');
+            return;
+        }
+        const fallback = () => {
+            // Copie automatique impossible : on affiche la liste pour la copier à la main.
+            importArea.style.display = 'flex';
+            importArea.querySelector('h3').textContent = 'Exporter le deck (copiez le texte)';
+            const area = importArea.querySelector('#import-textarea');
+            area.value = text;
+            area.select();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('Deck copié dans le presse-papiers')).catch(fallback);
         } else {
-            alert('Le deck est vide.');
+            fallback();
         }
     });
 
@@ -153,6 +177,7 @@ export function createDeckBuilderView() {
 
     const destroy = () => {
         store.off('data-loaded', onDataLoaded);
+        store.off('deck-changed', updateJump);
         clearTimeout(searchTimer);
         if (cardPool && typeof cardPool.destroy === 'function') cardPool.destroy();
         if (deckPanel && typeof deckPanel.destroy === 'function') {

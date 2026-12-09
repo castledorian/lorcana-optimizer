@@ -46,7 +46,6 @@ export function createDeckPanel() {
                     }
                 }
                 store.emit('deck-changed', deck);
-                updateUI();
             });
         });
 
@@ -62,7 +61,6 @@ export function createDeckPanel() {
 
     clearBtn.addEventListener('click', () => {
         store.setDeck(new Deck());
-        updateUI();
     });
 
     // Enregistrer l'écouteur sur le store
