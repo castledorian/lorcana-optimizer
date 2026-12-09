@@ -38,3 +38,18 @@ export function simulateMatches(deckA, deckB, { games = 100, budget = 2500, seed
         step();
     });
 }
+
+/** Tournoi toutes rondes dans un Web Worker : { wins, games } (matrices n×n). */
+export function runTournament(decks, { gamesPerPair = 20, budget = 1500, seed = 1, onProgress } = {}) {
+    return new Promise((resolve, reject) => {
+        let worker;
+        try { worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); }
+        catch (err) { reject(err); return; }
+        worker.onmessage = ({ data }) => {
+            if (data.type === 'progress') onProgress?.(data.done / data.games);
+            else if (data.type === 'tournament-done') { worker.terminate(); resolve({ wins: data.wins, games: data.games }); }
+        };
+        worker.onerror = e => { worker.terminate(); reject(new Error(e.message || 'Erreur du simulateur')); };
+        worker.postMessage({ type: 'tournament', decks, gamesPerPair, budget, seed });
+    });
+}

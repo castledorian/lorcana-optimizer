@@ -1167,3 +1167,30 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor
 @keyframes deck-bump { 50% { transform: scale(1.08); } }
 
 .stat-card { background: var(--slate-600); border: 1px solid rgba(255,255,255,.06); border-radius: var(--radius); padding: 12px 14px; }
+
+/* Bouton d'installation de l'appli */
+.page-head { position: relative; }
+.install-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-top: 14px; padding: 9px 16px;
+    background: var(--gold, #F2B634); color: #0E1424;
+    border: 0; border-radius: 999px; font: 600 14px/1 Inter, sans-serif; cursor: pointer;
+}
+.install-btn[hidden] { display: none; }
+.install-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.install-btn:hover { filter: brightness(1.08); }
+.install-help {
+    position: fixed; inset: 0; z-index: 2100; display: flex; align-items: flex-end; justify-content: center;
+    background: rgba(8, 12, 22, 0.7); padding: 16px;
+}
+.install-help-card {
+    width: min(420px, 100%); background: var(--slate-700, #1C2438); color: #fff;
+    border: 1px solid rgba(242, 182, 52, 0.4); border-radius: 16px; padding: 20px;
+    margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+.install-help-card h2 { margin: 0 0 12px; font-size: 18px; }
+.install-help-card ol { margin: 0 0 16px; padding-left: 20px; line-height: 1.6; }
+.install-help-close {
+    width: 100%; padding: 10px; border: 0; border-radius: 10px;
+    background: #F2B634; color: #0E1424; font-weight: 600; cursor: pointer;
+}
