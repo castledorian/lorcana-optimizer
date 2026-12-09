@@ -6,10 +6,13 @@ import { createCardBrowserView } from './views/card-browser.js';
 import { createDeckBuilderView } from './views/deck-builder.js';
 import { createDeckAnalyzerView } from './views/deck-analyzer.js';
 import metaStore from './core/meta-store.js';
+import { initShell } from './ui/shell.js';
+import './ui/tilt.js';
 
 // Initialisation du store
 store.cardDB = cardDB;
 store.currentDeck = new Deck();
+initShell();
 
 // Chargement initial des cartes
 cardDB.load(store.language).then(() => {
