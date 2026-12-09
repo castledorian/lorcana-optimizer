@@ -111,21 +111,30 @@ export function createDeckBuilderView() {
     importCancelBtn.addEventListener('click', cancelImport);
     importArea.addEventListener('click', (e) => { if (e.target === importArea) cancelImport(); });
 
-    importLoadBtn.addEventListener('click', () => {
-        const text = importTextarea.value;
-        const result = importDeckFromText(text);
+    importLoadBtn.addEventListener('click', async () => {
         if (!store.cardDB || !store.cardDB.ready) {
             importMessage.textContent = 'Base de données non chargée. Veuillez réessayer.';
             return;
         }
-        if (result.unknown.length > 0) {
-            importMessage.textContent = `Cartes non reconnues : ${result.unknown.join(', ')}`;
+        importLoadBtn.disabled = true;
+        importMessage.textContent = 'Import en cours…';
+        let result;
+        try {
+            result = await importDeckFromText(importTextarea.value);
+        } finally {
+            importLoadBtn.disabled = false;
         }
-        // Même avec des inconnues, on charge le reste
+        const notes = [];
+        if (result.unknown.length) notes.push(`Cartes non reconnues : ${result.unknown.join(' ; ')}`);
+        result.ambiguous.forEach(a => notes.push(`« ${a.line} » existe en plusieurs versions : ${a.candidates.join(' / ')}. Précisez la version.`));
+        if (result.corrected.length) notes.push(`Corrigées : ${result.corrected.map(c => `${c.line} → ${c.to}`).join(' ; ')}`);
+        notes.push(...result.warnings);
+        importMessage.textContent = notes.join('\n');
+        importMessage.style.whiteSpace = 'pre-line';
+        if (result.total === 0) return; // rien à charger : on garde le deck actuel
         store.setDeck(result.deck);
-        if (result.unknown.length === 0) {
-            importArea.style.display = 'none';
-        }
+        showToast(`${result.total} cartes importées`);
+        if (notes.length === 0) importArea.style.display = 'none';
     });
 
     // Gestion de l'export

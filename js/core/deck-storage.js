@@ -1,7 +1,7 @@
 // js/core/deck-storage.js
 // Garde le deck en cours dans le navigateur (localStorage) pour le retrouver
 // après un rechargement ou à la réouverture de l'appli installée.
-// Chaque carte est enregistrée avec son extension + numéro, indépendants de la langue.
+// Chaque carte est enregistrée avec son identifiant d'impression, indépendant de la langue.
 import Deck from './deck.js';
 
 const KEY = 'lorcana-current-deck';
@@ -10,7 +10,7 @@ export function saveDeck(deck, cardDB) {
     try {
         const cards = deck.cards.map(({ fullName, quantity }) => {
             const card = cardDB.getCardById(fullName);
-            return { fullName, quantity, print: card ? `${card.setCode}#${card.number}` : null };
+            return { fullName, quantity, print: card ? String(card.id) : null };
         });
         localStorage.setItem(KEY, JSON.stringify({ v: 1, cards }));
     } catch (_) { /* stockage plein ou indisponible : on ignore */ }
