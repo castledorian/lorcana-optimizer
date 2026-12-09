@@ -1,0 +1,36 @@
+{
+  "updated": "2026-07-28",
+  "source": "duels.ink",
+  "archetypes": [
+    {
+      "name": "Ruby/Amethyst",
+      "colors": ["Ruby", "Amethyst"],
+      "globalWinrate": 54.2,
+      "gamesPlayed": 1200
+    },
+    {
+      "name": "Emerald/Steel",
+      "colors": ["Emerald", "Steel"],
+      "globalWinrate": 51.3,
+      "gamesPlayed": 980
+    },
+    {
+      "name": "Amber/Sapphire",
+      "colors": ["Amber", "Sapphire"],
+      "globalWinrate": 49.8,
+      "gamesPlayed": 850
+    },
+    {
+      "name": "Ruby/Sapphire",
+      "colors": ["Ruby", "Sapphire"],
+      "globalWinrate": 52.5,
+      "gamesPlayed": 720
+    },
+    {
+      "name": "Amber/Emerald",
+      "colors": ["Amber", "Emerald"],
+      "globalWinrate": 48.0,
+      "gamesPlayed": 610
+    }
+  ]
+}
