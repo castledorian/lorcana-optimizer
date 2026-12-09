@@ -49,7 +49,16 @@ function sentences(text) {
         }
     }
     flush();
-    return out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
+    const CONTINUATION = /^(put |otherwise|if you do|you may reveal|they |he |she |then |return |those |the rest|and )/i;
+    const merged = [];
+    for (const piece of cleaned) {
+        const prev = merged[merged.length - 1];
+        if (prev && CONTINUATION.test(piece) && !KEYWORD_LINE.test(prev)) merged[merged.length - 1] = `${prev.replace(/\.$/, '')}. ${piece}`;
+        else merged.push(piece);
+    }
+    return merged;
 }
 
 const KEYWORD_ONLY = /^(evasive|rush|bodyguard|ward|reckless|vanish|support)\.?$/i;
@@ -77,6 +86,10 @@ export function parseEffects(card) {
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
         if (/^Boost \d+/i.test(s)) { unparsed.push(raw); continue; }
 
+        // Capacités statiques simples
+        if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
+        if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
+
         // Déclencheur
         let trigger = null;
         let body = s;
@@ -95,20 +108,31 @@ export function parseEffects(card) {
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
 function parseOps(body) {
     const ops = [];
+    // Recherche dans le dessus du deck : « Look at the top N cards… reveal a X card and put it into your hand. Put the rest on the bottom »
+    const look = body.match(/^look at the top (\d+|a|one|two|three|four|five) cards? of your deck\.?\s*(?:you may reveal an? (character|item|action|location|song)? ?card(?: with [^.]*?)?(?: named [^.]*?)? and put it into your hand\.?)?\s*(?:put the rest on the bottom of your deck in any order\.?)?$/i);
+    const loot = body.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i);
+    if (loot) return [{ op: 'loot', n: num(loot[1].toLowerCase()) }];
+    if (look) return [{ op: 'search', n: num(look[1].toLowerCase()) || 1, kind: (look[2] || '').toLowerCase() || null }];
     const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw|gain|deal)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
         const p = part.replace(/^you may\s+/i, m => m); // « may » = choix : on l'exécute si utile
         if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen/i.test(p)) return null;
-        if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
+        if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
         else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
         else if ((m = p.match(/^deal (\d+) damage to chosen (?:opposing )?character$/i))) ops.push({ op: 'damage', n: +m[1], target: 'oppCharacter' });
         else if ((m = p.match(/^banish chosen opposing character$/i))) ops.push({ op: 'banish', target: 'oppCharacter' });
         else if ((m = p.match(/^banish chosen opposing character with (\d+) ¤? ?or less$/i))) ops.push({ op: 'banish', target: 'oppCharacter', maxStrength: +m[1] });
         else if ((m = p.match(/^return chosen opposing character to their player's hand$/i))) ops.push({ op: 'bounce', target: 'oppCharacter' });
-        else if ((m = p.match(/^each opponent discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
+        else if ((m = p.match(/^exert chosen opposing character$/i))) ops.push({ op: 'exert', target: 'oppCharacter' });
+        else if ((m = p.match(/^remove up to (\d+) damage from chosen character$/i))) ops.push({ op: 'heal', n: +m[1] });
+        else if ((m = p.match(/^chosen character gets \+(\d+) ¤ this turn$/i))) ops.push({ op: 'buffStrength', n: +m[1] });
+        else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
         else return null;
     }
     return ops;
@@ -145,6 +169,8 @@ export function toEngineCard(raw) {
         support: !!keywords.support,
         resist: keywords.resist,
         challenger: keywords.challenger,
+        entersExerted: !!keywords.entersExerted,
+        strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
         shift: keywords.shift,
         unparsed,
