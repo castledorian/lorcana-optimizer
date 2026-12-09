@@ -1056,3 +1056,53 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
 
 /* Règle 60-30-10 : les titres de section restent neutres, l'or est réservé aux actions et chiffres clés */
 #app h3[style*="accent-gold"], #app h4[style*="accent-gold"] { color: var(--text) !important; }
+
+/* ---------- Avis de mise à jour (PWA) ---------- */
+.update-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 10px 10px 10px 16px;
+    background: var(--slate-700);
+    color: var(--text);
+    border: 1px solid var(--gold);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    font: 500 14px/1.3 var(--font-sans);
+    animation: update-toast-in .25s ease-out;
+}
+.update-toast-btn {
+    padding: 7px 14px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--gold);
+    color: var(--ink-900);
+    font: 600 13px var(--font-sans);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.update-toast-btn:disabled { opacity: .6; cursor: wait; }
+.update-toast-close {
+    border: 0;
+    background: none;
+    color: var(--text-dim);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 6px;
+}
+.update-toast > span { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 860px) {
+    .update-toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
+}
+@keyframes update-toast-in {
+    from { opacity: 0; transform: translate(-50%, 12px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
