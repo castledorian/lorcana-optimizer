@@ -127,27 +127,34 @@ export function createDeckBuilderView() {
         }
     });
 
-    // Recherche dans le pool
+    // Recherche dans le pool (cartes jouables uniquement, même ordre que la liste)
     const searchInput = cardPool.element.querySelector('input');
     let allCards = [];
+    let searchTimer = null;
     const updatePool = (query = '') => {
         if (!store.cardDB || !store.cardDB.ready) return;
-        const filtered = query ? store.cardDB.searchCards(query) : allCards;
+        const q = query.trim().toLowerCase();
+        const filtered = q ? allCards.filter(c => c.searchText && c.searchText.includes(q)) : allCards;
         cardPool.renderPool(filtered);
     };
     if (searchInput) {
-        searchInput.addEventListener('input', (e) => updatePool(e.target.value));
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => updatePool(e.target.value), 150);
+        });
     }
 
     const onDataLoaded = () => {
         allCards = store.cardDB.cards.filter(c => c.playable !== false).sort(compareCardsBySetDesc);
-        cardPool.renderPool(allCards);
+        updatePool(searchInput ? searchInput.value : '');
     };
     store.on('data-loaded', onDataLoaded);
     if (store.cardDB && store.cardDB.ready) onDataLoaded();
 
     const destroy = () => {
         store.off('data-loaded', onDataLoaded);
+        clearTimeout(searchTimer);
+        if (cardPool && typeof cardPool.destroy === 'function') cardPool.destroy();
         if (deckPanel && typeof deckPanel.destroy === 'function') {
             deckPanel.destroy();
         }

@@ -65,24 +65,33 @@ body {
     color: var(--text);
     min-height: 100vh;
     background-color: var(--ink-900);
-    /* Fond texturé : halos de lumière + motif d'hexagones d'encre */
-    background-image:
-        radial-gradient(1100px 600px at 85% -10%, rgba(242, 182, 52, 0.10), transparent 60%),
-        radial-gradient(900px 700px at -10% 110%, rgba(59, 110, 246, 0.12), transparent 60%),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23ffffff' stroke-opacity='0.035' stroke-width='1'/%3E%3C/svg%3E");
-    background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
 }
 
-/* Grain de papier par-dessus tout le fond */
+/* Fond texturé (halos + hexagones + grain), sur une couche fixe derrière le contenu.
+   Elle est composée une seule fois par le GPU : le défilement ne la redessine pas
+   (plus de background-attachment: fixed ni de mix-blend-mode sur toute la page). */
 body::before {
     content: '';
     position: fixed;
     inset: 0;
+    z-index: -1;
     pointer-events: none;
-    z-index: 0;
-    opacity: 0.09;
-    mix-blend-mode: overlay;
+    transform: translateZ(0);
+    background-color: var(--ink-900);
+    background-image:
+        radial-gradient(1100px 600px at 85% -10%, rgba(242, 182, 52, 0.10), transparent 60%),
+        radial-gradient(900px 700px at -10% 110%, rgba(59, 110, 246, 0.12), transparent 60%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23ffffff' stroke-opacity='0.035' stroke-width='1'/%3E%3C/svg%3E");
+}
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    transform: translateZ(0);
+    opacity: 0.035;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -118,7 +127,6 @@ a { color: var(--gold); }
     padding: 28px 18px 22px;
     background: linear-gradient(180deg, rgba(28, 36, 56, 0.92), rgba(21, 28, 46, 0.92));
     border-right: 1px solid rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(14px);
 }
 
 .sidebar-brand {
@@ -288,8 +296,7 @@ a { color: var(--gold); }
 .header {
     position: relative;
     z-index: 5;
-    background: rgba(28, 36, 56, 0.82);
-    backdrop-filter: blur(14px);
+    background: rgba(28, 36, 56, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
@@ -543,9 +550,8 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
     transform: perspective(900px) translateY(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
     transform-style: preserve-3d;
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease, background 0.3s ease;
-    will-change: transform;
 }
-.is-tilting { transition: transform 0.08s linear, box-shadow 0.3s ease, background 0.3s ease; }
+.is-tilting { will-change: transform; transition: transform 0.08s linear, box-shadow 0.3s ease, background 0.3s ease; }
 
 /* Reflet holographique qui suit le pointeur */
 .card-frame::after,
@@ -1119,3 +1125,17 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
 }
 
 .lang-selector.is-loading { opacity: .6; pointer-events: none; cursor: progress; }
+
+/* ---------- Performance ---------- */
+/* Les cartes hors écran ne sont ni mises en page ni peintes. */
+.card-frame { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+.card-pool-item { content-visibility: auto; contain-intrinsic-size: auto 190px; }
+.card-pool-sentinel { grid-column: 1 / -1; height: 1px; }
+.card-pool-empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-dim); }
+.card-pool-grid { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor: pointer; }
+/* Sur écran tactile : pas d'effet de survol coûteux. */
+@media (hover: none) {
+    .card-frame:hover, .card-pool-item:hover { --lift: 0px; }
+}
