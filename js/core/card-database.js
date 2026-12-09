@@ -143,6 +143,11 @@ class CardDatabase {
         );
     }
 
+    /** Carte de la langue active à partir de « extension#numéro ». */
+    getCardByPrint(key) {
+        return this.byLanguage.get(this.language)?.byPrint.get(key);
+    }
+
     getCardById(id) {
         return this._byName ? this._byName.get(id) : this.cards.find(card => card.fullName === id);
     }

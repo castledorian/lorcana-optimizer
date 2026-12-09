@@ -707,7 +707,7 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
 .modal-image-wrap {
     border-radius: 16px;
     perspective: 1000px;
-    touch-action: none;
+    touch-action: pan-y; /* le doigt peut toujours faire défiler la fiche */
 }
 .modal-image {
     width: 100%;
@@ -1002,7 +1002,7 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
 @media (max-width: 900px) {
     #analyzer-content > div:first-child { grid-template-columns: 1fr !important; }
     .modal-body { grid-template-columns: 1fr; }
-    .modal-image-wrap { max-width: 320px; margin: 0 auto 24px; }
+    .modal-image-wrap { width: 100%; max-width: 320px; margin: 0 auto 24px; justify-self: center; }
 }
 
 @media (max-width: 860px) {
@@ -1139,3 +1139,29 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor
 @media (hover: none) {
     .card-frame:hover, .card-pool-item:hover { --lift: 0px; }
 }
+
+/* ---------- Messages courts et bouton « Mon deck » (mobile) ---------- */
+.app-toast { pointer-events: none; }
+.deck-jump { display: none; }
+@media (max-width: 860px) {
+    .deck-jump {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        position: fixed;
+        right: 14px;
+        bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+        z-index: 900;
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--gold);
+        color: var(--ink-900);
+        font: 600 14px var(--font-sans);
+        box-shadow: 0 8px 20px rgba(3, 6, 14, 0.55);
+        cursor: pointer;
+    }
+    .deck-jump.bump { animation: deck-bump .3s ease; }
+    .app-toast { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes deck-bump { 50% { transform: scale(1.08); } }

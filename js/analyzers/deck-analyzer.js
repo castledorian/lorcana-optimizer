@@ -71,7 +71,10 @@ export function analyzeDeck(deck, cardDB) {
     // Synergies (basées sur les sous‑types)
     const subtypeMap = {};
     cards.forEach(card => {
-        const subtypes = card.subtypesText ? card.subtypesText.split(/\s+/) : (card.subtypes || []);
+        // Liste officielle si disponible, sinon le texte découpé sur les séparateurs « • ».
+        const subtypes = Array.isArray(card.subtypes) && card.subtypes.length
+            ? card.subtypes
+            : String(card.subtypesText || '').split(/\s*[•·]\s*/).filter(Boolean);
         const qty = card.quantity || 0;
         subtypes.forEach(sub => {
             if (!subtypeMap[sub]) subtypeMap[sub] = 0;
