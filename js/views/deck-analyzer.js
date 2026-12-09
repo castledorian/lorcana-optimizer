@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { analyzeDeck } from '../analyzers/deck-analyzer.js';
 import { evaluateCardPerformance } from '../analyzers/card-performance-evaluator.js';
 import { optimizeCopies } from '../optimizer/copy-optimizer.js';
+import { suggestReplacements } from '../optimizer/replacement-suggester.js';
 import metaStore from '../core/meta-store.js';
 
 export function createDeckAnalyzerView() {
@@ -101,6 +102,22 @@ export function createDeckAnalyzerView() {
             </button>
             <div id="opt-results" style="margin-top:16px;"></div>
         `;
+        optSection.insertAdjacentHTML('beforeend', `
+            <h3 style="color:var(--accent-gold); margin:28px 0 12px;">Remplacements suggérés</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">
+                Cherche dans vos encres des cartes plus efficaces que les plus faibles du deck, en tenant compte de la courbe d'encre et de la méta, puis vérifie chaque échange par simulation.
+            </p>
+            <button id="run-replace-btn" class="clear-filters-btn" style="font-size:14px; padding:8px 16px;">
+                🔄 Suggérer des remplacements
+            </button>
+            <div id="replace-results" style="margin-top:16px;"></div>
+        `);
+        const replaceBtn = optSection.querySelector('#run-replace-btn');
+        const replaceResultsDiv = optSection.querySelector('#replace-results');
+        replaceBtn.addEventListener('click', () => {
+            if (isDestroyed || !store.cardDB || !store.cardDB.ready) return;
+            runReplacements(deck, replaceBtn, replaceResultsDiv);
+        });
         const optBtn = optSection.querySelector('#run-optimizer-btn');
         const optResultsDiv = optSection.querySelector('#opt-results');
         if (optBtn) {
@@ -227,6 +244,23 @@ export function createDeckAnalyzerView() {
         }, 50);
     }
 
+    function runReplacements(deck, btn, resultsDiv) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Recherche en cours...';
+        setTimeout(() => {
+            if (isDestroyed) return;
+            try {
+                const suggestions = suggestReplacements(deck, store.cardDB, { metaStore, maxSuggestions: 5, simulations: 300 });
+                resultsDiv.innerHTML = renderReplacements(suggestions);
+            } catch (e) {
+                resultsDiv.innerHTML = '<p style="color:var(--text-muted);">Erreur lors de la recherche de remplacements.</p>';
+                console.error(e);
+            }
+            btn.disabled = false;
+            btn.textContent = '🔄 Relancer la recherche';
+        }, 50);
+    }
+
     // Écouteurs
     const onDeckChanged = update;
     const onDataLoaded = update;
@@ -303,6 +337,28 @@ function renderPerformanceTable(perfMap, deck) {
             <strong>Copies jouées</strong> : nombre moyen d'exemplaires mis en jeu par partie.
         </p>
     `;
+}
+
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function renderReplacements(list) {
+    if (!list || list.length === 0) {
+        return '<p style="color:var(--text-muted);">Aucun remplacement clairement meilleur trouvé dans vos encres.</p>';
+    }
+    const rows = list.map(s => `
+        <tr style="border-top:1px solid var(--border-color);">
+            <td style="padding:8px;">${s.copies} × ${escapeHtml(s.out)}</td>
+            <td style="padding:8px; color:var(--accent-gold); font-weight:600;">→ ${escapeHtml(s.in)}</td>
+            <td style="padding:8px; color:var(--text-muted); font-size:13px;">${s.reasons.map(escapeHtml).join(' · ')}</td>
+        </tr>`).join('');
+    return `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse;">
+        <thead><tr style="text-align:left;"><th style="padding:8px;">Retirer</th><th style="padding:8px;">Ajouter</th><th style="padding:8px;">Pourquoi</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <p style="color:var(--text-muted); font-size:12px; margin-top:8px;">
+            Seules les cartes légales en format Core sont proposées. Le simulateur ne modélise pas les effets des actions et objets : ils sont comparés entre eux uniquement.
+        </p>`;
 }
 
 function renderOptimizationResults(optResults) {
