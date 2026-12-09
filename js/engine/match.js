@@ -1,0 +1,35 @@
+// js/engine/match.js
+// Joue une partie complète entre deux decks avec l'IA des deux côtés.
+import { createGame, createRng, applyAction } from './rules.js';
+import { planTurn, chooseMulligan } from './ai.js';
+
+/**
+ * @param {Object[]} deckA - 60 cartes moteur
+ * @param {Object[]} deckB
+ * @param {Object} [opts] { seed, budget, maxTurns, first }
+ * @returns {{ winner: 0|1|null, reason: string, turns: number, lore: [number, number], truncatedTurns: number }}
+ */
+export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 60, first } = {}) {
+    const r = rng ?? (seed !== undefined ? createRng(seed) : Math.random);
+    const s = createGame(deckA, deckB, { rng: r, first, mulligan: chooseMulligan });
+    let truncatedTurns = 0;
+    let guard = 0;
+    while (s.winner === null && s.turn <= maxTurns && guard++ < maxTurns * 60) {
+        const plan = planTurn(s, { budget });
+        if (plan.truncated) truncatedTurns++;
+        for (const a of plan.actions) {
+            applyAction(s, a);
+            if (s.winner !== null) break;
+        }
+        // Sécurité : la suite choisie se termine toujours par la fin de tour
+        if (s.winner === null && plan.actions[plan.actions.length - 1]?.t !== 'end') applyAction(s, { t: 'end' });
+    }
+    let winner = s.winner;
+    let reason = s.reason;
+    if (winner === null) {
+        // Limite de tours : victoire à la différence de lore, sinon nul
+        reason = 'turn-limit';
+        if (s.p[0].lore !== s.p[1].lore) winner = s.p[0].lore > s.p[1].lore ? 0 : 1;
+    }
+    return { winner, reason, turns: s.turn, lore: [s.p[0].lore, s.p[1].lore], truncatedTurns, first: s.first };
+}

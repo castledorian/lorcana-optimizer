@@ -1,0 +1,286 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toEngineCard, parseEffects } from '../js/engine/cards.js';
+import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf } from '../js/engine/rules.js';
+import { planTurn, evaluate } from '../js/engine/ai.js';
+import { playMatch } from '../js/engine/match.js';
+
+const C = (name, props = {}) => toEngineCard({ fullName: name, name, type: 'Character', cost: 2, inkwell: true, lore: 1, strength: 2, willpower: 3, ...props });
+const filler = () => Array.from({ length: 60 }, (_, i) => C(`F${i % 20}`));
+
+/** Partie vide : on place ensuite les cartes à la main. */
+function game(first = 0) {
+    const s = createGame(filler(), filler(), { rng: createRng(1), first });
+    [0, 1].forEach(i => { s.p[i].hand = []; s.p[i].play = []; s.p[i].inkwell = []; s.p[i].lore = 0; });
+    s.p[s.active].inked = false;
+    return s;
+}
+let id = 1000;
+function put(s, who, card, extra = {}) {
+    const inst = { id: id++, card, damage: 0, exerted: false, dry: true, at: null, stack: [card], tmp: null, ...extra };
+    s.p[who].play.push(inst);
+    return inst;
+}
+function ink(s, who, n) { for (let i = 0; i < n; i++) s.p[who].inkwell.push({ card: C('ink'), ready: true }); }
+const acts = (s, t) => legalActions(s).filter(a => a.t === t);
+
+test('main de départ de 7 cartes, le premier joueur ne pioche pas', () => {
+    const s = createGame(filler(), filler(), { rng: createRng(3), first: 0 });
+    assert.equal(s.p[0].hand.length, 7);
+    assert.equal(s.p[1].hand.length, 7);
+    applyAction(s, { t: 'end' });
+    assert.equal(s.active, 1);
+    assert.equal(s.p[1].hand.length, 8); // le second joueur pioche à son premier tour
+});
+
+test('une seule carte encrée par tour', () => {
+    const s = game();
+    s.p[0].hand = [C('A'), C('B')];
+    assert.ok(acts(s, 'ink').length > 0);
+    applyAction(s, acts(s, 'ink')[0]);
+    assert.equal(acts(s, 'ink').length, 0);
+    assert.equal(s.p[0].inkwell.length, 1);
+});
+
+test('on ne peut pas encrer une carte non encrable', () => {
+    const s = game();
+    s.p[0].hand = [C('X', { inkwell: false })];
+    assert.equal(acts(s, 'ink').length, 0);
+});
+
+test('jouer un personnage coûte son encre, il est mouillé (pas de quête)', () => {
+    const s = game();
+    ink(s, 0, 3);
+    s.p[0].hand = [C('Perso', { cost: 3 })];
+    applyAction(s, acts(s, 'play')[0]);
+    assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 0);
+    assert.equal(acts(s, 'quest').length, 0);
+});
+
+test("pas assez d'encre : la carte n'est pas jouable", () => {
+    const s = game();
+    ink(s, 0, 2);
+    s.p[0].hand = [C('Cher', { cost: 3 })];
+    assert.equal(acts(s, 'play').length, 0);
+});
+
+test('quête : épuise le personnage et marque son lore', () => {
+    const s = game();
+    const c = put(s, 0, C('Q', { lore: 2 }));
+    applyAction(s, acts(s, 'quest')[0]);
+    assert.equal(s.p[0].lore, 2);
+    assert.ok(c.exerted);
+    assert.equal(acts(s, 'quest').length, 0);
+});
+
+test('à 20 lore la partie est gagnée immédiatement', () => {
+    const s = game();
+    s.p[0].lore = 19;
+    put(s, 0, C('Q', { lore: 2 }));
+    applyAction(s, acts(s, 'quest')[0]);
+    assert.equal(s.winner, 0);
+    assert.deepEqual(legalActions(s), []);
+});
+
+test('défi : dégâts simultanés, bannissement si dégâts ≥ volonté', () => {
+    const s = game();
+    const att = put(s, 0, C('Att', { strength: 3, willpower: 4 }));
+    put(s, 1, C('Def', { strength: 2, willpower: 3 }), { exerted: true });
+    applyAction(s, acts(s, 'challenge')[0]);
+    assert.equal(s.p[1].play.length, 0);      // 3 dégâts ≥ 3 volonté : banni
+    assert.equal(s.p[1].discard.length, 1);
+    assert.equal(att.damage, 2);              // a subi 2 en retour
+    assert.equal(s.p[0].play.length, 1);
+});
+
+test('on ne peut défier que des personnages épuisés', () => {
+    const s = game();
+    put(s, 0, C('Att'));
+    put(s, 1, C('Def'), { exerted: false });
+    assert.equal(acts(s, 'challenge').length, 0);
+});
+
+test('Evasive : seul un personnage Evasive peut le défier', () => {
+    const s = game();
+    put(s, 0, C('Att'));
+    put(s, 1, toEngineCard({ fullName: 'Ev', name: 'Ev', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'Evasive (Only characters with Evasive can challenge this character.)' }), { exerted: true });
+    assert.equal(acts(s, 'challenge').length, 0);
+    put(s, 0, toEngineCard({ fullName: 'Ev2', name: 'Ev2', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'Evasive' }));
+    assert.equal(acts(s, 'challenge').length, 1);
+});
+
+test('Bodyguard : un gardien épuisé doit être choisi en premier', () => {
+    const s = game();
+    put(s, 0, C('Att'));
+    const guard = put(s, 1, toEngineCard({ fullName: 'G', name: 'G', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'Bodyguard (This character may enter play exerted.)' }), { exerted: true });
+    put(s, 1, C('Autre'), { exerted: true });
+    const targets = acts(s, 'challenge').map(a => a.target);
+    assert.deepEqual(targets, [guard.id]);
+});
+
+test('Resist réduit les dégâts subis, Challenger augmente la force', () => {
+    const s = game();
+    put(s, 0, toEngineCard({ fullName: 'Ch', name: 'Ch', type: 'Character', cost: 2, strength: 2, willpower: 5, lore: 1, fullText: 'Challenger +3 (While challenging, this character gets +3 ¤.)' }));
+    const d = put(s, 1, toEngineCard({ fullName: 'Rs', name: 'Rs', type: 'Character', cost: 2, strength: 1, willpower: 9, lore: 1, fullText: 'Resist +2 (Damage dealt to this character is reduced by 2.)' }), { exerted: true });
+    applyAction(s, acts(s, 'challenge')[0]);
+    assert.equal(d.damage, 3); // 2 + 3 - 2
+});
+
+test('Rush : peut défier le tour où il est joué', () => {
+    const s = game();
+    put(s, 0, toEngineCard({ fullName: 'Ru', name: 'Ru', type: 'Character', cost: 2, strength: 2, willpower: 2, lore: 1, fullText: 'Rush (This character can challenge the turn it\'s played.)' }), { dry: false });
+    put(s, 1, C('Def'), { exerted: true });
+    assert.equal(acts(s, 'challenge').length, 1);
+    assert.equal(acts(s, 'quest').length, 0);
+});
+
+test('Reckless : ne quête pas et empêche de finir le tour s\'il peut défier', () => {
+    const s = game();
+    put(s, 0, toEngineCard({ fullName: 'Rk', name: 'Rk', type: 'Character', cost: 2, strength: 2, willpower: 2, lore: 3, fullText: 'Reckless (This character can\'t quest and must challenge each turn if able.)' }));
+    assert.equal(acts(s, 'quest').length, 0);
+    assert.equal(acts(s, 'end').length, 1); // aucune cible : on peut finir
+    put(s, 1, C('Def'), { exerted: true });
+    assert.equal(acts(s, 'end').length, 0);
+});
+
+test('Shift : se pose sur un personnage de même nom et garde ses dégâts', () => {
+    const s = game();
+    ink(s, 0, 5);
+    const base = put(s, 0, C('Elsa', { cost: 2 }), { damage: 1, exerted: true });
+    s.p[0].hand = [toEngineCard({ fullName: 'Elsa - Queen', name: 'Elsa', type: 'Character', cost: 8, strength: 4, willpower: 6, lore: 3, fullText: 'Shift 4 ⬡ (You may pay 4 ⬡ to play this on top of one of your characters named Elsa.)' })];
+    const shift = acts(s, 'shift');
+    assert.equal(shift.length, 1);
+    applyAction(s, shift[0]);
+    assert.equal(s.p[0].play.length, 1);
+    assert.equal(base.card.id, 'Elsa - Queen');
+    assert.equal(base.damage, 1);
+    assert.equal(base.stack.length, 2);
+    assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 1);
+});
+
+test('chanson : chantée gratuitement par un personnage sec de coût suffisant', () => {
+    const s = game();
+    const singer = put(s, 0, C('Chanteur', { cost: 3 }));
+    const song = toEngineCard({ fullName: 'Chanson', name: 'Chanson', type: 'Action', cost: 3, subtypes: ['Song'], fullText: 'Draw 2 cards.' });
+    s.p[0].hand = [song];
+    s.p[0].deck = [C('D1'), C('D2'), C('D3')];
+    const sing = acts(s, 'sing');
+    assert.equal(sing.length, 1);
+    applyAction(s, sing[0]);
+    assert.ok(singer.exerted);
+    assert.equal(s.p[0].hand.length, 2);
+    assert.equal(s.p[0].discard.length, 1);
+});
+
+test("chanson : un personnage trop peu coûteux ne peut pas la chanter", () => {
+    const s = game();
+    put(s, 0, C('Petit', { cost: 1 }));
+    s.p[0].hand = [toEngineCard({ fullName: 'Chanson', name: 'Chanson', type: 'Action', cost: 3, subtypes: ['Song'], fullText: '' })];
+    assert.equal(acts(s, 'sing').length, 0);
+});
+
+test('lieu : rapporte son lore au début du tour de son propriétaire', () => {
+    const s = game(0);
+    put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, lore: 2, willpower: 5, moveCost: 1 }));
+    applyAction(s, { t: 'end' });
+    applyAction(s, { t: 'end' });
+    assert.equal(s.p[0].lore, 2);
+});
+
+test('déplacement : coûte le coût de déplacement du lieu', () => {
+    const s = game();
+    ink(s, 0, 2);
+    put(s, 0, C('P'));
+    const loc = put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, lore: 1, willpower: 5, moveCost: 2 }));
+    applyAction(s, acts(s, 'move')[0]);
+    assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 0);
+    assert.equal(s.p[0].play[0].at, loc.id);
+});
+
+test('pioche dans un deck vide : défaite', () => {
+    const s = game(0);
+    s.p[1].deck = [];
+    applyAction(s, { t: 'end' });
+    assert.equal(s.winner, 0);
+    assert.equal(s.reason, 'deck');
+});
+
+test('effets reconnus : pioche, lore, dégâts ciblés', () => {
+    const e = parseEffects({ type: 'Character', fullText: 'When you play this character, draw a card.\nWhenever this character quests, gain 2 lore.' });
+    assert.equal(e.unparsed.length, 0);
+    assert.deepEqual(e.effects.map(x => [x.trigger, x.ops[0].op]), [['play', 'draw'], ['quest', 'lore']]);
+    const d = parseEffects({ type: 'Action', fullText: 'Deal 3 damage to chosen character.' });
+    assert.equal(d.effects.length, 1);
+});
+
+test('texte non reconnu : signalé, jamais ignoré en silence', () => {
+    const c = toEngineCard({ fullName: 'Z', name: 'Z', type: 'Character', cost: 1, fullText: 'Whenever you do something weird, do another weird thing.' });
+    assert.equal(c.complete, false);
+    assert.equal(c.unparsed.length, 1);
+});
+
+test('effet ciblé : dégâts sur le personnage choisi', () => {
+    const s = game();
+    ink(s, 0, 2);
+    const t = put(s, 1, C('Cible', { willpower: 4 }));
+    s.p[0].hand = [toEngineCard({ fullName: 'Boule', name: 'Boule', type: 'Action', cost: 2, fullText: 'Deal 2 damage to chosen opposing character.' })];
+    const play = acts(s, 'play');
+    assert.equal(play.length, 1);
+    assert.equal(play[0].target, t.id);
+    applyAction(s, play[0]);
+    assert.equal(t.damage, 2);
+});
+
+test('Ward : ne peut pas être ciblé par un effet', () => {
+    const s = game();
+    ink(s, 0, 2);
+    put(s, 1, toEngineCard({ fullName: 'Wd', name: 'Wd', type: 'Character', cost: 2, strength: 1, willpower: 3, lore: 1, fullText: 'Ward (Opponents can\'t choose this character except to challenge.)' }));
+    s.p[0].hand = [toEngineCard({ fullName: 'Boule', name: 'Boule', type: 'Action', cost: 2, fullText: 'Deal 2 damage to chosen opposing character.' })];
+    assert.equal(acts(s, 'play')[0].target, null);
+});
+
+test("l'IA joue une victoire immédiate quand elle existe", () => {
+    const s = game();
+    s.p[0].lore = 17;
+    put(s, 0, C('A', { lore: 2 }));
+    put(s, 0, C('B', { lore: 2 }));
+    const plan = planTurn(s);
+    for (const a of plan.actions) applyAction(s, a);
+    assert.equal(s.winner, 0);
+});
+
+test("l'IA défie pour banir un personnage affaibli plutôt que de passer", () => {
+    const s = game();
+    put(s, 0, C('Fort', { strength: 4, willpower: 5 }));
+    put(s, 1, C('Faible', { strength: 1, willpower: 2, lore: 3 }), { exerted: true });
+    const plan = planTurn(s);
+    assert.ok(plan.actions.some(a => a.t === 'challenge'));
+});
+
+test('cloneState ne partage aucune donnée modifiable', () => {
+    const s = game();
+    put(s, 0, C('A'));
+    const c = cloneState(s);
+    c.p[0].play[0].damage = 5;
+    c.p[0].lore = 9;
+    assert.equal(s.p[0].play[0].damage, 0);
+    assert.equal(s.p[0].lore, 0);
+});
+
+test('une partie complète se termine, déterministe pour une graine donnée', () => {
+    const a = playMatch(filler(), filler(), { seed: 5, budget: 800 });
+    const b = playMatch(filler(), filler(), { seed: 5, budget: 800 });
+    assert.deepEqual(a, b);
+    assert.ok(a.turns > 2);
+    assert.ok(['lore', 'deck', 'turn-limit'].includes(a.reason));
+});
+
+test("decks identiques : le premier joueur n'est pas désavantagé (détecte un biais de tour)", () => {
+    let firstWins = 0, n = 24;
+    for (let i = 0; i < n; i++) {
+        const r = playMatch(filler(), filler(), { seed: 100 + i, budget: 600 });
+        if (r.winner === r.first) firstWins++;
+    }
+    // Dans un miroir sans hasard, jouer en premier est un vrai avantage de tempo ; un score bas révélerait un bug de tour.
+    assert.ok(firstWins / n >= 0.4, `premier joueur : ${firstWins}/${n}`);
+});
