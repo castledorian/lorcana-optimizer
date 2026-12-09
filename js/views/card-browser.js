@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { raritySortRank } from '../core/rarity.js';
 import { compareCardsBySetDesc } from '../core/playability.js';
 import { createSearchBar } from '../components/search-bar.js';
 import { createLanguageSelector } from '../components/language-selector.js';
@@ -180,6 +181,9 @@ export function createCardBrowserView() {
 
         if (sortField === 'set') {
             filtered.sort(compareCardsBySetDesc);
+        } else if (sortField === 'rarity') {
+            const dir = sortOrder === 'asc' ? -1 : 1;
+            filtered.sort((a, b) => dir * (raritySortRank(b) - raritySortRank(a)) || compareCardsBySetDesc(a, b));
         } else filtered.sort((a, b) => {
             let valA = sortField === 'name' ? (a.name || '').toLowerCase() : (a.cost || 0);
             let valB = sortField === 'name' ? (b.name || '').toLowerCase() : (b.cost || 0);

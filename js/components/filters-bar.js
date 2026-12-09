@@ -45,6 +45,8 @@ export function createFiltersBar({ onFilterChange }) {
     sortGroup.innerHTML = `<label for="sort">Tri</label>
         <select id="sort">
             <option value="set-desc" selected>${translations[store.language].sortSetDesc}</option>
+            <option value="rarity-desc">${translations[store.language].sortRarityDesc}</option>
+            <option value="rarity-asc">${translations[store.language].sortRarityAsc}</option>
             <option value="name-asc">${translations[store.language].sortNameAsc}</option>
             <option value="name-desc">${translations[store.language].sortNameDesc}</option>
             <option value="cost-asc">${translations[store.language].sortCostAsc}</option>
@@ -237,11 +239,9 @@ export function createFiltersBar({ onFilterChange }) {
         setGroup.querySelector('label').textContent = translations[store.language].filterSetLabel;
         sortGroup.querySelector('label').textContent = 'Tri'; // ou traduire si nécessaire
         const sortSelect = container.querySelector('#sort');
-        sortSelect.options[0].textContent = translations[store.language].sortSetDesc;
-        sortSelect.options[1].textContent = translations[store.language].sortNameAsc;
-        sortSelect.options[2].textContent = translations[store.language].sortNameDesc;
-        sortSelect.options[3].textContent = translations[store.language].sortCostAsc;
-        sortSelect.options[4].textContent = translations[store.language].sortCostDesc;
+        const t = translations[store.language];
+        [t.sortSetDesc, t.sortRarityDesc, t.sortRarityAsc, t.sortNameAsc, t.sortNameDesc, t.sortCostAsc, t.sortCostDesc]
+            .forEach((label, i) => { sortSelect.options[i].textContent = label; });
         container.querySelectorAll('.color-btn').forEach(btn => {
             const color = btn.dataset.color;
             btn.title = translations[store.language].colorNames[color] || color;
