@@ -5,6 +5,8 @@ import { evaluateCardPerformance } from '../analyzers/card-performance-evaluator
 import { optimizeCopies } from '../optimizer/copy-optimizer.js';
 import { suggestReplacements } from '../optimizer/replacement-suggester.js';
 import metaStore from '../core/meta-store.js';
+import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { simulateMatches } from '../engine/simulate.js';
 
 export function createDeckAnalyzerView() {
     const container = document.createElement('div');
@@ -50,6 +52,11 @@ export function createDeckAnalyzerView() {
     simSection.style.marginTop = '40px';
     main.appendChild(simSection);
 
+    const gameSection = document.createElement('div');
+    gameSection.id = 'game-section';
+    gameSection.style.marginTop = '40px';
+    main.appendChild(gameSection);
+
     const optSection = document.createElement('div');
     optSection.id = 'optimization-section';
     optSection.style.marginTop = '40px';
@@ -69,6 +76,7 @@ export function createDeckAnalyzerView() {
         if (!deck) {
             content.innerHTML = '<p style="color:var(--text-muted);">Deck non initialisé.</p>';
             simSection.innerHTML = '';
+            gameSection.innerHTML = '';
             optSection.innerHTML = '';
             metaSection.innerHTML = '';
             return;
@@ -93,6 +101,9 @@ export function createDeckAnalyzerView() {
                 runSimulation(deck, runSimBtn, simResultsDiv);
             });
         }
+
+        // --- Simulateur de parties complètes ---
+        renderGameSection(deck);
 
         // --- Optimisation ---
         optSection.innerHTML = `
@@ -248,6 +259,47 @@ export function createDeckAnalyzerView() {
         }, 50);
     }
 
+    function renderGameSection(deck) {
+        const total = deck.getTotalCards();
+        gameSection.innerHTML = `
+            <h3 style="color:var(--accent-gold); margin-bottom:12px;">Simulateur de parties (règles complètes)</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">
+                Deux joueurs, tour par tour : encrier, jeu des cartes, quêtes, défis (Evasive, Bodyguard, Resist, Challenger, Rush, Reckless, Ward), Shift, chansons, lieux.
+                À chaque tour l'IA explore toutes les suites d'actions possibles et joue la meilleure. Ici, votre deck joue contre lui-même (miroir) : le résultat mesure surtout sa vitesse et sa régularité.
+            </p>
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+                <button id="run-game-btn" class="clear-filters-btn" style="font-size:14px; padding:8px 16px;" ${total < 40 ? 'disabled' : ''}>
+                    ♟️ Simuler 100 parties
+                </button>
+                <span id="game-progress" style="color:var(--text-muted); font-size:13px;">${total < 40 ? 'Il faut au moins 40 cartes.' : ''}</span>
+            </div>
+            <div id="game-results" style="margin-top:16px;"></div>`;
+        const btn = gameSection.querySelector('#run-game-btn');
+        const progress = gameSection.querySelector('#game-progress');
+        const out = gameSection.querySelector('#game-results');
+        btn.addEventListener('click', async () => {
+            if (isDestroyed || !store.cardDB || !store.cardDB.ready) return;
+            btn.disabled = true;
+            out.innerHTML = '';
+            const engineDeck = toEngineDeck(deck.cards, store.cardDB);
+            const fidelity = deckFidelity(engineDeck);
+            try {
+                const stats = await simulateMatches(engineDeck, engineDeck, {
+                    games: 100,
+                    onProgress: ratio => { progress.textContent = `Simulation… ${Math.round(ratio * 100)} %`; }
+                });
+                if (isDestroyed) return;
+                progress.textContent = '';
+                out.innerHTML = renderGameStats(stats, fidelity);
+            } catch (e) {
+                console.error(e);
+                progress.textContent = 'Erreur pendant la simulation.';
+            }
+            btn.disabled = false;
+            btn.textContent = '♟️ Relancer 100 parties';
+        });
+    }
+
     function runReplacements(deck, btn, resultsDiv) {
         btn.disabled = true;
         btn.textContent = '⏳ Recherche en cours...';
@@ -338,6 +390,30 @@ function renderPerformanceTable(perfMap, deck) {
             <strong>Copies jouées</strong> : nombre moyen d'exemplaires mis en jeu par partie.
         </p>
     `;
+}
+
+function renderGameStats(stats, fidelity) {
+    const games = stats.games || 1;
+    const pct = n => `${((n / games) * 100).toFixed(0)} %`;
+    const decided = stats.wins[0] + stats.wins[1];
+    const firstShare = decided ? (stats.byFirst[0] / decided) * 100 : 50;
+    const avgTurns = stats.turns / games / 2; // tours par joueur
+    const fid = Math.round(fidelity.ratio * 100);
+    const fidColor = fid >= 80 ? '#4caf50' : fid >= 50 ? '#ff9800' : '#f44336';
+    const missing = fidelity.incomplete.slice(0, 12).map(c => `<li><strong>${escapeHtml(c.id)}</strong> : ${escapeHtml(c.unparsed.slice(0, 2).join(' / ').slice(0, 140))}</li>`).join('');
+    return `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;">
+            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Parties</div><div style="font-size:24px; font-weight:700;">${stats.games}</div></div>
+            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Victoire du joueur qui commence</div><div style="font-size:24px; font-weight:700;">${firstShare.toFixed(0)} %</div></div>
+            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Durée moyenne</div><div style="font-size:24px; font-weight:700;">${avgTurns.toFixed(1)} tours</div></div>
+            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Lore moyen en fin de partie</div><div style="font-size:24px; font-weight:700;">${(stats.lore[0] / games).toFixed(1)}</div></div>
+        </div>
+        <p style="margin-top:14px; font-size:13px;">
+            Fidélité aux règles : <strong style="color:${fidColor};">${fid} %</strong> des cartes du deck sont entièrement modélisées.
+            ${fid < 100 ? 'Pour les autres, les mots-clés et les statistiques sont appliqués, mais certains effets de texte sont ignorés : le résultat est une estimation.' : ''}
+        </p>
+        ${missing ? `<details style="margin-top:8px; font-size:13px; color:var(--text-muted);"><summary style="cursor:pointer;">Effets non modélisés (${fidelity.incomplete.length} cartes)</summary><ul style="padding-left:20px; margin-top:8px;">${missing}</ul></details>` : ''}
+        ${stats.truncated ? `<p style="color:var(--text-muted); font-size:12px; margin-top:8px;">${stats.truncated} tours ont dépassé le budget d'exploration (meilleur coup trouvé retenu).</p>` : ''}`;
 }
 
 function escapeHtml(str) {
