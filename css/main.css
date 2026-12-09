@@ -1106,3 +1106,14 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
     from { opacity: 0; transform: translate(-50%, 12px); }
     to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+.modal-unplayable {
+    margin: 4px 0 14px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(242, 99, 90, 0.12);
+    border: 1px solid rgba(242, 99, 90, 0.45);
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+}

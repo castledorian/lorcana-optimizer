@@ -139,11 +139,11 @@ export function createDeckBuilderView() {
     }
 
     const onDataLoaded = () => {
-        allCards = store.cardDB.cards;
+        allCards = store.cardDB.cards.filter(c => c.playable !== false);
         cardPool.renderPool(allCards);
     };
     if (store.cardDB && store.cardDB.ready) {
-        allCards = store.cardDB.cards;
+        allCards = store.cardDB.cards.filter(c => c.playable !== false);
         cardPool.renderPool(allCards);
     } else {
         store.on('data-loaded', onDataLoaded);

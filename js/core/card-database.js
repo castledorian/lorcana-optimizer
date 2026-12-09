@@ -1,4 +1,5 @@
 // js/core/card-database.js
+import { markPlayability } from './playability.js';
 class CardDatabase {
     constructor() {
         this.cards = [];
@@ -13,7 +14,7 @@ class CardDatabase {
             const response = await fetch(url);
             if (!response.ok) throw new Error(`Erreur HTTP ${response.status} pour ${url}`);
             const data = await response.json();
-            this.cards = data.cards;
+            this.cards = markPlayability(data.cards);
             this.sets = data.sets;
 
             // Construction d'un index de recherche étendu

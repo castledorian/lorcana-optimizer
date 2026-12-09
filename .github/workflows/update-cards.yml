@@ -1,0 +1,39 @@
+name: Mise à jour des cartes
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'   # chaque lundi à 5 h UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Réécrire les fichiers même si la date de génération est identique'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Télécharger LorcanaJSON
+        run: node scripts/update-cards.mjs ${{ inputs.force && '--force' || '' }}
+      - name: Tests
+        run: npm test
+      - name: Publier sur main
+        run: |
+          if git diff --quiet -- data; then echo "Rien à publier"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Mise à jour automatique des cartes (LorcanaJSON)"
+          git push

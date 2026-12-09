@@ -120,6 +120,8 @@ export function createCardBrowserView() {
 
         let filtered = cards.slice();
         if (selectedSet !== 'all') filtered = filtered.filter(c => c.setCode === selectedSet);
+        // Les cartes injouables (boîtes Illumineer's Quest) n'apparaissent que si on choisit leur extension.
+        else filtered = filtered.filter(c => c.playable !== false);
 
         // Couleurs sélectionnées
         const selectedColors = new Set();
