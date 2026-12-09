@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Met à jour data/{en,fr,de,it}.json depuis LorcanaJSON (https://lorcanajson.org).
 // Utilisé par .github/workflows/update-cards.yml (les runners GitHub ont accès à Internet).
-// Usage : node scripts/update-cards.mjs [--force]
+// Usage : node scripts/update-cards.mjs [--force] [--slim-only]
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -29,6 +29,19 @@ async function download(lang) {
     return JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
 }
 
+// Champs inutilisés par le site : retirés pour diviser la taille des fichiers par ~2
+// (chargement et changement de langue plus rapides, surtout sur mobile).
+const DROP_FIELDS = ['abilities', 'foilTypes', 'fullTextSections', 'artistsNormalized',
+    'allowedInTournamentsFromDate', 'code', 'fullIdentifier', 'reprintedAsIds', 'reprintOfId', 'effects'];
+
+export function slim(data) {
+    (data.cards || []).forEach(card => {
+        DROP_FIELDS.forEach(f => delete card[f]);
+        if (card.images) delete card.images.foilMask;
+    });
+    return data;
+}
+
 function summary(data) {
     const sets = Object.keys(data.sets || {});
     const withCards = new Set((data.cards || []).map(c => c.setCode));
@@ -40,8 +53,15 @@ function summary(data) {
     };
 }
 
+const slimOnly = process.argv.includes('--slim-only');
 let changed = 0;
 for (const lang of LANGS) {
+    if (slimOnly) {
+        const file = path.join(root, 'data', `${lang}.json`);
+        fs.writeFileSync(file, JSON.stringify(slim(JSON.parse(fs.readFileSync(file, 'utf8')))));
+        console.log(`${lang} : allégé.`);
+        continue;
+    }
     const file = path.join(root, 'data', `${lang}.json`);
     const current = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
     let fresh;
@@ -61,7 +81,7 @@ for (const lang of LANGS) {
         console.log(`${lang} : déjà à jour (${after.generatedOn}).`);
         continue;
     }
-    fs.writeFileSync(file, JSON.stringify(fresh));
+    fs.writeFileSync(file, JSON.stringify(slim(fresh)));
     changed++;
     console.log(`${lang} : ${before?.cards ?? 0} → ${after.cards} cartes, dernière extension ${after.latestSetWithCards}, ${after.unplayable} injouables (${after.generatedOn}).`);
 }

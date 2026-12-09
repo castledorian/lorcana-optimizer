@@ -142,12 +142,8 @@ export function createDeckBuilderView() {
         allCards = store.cardDB.cards.filter(c => c.playable !== false);
         cardPool.renderPool(allCards);
     };
-    if (store.cardDB && store.cardDB.ready) {
-        allCards = store.cardDB.cards.filter(c => c.playable !== false);
-        cardPool.renderPool(allCards);
-    } else {
-        store.on('data-loaded', onDataLoaded);
-    }
+    store.on('data-loaded', onDataLoaded);
+    if (store.cardDB && store.cardDB.ready) onDataLoaded();
 
     const destroy = () => {
         store.off('data-loaded', onDataLoaded);

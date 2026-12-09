@@ -1117,3 +1117,5 @@ textarea { padding: 12px; font-family: ui-monospace, 'SFMono-Regular', Menlo, mo
     font-size: 13px;
     font-weight: 600;
 }
+
+.lang-selector.is-loading { opacity: .6; pointer-events: none; cursor: progress; }

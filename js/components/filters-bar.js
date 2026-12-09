@@ -84,6 +84,7 @@ export function createFiltersBar({ onFilterChange }) {
     const setSelect = container.querySelector('#set');
     const populateSets = () => {
         const sets = store.cardDB.sets;
+        const previous = setSelect.value;
         setSelect.innerHTML = `<option value="all">${translations[store.language].allSets}</option>`;
         Object.entries(sets).forEach(([id, set]) => {
             const opt = document.createElement('option');
@@ -91,9 +92,10 @@ export function createFiltersBar({ onFilterChange }) {
             opt.textContent = `${set.number} - ${set.name}`;
             setSelect.appendChild(opt);
         });
+        if (previous && sets[previous]) setSelect.value = previous;
     };
     if (store.cardDB.ready) populateSets();
-    else store.on('data-loaded', populateSets);
+    store.on('data-loaded', populateSets);
 
     // Conteneur des couleurs
     const colorContainer = container.querySelector('#colorButtonsContainer');

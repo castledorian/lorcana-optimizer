@@ -1,50 +1,110 @@
 // js/core/card-database.js
 import { markPlayability } from './playability.js';
+const LANGUAGES = ['fr', 'en', 'de', 'it'];
+
+function buildSearchText(card) {
+    const subtypes = card.subtypesText || (card.subtypes ? card.subtypes.join(' ') : '');
+    const artists = card.artistsText || (card.artists ? card.artists.join(' ') : '');
+    const abilities = card.text || card.textFr || card.fullText || '';
+    return [card.name, card.version, card.fullName, card.simpleName, subtypes, artists,
+        card.story || '', card.flavorText || '', abilities].join(' ').toLowerCase();
+}
+
+/** Clé indépendante de la langue : extension + numéro. */
+const printKey = card => `${card.setCode}#${card.number}`;
+
 class CardDatabase {
     constructor() {
         this.cards = [];
         this.sets = {};
+        this.language = null;
         this.ready = false;
         this.listeners = [];
+        this.byLanguage = new Map();   // langue -> { cards, sets, byName, byPrint }
+        this.pending = new Map();      // langue -> Promise en cours
     }
 
-    async load(language = 'fr') {
+    /** Télécharge et prépare une langue, sans l'activer. */
+    fetchLanguage(language) {
+        if (this.byLanguage.has(language)) return Promise.resolve(this.byLanguage.get(language));
+        if (this.pending.has(language)) return this.pending.get(language);
         const url = `data/${language}.json`;
+        const promise = fetch(url)
+            .then(response => {
+                if (!response.ok) throw new Error(`Erreur HTTP ${response.status} pour ${url}`);
+                return response.json();
+            })
+            .then(data => {
+                const cards = markPlayability(data.cards);
+                const byName = new Map();
+                const byPrint = new Map();
+                cards.forEach(card => {
+                    card.searchText = buildSearchText(card);
+                    if (!byName.has(card.fullName)) byName.set(card.fullName, card);
+                    byPrint.set(printKey(card), card);
+                });
+                const entry = { cards, sets: data.sets, byName, byPrint };
+                this.byLanguage.set(language, entry);
+                return entry;
+            })
+            .finally(() => this.pending.delete(language));
+        this.pending.set(language, promise);
+        return promise;
+    }
+
+    /** Active une langue : immédiat si elle est déjà en mémoire. */
+    async load(language = 'fr') {
         try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`Erreur HTTP ${response.status} pour ${url}`);
-            const data = await response.json();
-            this.cards = markPlayability(data.cards);
-            this.sets = data.sets;
-
-            // Construction d'un index de recherche étendu
-            this.cards.forEach(card => {
-                const subtypes = card.subtypesText || (card.subtypes ? card.subtypes.join(' ') : '');
-                const artists = card.artistsText || (card.artists ? card.artists.join(' ') : '');
-                const story = card.story || '';
-                const flavor = card.flavorText || '';
-                // Capacités : plusieurs variantes possibles selon la source des données
-                const abilities = card.text || card.textFr || card.fullText || '';
-
-                card.searchText = [
-                    card.name,
-                    card.version,
-                    card.fullName,
-                    card.simpleName,
-                    subtypes,
-                    artists,
-                    story,
-                    flavor,
-                    abilities
-                ].join(' ').toLowerCase();
-            });
-
-            this.ready = true;
-            this._notifyListeners();
+            const entry = await this.fetchLanguage(language);
+            this._activate(language, entry);
         } catch (err) {
             console.error('Échec de chargement des cartes :', err);
-            throw new Error(`Impossible de charger les cartes (${url}). Vérifiez que le fichier existe dans le dossier data/.`);
+            throw new Error(`Impossible de charger les cartes (data/${language}.json). Vérifiez que le fichier existe dans le dossier data/.`);
         }
+    }
+
+    isLoaded(language) {
+        return this.byLanguage.has(language);
+    }
+
+    _activate(language, entry) {
+        this.language = language;
+        this.cards = entry.cards;
+        this.sets = entry.sets;
+        this._byName = entry.byName;
+        this.ready = true;
+        this._notifyListeners();
+    }
+
+    /**
+     * Précharge les autres langues pendant les temps morts, une à la fois,
+     * pour que le changement de langue soit instantané.
+     */
+    preloadOthers() {
+        const idle = window.requestIdleCallback || (cb => setTimeout(cb, 300));
+        const queue = LANGUAGES.filter(l => !this.byLanguage.has(l));
+        const next = () => {
+            const lang = queue.shift();
+            if (!lang) return;
+            idle(() => this.fetchLanguage(lang).catch(() => {}).then(next), { timeout: 5000 });
+        };
+        next();
+    }
+
+    /** Traduit un nom de carte d'une langue vers une autre (via extension + numéro). */
+    translateFullName(fullName, fromLang, toLang) {
+        const to = this.byLanguage.get(toLang);
+        if (!to) return fullName;
+        if (to.byName.has(fullName)) return fullName;
+        // Cherche la carte dans la langue d'origine, puis dans toutes les langues chargées
+        // (une carte peut manquer dans une langue, et le deck garder un ancien nom).
+        const sources = [this.byLanguage.get(fromLang), ...this.byLanguage.values()].filter(Boolean);
+        for (const source of sources) {
+            const card = source.byName.get(fullName);
+            const translated = card && to.byPrint.get(printKey(card));
+            if (translated) return translated.fullName;
+        }
+        return fullName;
     }
 
     onReady(callback) {
@@ -74,7 +134,7 @@ class CardDatabase {
     }
 
     getCardById(id) {
-        return this.cards.find(card => card.fullName === id);
+        return this._byName ? this._byName.get(id) : this.cards.find(card => card.fullName === id);
     }
 }
 

@@ -1,8 +1,19 @@
 // js/store.js
+const LANG_KEY = 'lorcana-language';
+const LANGS = ['fr', 'en', 'de', 'it'];
+
+function readLanguage() {
+    try {
+        const saved = localStorage.getItem(LANG_KEY);
+        if (LANGS.includes(saved)) return saved;
+    } catch (_) { /* stockage indisponible */ }
+    return 'fr';
+}
+
 class Store {
     constructor() {
         this.cardDB = null;          // Instance de CardDatabase
-        this.language = 'fr';
+        this.language = readLanguage();
         this.currentDeck = null;     // Instance de Deck
         this.listeners = new Map(); // event -> Set(callback)
     }
@@ -24,6 +35,7 @@ class Store {
 
     setLanguage(lang) {
         this.language = lang;
+        try { localStorage.setItem(LANG_KEY, lang); } catch (_) { /* navigation privée */ }
         this.emit('language-changed', lang);
     }
 

@@ -265,11 +265,8 @@ export function createDeckAnalyzerView() {
     const onDeckChanged = update;
     const onDataLoaded = update;
     store.on('deck-changed', onDeckChanged);
-    if (store.cardDB && store.cardDB.ready) {
-        update();
-    } else {
-        store.on('data-loaded', onDataLoaded);
-    }
+    store.on('data-loaded', onDataLoaded);
+    if (store.cardDB && store.cardDB.ready) update();
     metaStore.onReady(() => {
         if (!isDestroyed) updateMetaSection(store.currentDeck);
     });
