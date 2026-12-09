@@ -4,6 +4,7 @@ class MetaStore {
         this.archetypes = [];
         this.matchups = [];
         this.cardWinrates = [];
+        this.updated = null;
         this.ready = false;
         this.listeners = [];
     }
@@ -16,24 +17,29 @@ class MetaStore {
                 fetch('meta/card_winrates.json')
             ]);
 
-            if (archetypesResp.status === 'fulfilled' && archetypesResp.value.ok) {
-                const data = await archetypesResp.value.json();
-                this.archetypes = data.archetypes || [];
-            }
-            if (matchupsResp.status === 'fulfilled' && matchupsResp.value.ok) {
-                const data = await matchupsResp.value.json();
-                this.matchups = data.matchups || [];
-            }
-            if (cardWinratesResp.status === 'fulfilled' && cardWinratesResp.value.ok) {
-                const data = await cardWinratesResp.value.json();
-                this.cardWinrates = data.cardWinrates || [];
-            }
+            // Les fichiers marqués « sample » contiennent des chiffres fictifs : on les ignore
+            // pour ne jamais présenter de fausses statistiques comme réelles.
+            const read = async (resp, key) => {
+                if (resp.status !== 'fulfilled' || !resp.value.ok) return [];
+                const data = await resp.value.json();
+                if (data.sample === true) return [];
+                if (data.updated) this.updated = this.updated && this.updated > data.updated ? this.updated : data.updated;
+                return data[key] || [];
+            };
+            this.archetypes = await read(archetypesResp, 'archetypes');
+            this.matchups = await read(matchupsResp, 'matchups');
+            this.cardWinrates = await read(cardWinratesResp, 'cardWinrates');
         } catch (err) {
             console.warn('Erreur lors du chargement des données méta :', err);
         } finally {
             this.ready = true;
             this._notifyListeners();
         }
+    }
+
+    /** Vrai s'il existe de vraies données méta (non fictives). */
+    get hasData() {
+        return this.archetypes.length > 0 || this.matchups.length > 0 || this.cardWinrates.length > 0;
     }
 
     onReady(callback) {

@@ -132,6 +132,10 @@ export function createDeckAnalyzerView() {
     }
 
     function updateMetaSection(deck) {
+        if (!metaStore.hasData) {
+            metaSection.innerHTML = '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3><p style="color:var(--text-muted);">Pas encore de statistiques de méta réelles : les chiffres précédemment affichés étaient des exemples fictifs et ont été retirés. Les suggestions de remplacement s\'appuient pour l\'instant sur la courbe d\'encre, les statistiques des cartes et la simulation.</p>';
+            return;
+        }
         const deckColors = getDeckColors(deck);
         if (deckColors.length === 0) {
             metaSection.innerHTML = '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3><p style="color:var(--text-muted);">Ajoutez des cartes pour connaître le winrate de cet archétype.</p>';
