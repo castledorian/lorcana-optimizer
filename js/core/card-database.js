@@ -10,8 +10,11 @@ function buildSearchText(card) {
         card.story || '', card.flavorText || '', abilities].join(' ').toLowerCase();
 }
 
-/** Clé indépendante de la langue : extension + numéro. */
-const printKey = card => `${card.setCode}#${card.number}`;
+/** Ordre chronologique d'une extension (les boîtes de quête comptent comme anciennes). */
+const setOrder = code => (/^\d+$/.test(String(code)) ? parseInt(code, 10) : -1);
+
+/** Clé indépendante de la langue : identifiant de l'impression (extension + numéro ne suffisent pas : les promos les partagent). */
+const printKey = card => String(card.id);
 
 class CardDatabase {
     constructor() {
@@ -38,12 +41,29 @@ class CardDatabase {
                 const cards = markPlayability(data.cards);
                 const byName = new Map();
                 const byPrint = new Map();
+                const bySetNumber = new Map();
+                // Impression « de référence » d'un nom : tirage de base (pas une variante Enchantée /
+                // Épique / Iconique / Spéciale), puis extension la plus récente.
+                const baseCount = code => data.sets?.[code]?.cardCounts?.base ?? Infinity;
+                const preference = card => {
+                    const standard = Number(card.number) <= baseCount(card.setCode) && !/^(special|spécial|spéciale|speziell|speciale)$/i.test(card.rarity || '') ? 0 : 1;
+                    return [standard, -setOrder(card.setCode)];
+                };
                 cards.forEach(card => {
                     card.searchText = buildSearchText(card);
-                    if (!byName.has(card.fullName)) byName.set(card.fullName, card);
+                    const current = byName.get(card.fullName);
+                    if (!current) byName.set(card.fullName, card);
+                    else {
+                        const a = preference(card), b = preference(current);
+                        if (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) byName.set(card.fullName, card);
+                    }
                     byPrint.set(printKey(card), card);
+                    // « extension-numéro » tel qu'écrit dans les listes de deck : le tirage de base prime sur les promos
+                    const sn = `${card.setCode}#${card.number}`;
+                    const known = bySetNumber.get(sn);
+                    if (!known || preference(card)[0] < preference(known)[0]) bySetNumber.set(sn, card);
                 });
-                const entry = { cards, sets: data.sets, byName, byPrint };
+                const entry = { cards, sets: data.sets, byName, byPrint, bySetNumber };
                 this.byLanguage.set(language, entry);
                 return entry;
             })
