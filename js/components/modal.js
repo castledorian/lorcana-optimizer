@@ -42,7 +42,7 @@ export function createModal() {
         const inkable = card.inkwell ? 'Encrable' : 'Non encrable';
 
         modal.querySelector('#modalBody').innerHTML = `
-            <div><img src="${img}" alt="${card.fullName}" class="modal-image"></div>
+            <div class="modal-image-wrap"><img src="${img}" alt="${card.fullName}" class="modal-image"></div>
             <div class="modal-details">
                 <h3>${card.name || ''} ${card.version ? `<span style="font-size:14px;font-weight:normal;color:var(--text-muted)">— ${card.version}</span>` : ''}</h3>
                 <div class="modal-detail-grid">
