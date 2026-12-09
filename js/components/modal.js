@@ -2,6 +2,7 @@
 import { translations } from '../i18n.js';
 import { store } from '../store.js';
 import { unplayableReason } from '../core/playability.js';
+import { cardImgAttrs } from '../ui/card-image.js';
 
 export function createModal() {
     const modal = document.createElement('div');
@@ -33,7 +34,6 @@ export function createModal() {
         const card = currentVariants[i];
         const t = translations[store.language];
         modal.querySelector('#modalTitle').textContent = card.fullName || card.name;
-        const img = card.images?.full || card.images?.thumbnail || '';
         const subtypes = card.subtypesText || (card.subtypes ? card.subtypes.join(' • ') : '-');
         const artists = card.artistsText || (card.artists ? card.artists.join(', ') : '-');
         const flavor = card.flavorText || '';
@@ -44,7 +44,7 @@ export function createModal() {
         const unplayable = unplayableReason(card);
 
         modal.querySelector('#modalBody').innerHTML = `
-            <div class="modal-image-wrap"><img src="${img}" alt="${card.fullName}" class="modal-image"></div>
+            <div class="modal-image-wrap"><img ${cardImgAttrs(card, 'full')} alt="${card.fullName}" class="modal-image"></div>
             <div class="modal-details">
                 <h3>${card.name || ''} ${card.version ? `<span style="font-size:14px;font-weight:normal;color:var(--text-muted)">— ${card.version}</span>` : ''}</h3>
                 ${unplayable ? `<div class="modal-unplayable">${unplayable}</div>` : ''}

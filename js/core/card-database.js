@@ -107,6 +107,16 @@ class CardDatabase {
         return fullName;
     }
 
+    /** Images de la même carte dans les autres langues chargées (anglais en premier). */
+    alternateImages(card) {
+        if (!card) return [];
+        const key = printKey(card);
+        const langs = ['en', ...LANGUAGES].filter((l, i, a) => a.indexOf(l) === i && l !== this.language);
+        return langs
+            .map(l => this.byLanguage.get(l)?.byPrint.get(key)?.images)
+            .filter(Boolean);
+    }
+
     onReady(callback) {
         if (this.ready) callback();
         else this.listeners.push(callback);

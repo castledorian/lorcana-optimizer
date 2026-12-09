@@ -57,7 +57,7 @@ export function createFiltersBar({ onFilterChange }) {
     resetBtn.addEventListener('click', () => {
         container.querySelector('#set').value = 'all';
         container.querySelector('#sort').value = 'name-asc';
-        document.querySelectorAll('.color-btn, .cost-btn, .inkable-btn').forEach(b => b.classList.remove('active'));
+        container.querySelectorAll('.color-btn, .cost-btn, .inkable-btn').forEach(b => b.classList.remove('active'));
         updateColorFilters();
 
         // Réinitialiser les boutons de type

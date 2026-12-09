@@ -1,6 +1,7 @@
 // js/components/deck-panel.js
 import { store } from '../store.js';
 import Deck from '../core/deck.js';
+import { cardImgAttrs } from '../ui/card-image.js';
 
 export function createDeckPanel() {
     const panel = document.createElement('div');
@@ -19,7 +20,7 @@ export function createDeckPanel() {
             if (!card) return '';
             return `
                 <div class="deck-card-item">
-                    <img src="${card.images?.thumbnail || card.images?.full}" alt="${fullName}">
+                    <img ${cardImgAttrs(card)} alt="${fullName}" decoding="async">
                     <div class="deck-card-name">${card.name} ${card.version ? ' - ' + card.version : ''}</div>
                     <div class="deck-card-quantity">
                         <button data-fullname="${fullName}" data-delta="-1">-</button>

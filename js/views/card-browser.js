@@ -110,8 +110,8 @@ export function createCardBrowserView() {
     function applyFiltersAndRender() {
         if (!store.cardDB.ready) return;
         const cards = store.cardDB.cards;
-        const setSelect = document.getElementById('set');
-        const sortSelect = document.getElementById('sort');
+        const setSelect = container.querySelector('#set');
+        const sortSelect = container.querySelector('#sort');
         if (!setSelect || !sortSelect) return;
 
         const selectedSet = setSelect.value || 'all';
@@ -125,11 +125,11 @@ export function createCardBrowserView() {
 
         // Couleurs sélectionnées
         const selectedColors = new Set();
-        document.querySelectorAll('.color-btn.active').forEach(btn => selectedColors.add(btn.dataset.color));
+        container.querySelectorAll('.color-btn.active').forEach(btn => selectedColors.add(btn.dataset.color));
 
         // Récupérer le mode de filtrage couleur
         let colorFilterMode = 'filterTypeAll';
-        const activeTypeBtn = document.querySelector('#colorTypeButtons button.active');
+        const activeTypeBtn = container.querySelector('#colorTypeButtons button.active');
         if (activeTypeBtn) {
             colorFilterMode = activeTypeBtn.dataset.type;
         }
@@ -157,7 +157,7 @@ export function createCardBrowserView() {
 
         // Coûts
         const selectedCosts = new Set();
-        document.querySelectorAll('.cost-btn.active').forEach(btn => selectedCosts.add(btn.dataset.cost));
+        container.querySelectorAll('.cost-btn.active').forEach(btn => selectedCosts.add(btn.dataset.cost));
         if (selectedCosts.size > 0) {
             filtered = filtered.filter(c => {
                 const cost = c.cost || 0;
@@ -168,7 +168,7 @@ export function createCardBrowserView() {
             });
         }
 
-        const onlyInkable = document.querySelector('.inkable-btn.active') !== null;
+        const onlyInkable = container.querySelector('.inkable-btn.active') !== null;
         if (onlyInkable) filtered = filtered.filter(c => c.inkwell === true);
 
         // Recherche textuelle

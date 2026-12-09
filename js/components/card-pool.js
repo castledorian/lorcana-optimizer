@@ -1,6 +1,7 @@
 // js/components/card-pool.js
 import { store } from '../store.js';
 import { createSearchBar } from './search-bar.js';
+import { cardImgAttrs } from '../ui/card-image.js';
 
 export function createCardPool() {
     const container = document.createElement('div');
@@ -17,7 +18,7 @@ export function createCardPool() {
     const renderPool = (cards) => {
         gridContainer.innerHTML = cards.map(card => `
             <div class="card-pool-item" data-fullname="${card.fullName}">
-                <img src="${card.images?.thumbnail || card.images?.full}" alt="${card.fullName}" loading="lazy">
+                <img ${cardImgAttrs(card)} alt="${card.fullName}" loading="lazy" decoding="async">
             </div>
         `).join('');
         gridContainer.querySelectorAll('.card-pool-item').forEach(item => {
