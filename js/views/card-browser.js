@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { compareCardsBySetDesc } from '../core/playability.js';
 import { createSearchBar } from '../components/search-bar.js';
 import { createLanguageSelector } from '../components/language-selector.js';
 import { createFiltersBar } from '../components/filters-bar.js';
@@ -115,7 +116,7 @@ export function createCardBrowserView() {
         if (!setSelect || !sortSelect) return;
 
         const selectedSet = setSelect.value || 'all';
-        const sortValue = sortSelect.value || 'name-asc';
+        const sortValue = sortSelect.value || 'set-desc';
         const [sortField, sortOrder] = sortValue.split('-');
 
         let filtered = cards.slice();
@@ -177,7 +178,9 @@ export function createCardBrowserView() {
             filtered = filtered.filter(c => c.searchText && c.searchText.includes(q));
         }
 
-        filtered.sort((a, b) => {
+        if (sortField === 'set') {
+            filtered.sort(compareCardsBySetDesc);
+        } else filtered.sort((a, b) => {
             let valA = sortField === 'name' ? (a.name || '').toLowerCase() : (a.cost || 0);
             let valB = sortField === 'name' ? (b.name || '').toLowerCase() : (b.cost || 0);
             if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
@@ -195,7 +198,7 @@ export function createCardBrowserView() {
 
         totalCardsEl.textContent = store.cardDB.cards.length;
         displayedCardsEl.textContent = uniqueCardList.length;
-        totalSetsEl.textContent = Object.keys(store.cardDB.sets).length;
+        totalSetsEl.textContent = new Set(store.cardDB.cards.map(c => c.setCode)).size;
 
         currentPage = 1;
         renderPage();
@@ -234,7 +237,7 @@ export function createCardBrowserView() {
     container.init = () => {
         if (store.cardDB.ready) {
             totalCardsEl.textContent = store.cardDB.cards.length;
-            totalSetsEl.textContent = Object.keys(store.cardDB.sets).length;
+            totalSetsEl.textContent = new Set(store.cardDB.cards.map(c => c.setCode)).size;
         }
     };
 

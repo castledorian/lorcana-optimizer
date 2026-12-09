@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { compareCardsBySetDesc } from '../core/playability.js';
 import { createCardPool } from '../components/card-pool.js';
 import { createDeckPanel } from '../components/deck-panel.js';
 import { createLanguageSelector } from '../components/language-selector.js';
@@ -139,7 +140,7 @@ export function createDeckBuilderView() {
     }
 
     const onDataLoaded = () => {
-        allCards = store.cardDB.cards.filter(c => c.playable !== false);
+        allCards = store.cardDB.cards.filter(c => c.playable !== false).sort(compareCardsBySetDesc);
         cardPool.renderPool(allCards);
     };
     store.on('data-loaded', onDataLoaded);

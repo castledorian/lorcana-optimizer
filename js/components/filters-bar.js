@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { compareSetCodesDesc } from '../core/playability.js';
 import { translations, colorOrder, colorSVGDataURIs, costHexSVG, inkwellSVG } from '../i18n.js';
 
 export function createFiltersBar({ onFilterChange }) {
@@ -43,6 +44,7 @@ export function createFiltersBar({ onFilterChange }) {
     sortGroup.className = 'filter-group';
     sortGroup.innerHTML = `<label for="sort">Tri</label>
         <select id="sort">
+            <option value="set-desc" selected>${translations[store.language].sortSetDesc}</option>
             <option value="name-asc">${translations[store.language].sortNameAsc}</option>
             <option value="name-desc">${translations[store.language].sortNameDesc}</option>
             <option value="cost-asc">${translations[store.language].sortCostAsc}</option>
@@ -56,7 +58,7 @@ export function createFiltersBar({ onFilterChange }) {
     resetBtn.textContent = '✕ Réinitialiser';
     resetBtn.addEventListener('click', () => {
         container.querySelector('#set').value = 'all';
-        container.querySelector('#sort').value = 'name-asc';
+        container.querySelector('#sort').value = 'set-desc';
         container.querySelectorAll('.color-btn, .cost-btn, .inkable-btn').forEach(b => b.classList.remove('active'));
         updateColorFilters();
 
@@ -86,7 +88,9 @@ export function createFiltersBar({ onFilterChange }) {
         const sets = store.cardDB.sets;
         const previous = setSelect.value;
         setSelect.innerHTML = `<option value="all">${translations[store.language].allSets}</option>`;
-        Object.entries(sets).forEach(([id, set]) => {
+        // Seules les extensions qui ont déjà des cartes (les annonces futures sont masquées).
+        const withCards = new Set(store.cardDB.cards.map(c => c.setCode));
+        Object.entries(sets).filter(([id]) => withCards.has(id)).sort(([a], [b]) => compareSetCodesDesc(a, b)).forEach(([id, set]) => {
             const opt = document.createElement('option');
             opt.value = id;
             opt.textContent = `${set.number} - ${set.name}`;
@@ -233,10 +237,11 @@ export function createFiltersBar({ onFilterChange }) {
         setGroup.querySelector('label').textContent = translations[store.language].filterSetLabel;
         sortGroup.querySelector('label').textContent = 'Tri'; // ou traduire si nécessaire
         const sortSelect = container.querySelector('#sort');
-        sortSelect.options[0].textContent = translations[store.language].sortNameAsc;
-        sortSelect.options[1].textContent = translations[store.language].sortNameDesc;
-        sortSelect.options[2].textContent = translations[store.language].sortCostAsc;
-        sortSelect.options[3].textContent = translations[store.language].sortCostDesc;
+        sortSelect.options[0].textContent = translations[store.language].sortSetDesc;
+        sortSelect.options[1].textContent = translations[store.language].sortNameAsc;
+        sortSelect.options[2].textContent = translations[store.language].sortNameDesc;
+        sortSelect.options[3].textContent = translations[store.language].sortCostAsc;
+        sortSelect.options[4].textContent = translations[store.language].sortCostDesc;
         container.querySelectorAll('.color-btn').forEach(btn => {
             const color = btn.dataset.color;
             btn.title = translations[store.language].colorNames[color] || color;
