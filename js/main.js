@@ -8,11 +8,13 @@ import { createDeckAnalyzerView } from './views/deck-analyzer.js';
 import metaStore from './core/meta-store.js';
 import { initShell } from './ui/shell.js';
 import './ui/tilt.js';
+import { initPwa } from './ui/pwa.js';
 
 // Initialisation du store
 store.cardDB = cardDB;
 store.currentDeck = new Deck();
 initShell();
+initPwa();
 
 // Chargement initial des cartes
 cardDB.load(store.language).then(() => {
