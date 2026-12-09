@@ -327,7 +327,7 @@ function renderOptimizationResults(optResults) {
         const currentQty = store.currentDeck.cards.find(c => c.fullName === item.fullName)?.quantity || 0;
         const best = item.results.find(r => r.quantity === item.bestQuantity);
         if (!best) continue;
-        const score = (best.avgLore * best.inkStability).toFixed(2);
+        const score = best.score.toFixed(1);
 
         html += `<tr>
             <td>${displayName}</td>
@@ -341,7 +341,7 @@ function renderOptimizationResults(optResults) {
 
     html += `</tbody></table>`;
     html += `<p style="color:var(--text-muted); font-size:12px; margin-top:8px;">
-        Le score est le produit Lore moyen × Stabilité d'encre. La quantité optimale maximise ce score.
+        Score = lore moyen sur 10 tours + ½ lore au tour 6 + bonus de stabilité d'encre (×4). Les parties simulées sont identiques d'une variante à l'autre ; un changement n'est proposé que s'il gagne plus de 1 %.
     </p>`;
     return html;
 }

@@ -7,7 +7,11 @@
  * @returns {number} probabilité (0-1)
  */
 export function hypergeometricAtLeast(N, K, n, k) {
-    if (K <= 0 || n <= 0 || k <= 0) return 1; // cas trivial
+    N = Number(N) || 0; K = Number(K) || 0; n = Number(n) || 0; k = Number(k) || 0;
+    if (k <= 0) return 1;                 // « au moins 0 » est toujours vrai
+    if (N <= 0 || K <= 0 || n <= 0) return 0;
+    K = Math.min(K, N);
+    n = Math.min(n, N);                   // on ne peut pas piocher plus que le deck (évite 0/0 = NaN)
     if (k > n || k > K) return 0;
     let prob = 0;
     // Calcul de la somme pour i allant de k à min(K, n)
@@ -15,7 +19,7 @@ export function hypergeometricAtLeast(N, K, n, k) {
     for (let i = k; i <= maxI; i++) {
         prob += combination(K, i) * combination(N - K, n - i) / combination(N, n);
     }
-    return prob;
+    return Math.min(1, Math.max(0, prob));
 }
 
 function combination(n, k) {

@@ -10,11 +10,11 @@ export function analyzeDeck(deck, cardDB) {
     const cards = deck.cards
         .map(({ fullName, quantity }) => {
             const card = cardDB.getCardById(fullName);
-            return { ...card, quantity };
+            return card ? { ...card, quantity: Number(quantity) || 0 } : null;
         })
-        .filter(c => c !== undefined);
+        .filter(Boolean);
 
-    const totalCards = deck.getTotalCards();
+    const totalCards = cards.reduce((s, c) => s + c.quantity, 0);
     if (totalCards === 0) {
         return {
             totalCards: 0,
