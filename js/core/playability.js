@@ -36,3 +36,8 @@ export function compareSetCodesDesc(a, b) {
     const nb = parseInt(String(b).replace(/\D/g, ''), 10) || 0;
     return nb - na;
 }
+
+/** Cartes : extension la plus récente d'abord, puis numéro croissant dans l'extension. */
+export function compareCardsBySetDesc(a, b) {
+    return compareSetCodesDesc(a.setCode, b.setCode) || (Number(a.number) || 0) - (Number(b.number) || 0);
+}

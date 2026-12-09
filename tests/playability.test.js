@@ -29,3 +29,9 @@ for (const lang of ['en', 'fr', 'de', 'it']) {
         unplayable.forEach(c => assert.ok(!c.color || /^Q/.test(c.setCode), c.fullName));
     });
 }
+
+import { compareCardsBySetDesc } from '../js/core/playability.js';
+test('tri des cartes : extension 14 en tête, numéro croissant', () => {
+    const cards = [{ setCode: '1', number: 5 }, { setCode: '14', number: 2 }, { setCode: '14', number: 1 }, { setCode: 'Q3', number: 1 }];
+    assert.deepEqual(cards.sort(compareCardsBySetDesc).map(c => `${c.setCode}#${c.number}`), ['14#1', '14#2', '1#5', 'Q3#1']);
+});
