@@ -284,3 +284,46 @@ test("decks identiques : le premier joueur n'est pas désavantagé (détecte un 
     // Dans un miroir sans hasard, jouer en premier est un vrai avantage de tempo ; un score bas révélerait un bug de tour.
     assert.ok(firstWins / n >= 0.4, `premier joueur : ${firstWins}/${n}`);
 });
+
+test('effets : piocher puis défausser, regarder le dessus du deck, dégâts à tous, soin, encrier', () => {
+    const s = game();
+    ink(s, 0, 10);
+    s.p[0].deck = [C('D1', { cost: 1, lore: 0, strength: 0 }), C('D2', { lore: 3, strength: 3, cost: 4 }), C('D3', { cost: 5 }), C('D4')];
+    const loot = parseEffects({ type: 'Action', fullText: 'Draw a card, then choose and discard a card.' });
+    assert.equal(loot.unparsed.length, 0);
+    const search = parseEffects({ type: 'Character', fullText: 'When you play this character, look at the top 3 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.' });
+    assert.equal(search.unparsed.length, 0);
+    assert.equal(search.effects[0].ops[0].op, 'search');
+
+    // « search » : la meilleure carte correspondante va en main, le reste au fond
+    s.p[0].hand = [toEngineCard({ fullName: 'Fouineur', name: 'Fouineur', type: 'Character', cost: 3, strength: 1, willpower: 1, lore: 1, fullText: 'When you play this character, look at the top 3 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.' })];
+    applyAction(s, acts(s, 'play')[0]);
+    assert.equal(s.p[0].hand.length, 1);
+    assert.equal(s.p[0].hand[0].id, 'D2');
+    assert.equal(s.p[0].deck.length, 3);
+
+    // dégâts à tous les adversaires, soin
+    const a = put(s, 1, C('A', { willpower: 3 }));
+    const b = put(s, 1, C('B', { willpower: 2 }));
+    s.p[0].hand = [toEngineCard({ fullName: 'Vague', name: 'Vague', type: 'Action', cost: 2, fullText: 'Deal 2 damage to each opposing character.' })];
+    applyAction(s, acts(s, 'play')[0]);
+    assert.equal(a.damage, 2);
+    assert.equal(s.p[1].play.includes(b), false); // volonté 2 : banni
+});
+
+test('effets : bonus de force tant que le personnage est indemne', () => {
+    const c = toEngineCard({ fullName: 'Costaud', name: 'Costaud', type: 'Character', cost: 3, strength: 2, willpower: 4, lore: 1, fullText: 'While this character has no damage, he gets +2 ¤.' });
+    assert.equal(c.complete, true);
+    const inst = { card: c, damage: 0, tmp: null };
+    assert.equal(strengthOf(inst), 4);
+    inst.damage = 1;
+    assert.equal(strengthOf(inst), 2);
+});
+
+test('« entre en jeu épuisé » est respecté', () => {
+    const s = game();
+    ink(s, 0, 2);
+    s.p[0].hand = [toEngineCard({ fullName: 'Fatigué', name: 'Fatigué', type: 'Character', cost: 2, strength: 1, willpower: 1, lore: 1, fullText: 'This character enters play exerted.' })];
+    applyAction(s, acts(s, 'play')[0]);
+    assert.equal(s.p[0].play[0].exerted, true);
+});

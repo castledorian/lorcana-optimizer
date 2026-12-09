@@ -131,7 +131,8 @@ export const isCharacter = i => i.card.type === 'Character';
 export const isLocation = i => i.card.type === 'Location';
 
 export function strengthOf(inst) {
-    return Math.max(0, inst.card.strength + (inst.tmp?.strength || 0));
+    const bonus = inst.card.strengthIfUndamaged && inst.damage === 0 ? inst.card.strengthIfUndamaged : 0;
+    return Math.max(0, inst.card.strength + bonus + (inst.tmp?.strength || 0));
 }
 export function loreOf(inst) {
     return Math.max(0, inst.card.lore + (inst.tmp?.lore || 0));
@@ -176,6 +177,56 @@ function runOps(s, who, ops, targetId) {
             case 'oppDiscard': {
                 const o = s.p[opp(who)];
                 for (let k = 0; k < op.n && o.hand.length; k++) o.discard.push(o.hand.splice(Math.floor(s.rng() * o.hand.length), 1)[0]);
+                break;
+            }
+            case 'loot': {
+                draw(s, who, op.n);
+                const pl = s.p[who];
+                if (pl.hand.length) {
+                    // On défausse la carte la moins utile : non encrable et chère d'abord, sinon la moins chère
+                    const score = c => (c.inkable ? 10 : 0) + (c.type === 'Character' ? c.lore * 2 + c.strength : 3) - c.cost * 0.3;
+                    const worst = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a));
+                    pl.hand.splice(pl.hand.indexOf(worst), 1);
+                    pl.discard.push(worst);
+                }
+                break;
+            }
+            case 'search': {
+                const pl = s.p[who];
+                const top = pl.deck.splice(0, op.n);
+                const wanted = c => !op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind);
+                const pool = top.filter(wanted);
+                if (pool.length) {
+                    const best = pool.reduce((a, b) => ((b.lore + b.strength + b.cost) > (a.lore + a.strength + a.cost) ? b : a));
+                    top.splice(top.indexOf(best), 1);
+                    pl.hand.push(best);
+                }
+                pl.deck.push(...top); // le reste au fond du deck
+                break;
+            }
+            case 'damageAll': {
+                for (const t of s.p[opp(who)].play.filter(isCharacter)) damage(s, opp(who), t, op.n);
+                break;
+            }
+            case 'heal': {
+                const mine = s.p[who].play.filter(i => isCharacter(i) && i.damage > 0).sort((a, b) => b.damage - a.damage)[0];
+                if (mine) mine.damage = Math.max(0, mine.damage - op.n);
+                break;
+            }
+            case 'buffStrength': {
+                const mine = s.p[who].play.filter(i => isCharacter(i) && !i.exerted).sort((a, b) => b.card.strength - a.card.strength)[0]
+                    || s.p[who].play.filter(isCharacter)[0];
+                if (mine) mine.tmp = { ...(mine.tmp || {}), strength: (mine.tmp?.strength || 0) + op.n };
+                break;
+            }
+            case 'ramp': {
+                const pl = s.p[who];
+                for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: false });
+                break;
+            }
+            case 'exert': {
+                const t = targetId != null ? findInst(s, opp(who), targetId) : null;
+                if (t) t.exerted = true;
                 break;
             }
             case 'damage': case 'banish': case 'bounce': {
@@ -324,7 +375,7 @@ function putIntoPlay(s, who, card, { exerted = false, shiftOn = null } = {}) {
         shiftOn.stack.push(card);
         return shiftOn;
     }
-    const inst = newInst(s, card, exerted);
+    const inst = newInst(s, card, exerted || card.entersExerted);
     if (card.type === 'Item' || card.type === 'Location') inst.dry = true;
     pl.play.push(inst);
     return inst;
