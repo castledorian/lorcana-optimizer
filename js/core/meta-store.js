@@ -69,8 +69,9 @@ class MetaStore {
     /**
      * Retourne le winrate d'une carte spécifique.
      */
-    getCardWinrate(fullName) {
-        const entry = this.cardWinrates.find(c => c.fullName === fullName);
+    getCardWinrate(fullName, id) {
+        const entry = this.cardWinrates.find(c =>
+            (id !== undefined && c.id !== undefined && c.id === id) || c.fullName === fullName);
         return entry ? entry.winrate : null;
     }
 }
