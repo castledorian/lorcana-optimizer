@@ -42,6 +42,7 @@ const SHELL = [
     'js/i18n.js',
     'js/main.js',
     'js/optimizer/copy-optimizer.js',
+    'js/optimizer/meta-deck.js',
     'js/optimizer/replacement-suggester.js',
     'js/router.js',
     'js/simulation/game-simulator.js',
