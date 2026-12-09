@@ -28,6 +28,14 @@ function reset(el) {
 }
 
 let current = null;
+let pending = null;   // dernière position du pointeur, appliquée à la prochaine image
+let frame = 0;
+
+function flush() {
+    frame = 0;
+    if (pending && pending.el === current) apply(pending.el, pending.x, pending.y);
+    pending = null;
+}
 
 document.addEventListener('pointermove', (e) => {
     if (reduceMotion.matches) return;
@@ -37,7 +45,9 @@ document.addEventListener('pointermove', (e) => {
     // Sur écran tactile, on n'incline que pendant un appui (glisser le doigt sur la carte).
     if (e.pointerType === 'touch' && e.buttons === 0) return;
     current = el;
-    apply(el, e.clientX, e.clientY);
+    // Une seule mise à jour par image affichée, quelle que soit la fréquence de la souris.
+    pending = { el, x: e.clientX, y: e.clientY };
+    if (!frame) frame = requestAnimationFrame(flush);
 }, { passive: true });
 
 const release = () => { if (current) { reset(current); current = null; } };
