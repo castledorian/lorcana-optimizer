@@ -223,11 +223,8 @@ export function createCardBrowserView() {
     }
 
     const onDataLoaded = () => { applyFiltersAndRender(); };
-    if (store.cardDB.ready) {
-        applyFiltersAndRender();
-    } else {
-        store.on('data-loaded', onDataLoaded);
-    }
+    store.on('data-loaded', onDataLoaded);
+    if (store.cardDB.ready) applyFiltersAndRender();
 
     const destroy = () => {
         store.off('data-loaded', onDataLoaded);

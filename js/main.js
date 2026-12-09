@@ -19,6 +19,8 @@ initPwa();
 // Chargement initial des cartes
 cardDB.load(store.language).then(() => {
     store.emit('data-loaded');
+    // Précharge les autres langues en arrière-plan : changement de langue instantané.
+    cardDB.preloadOthers();
     // Charger les données méta (non bloquant)
     metaStore.load().then(() => {
         store.emit('meta-loaded');
