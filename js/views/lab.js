@@ -4,6 +4,8 @@ import { showToast } from '../ui/toast.js';
 import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { loadCollection, saveCollection, mergeCollection, missingFor, rankDecks } from '../lab/collection.js';
+import { importDeckFromText } from '../core/deck-io.js';
 import { listVersions, saveVersion, deleteVersion, diffCards } from '../lab/versions.js';
 import { shareUrl } from '../lab/share.js';
 import Deck from '../core/deck.js';
@@ -36,6 +38,7 @@ export function createLabView() {
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
+        { id: 'collection', label: 'Ma collection', render: renderCollection },
         { id: 'versions', label: 'Versions du deck', render: renderVersions },
         { id: 'replay', label: 'Rejouer une partie', render: renderReplay },
         { id: 'contrib', label: 'Contribution des cartes', render: renderContrib },
@@ -55,7 +58,7 @@ export function createLabView() {
         const deck = store.currentDeck;
         const ready = store.cardDB && store.cardDB.ready;
         if (!ready) { body.innerHTML = '<p style="color:var(--text-muted);">Chargement des cartes…</p>'; return; }
-        if (!deck || deck.getTotalCards() < 40) { body.innerHTML = '<p style="color:var(--text-muted);">Construisez un deck d’au moins 40 cartes dans le Deck Builder (ou chargez un deck méta depuis l’onglet Analyse) pour utiliser le laboratoire.</p>'; return; }
+        if (!deck || (deck.getTotalCards() < 40 && current !== 'collection' && current !== 'versions')) { body.innerHTML = '<p style="color:var(--text-muted);">Construisez un deck d’au moins 40 cartes dans le Deck Builder (ou chargez un deck méta depuis l’onglet Analyse) pour utiliser le laboratoire.</p>'; return; }
         if (!metaStore.hasDecks) { body.innerHTML = '<p style="color:var(--text-muted);">Aucun deck méta réel disponible (meta/decks.json).</p>'; return; }
         TABS.find(t => t.id === current).render(deck);
     }
@@ -157,6 +160,43 @@ export function createLabView() {
             } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
+    }
+
+    // ---------- Ma collection ----------
+    function renderCollection(deck) {
+        const db = store.cardDB;
+        const toEn = cards => cards.map(c => ({ fullName: db.translateFullName(c.fullName, db.language, 'en'), quantity: c.quantity }));
+        const draw = (msg = '') => {
+            const owned = loadCollection();
+            const kinds = Object.keys(owned).length, copies = Object.values(owned).reduce((s, n) => s + n, 0);
+            const mine = missingFor(toEn(deck.cards), owned);
+            const ranked = rankDecks(metaStore.decks, owned).slice(0, 12);
+            const nm = n => esc(db.translateFullName(n, 'en', db.language));
+            const miss = m => m.missing.length ? `<details style="font-size:13px;"><summary style="cursor:pointer; color:var(--text-muted);">voir les ${m.missingTotal} cartes manquantes</summary><ul style="margin:4px 0 0 18px;">${m.missing.map(x => `<li>${x.quantity} × ${nm(x.fullName)}</li>`).join('')}</ul></details>` : '';
+            body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Ma collection</h3>
+                <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Collez votre collection (une carte par ligne : « 4 Nom de la carte », comme l’export de duels.ink) ou ajoutez le deck en cours. Le site dit ensuite combien de cartes il vous manque pour chaque deck méta. Elle reste dans ce navigateur.</p>
+                <textarea id="col-text" rows="5" placeholder="4 Elsa - Snow Queen&#10;3 Mickey Mouse - Brave Little Tailor" style="width:100%; max-width:560px;"></textarea>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px;">
+                    <button id="col-add" type="button" ${BTN}>➕ Ajouter</button>
+                    <button id="col-replace" type="button" ${BTN}>♻️ Remplacer ma collection</button>
+                    <button id="col-deck" type="button" ${BTN}>🃏 Ajouter le deck en cours</button>
+                    <button id="col-clear" type="button" ${BTN}>🗑️ Vider</button></div>
+                <p style="font-size:13px; color:var(--text-muted);">${msg || `Collection : ${kinds} cartes différentes, ${copies} exemplaires.`}</p>
+                ${kinds ? `<h4 style="color:var(--accent-gold); margin:16px 0 4px;">Deck en cours</h4><p>${mine.missingTotal === 0 ? '✅ Vous avez toutes les cartes.' : `Il vous manque <strong>${mine.missingTotal}</strong> cartes sur ${mine.total}.`}</p>${miss(mine)}
+                <h4 style="color:var(--accent-gold); margin:16px 0 4px;">Decks méta les plus proches de votre collection</h4>
+                <table style="width:100%; border-collapse:collapse; font-size:14px;"><tbody>${ranked.map((r, i) => `<tr><td style="padding:4px 0; vertical-align:top;"><strong>${esc(r.deck.archetype)}</strong> <span style="color:var(--text-muted); font-size:12px;">${r.deck.winrate != null ? r.deck.winrate + ' % de victoires' : ''}</span>${miss(r)}</td><td style="text-align:right; vertical-align:top; white-space:nowrap;">${r.missingTotal === 0 ? '✅ complet' : `${r.missingTotal} manquantes (${Math.round(r.ratio * 100)} %)`}</td></tr>`).join('')}</tbody></table>` : ''}`;
+            const text = () => body.querySelector('#col-text').value;
+            const doImport = async replace => {
+                const r = await importDeckFromText(text(), db);
+                saveCollection(mergeCollection(loadCollection(), toEn(r.deck.cards), { replace }));
+                draw(`${r.deck.getTotalCards()} exemplaires lus${r.unknown.length ? `, ${r.unknown.length} ligne(s) non reconnue(s) : ${esc(r.unknown.slice(0, 5).join(', '))}` : ''}.`);
+            };
+            body.querySelector('#col-add').addEventListener('click', () => doImport(false));
+            body.querySelector('#col-replace').addEventListener('click', () => doImport(true));
+            body.querySelector('#col-deck').addEventListener('click', () => { saveCollection(mergeCollection(loadCollection(), toEn(deck.cards))); draw('Deck en cours ajouté.'); });
+            body.querySelector('#col-clear').addEventListener('click', () => { saveCollection({}); draw('Collection vidée.'); });
+        };
+        draw();
     }
 
     // ---------- Versions du deck ----------
