@@ -1899,3 +1899,14 @@ test('lot 87 : événements « un personnage adverse défie » et « un de vos p
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === def.id));
     assert.equal(att.damage, 1 + 1);
 });
+
+test('lot 88 : Source of the Vine (lore sauf si l\'adversaire paie)', () => {
+    const v = C('Vine', { type: 'Item', fullText: 'Whenever an opposing character quests, you gain 1 lore unless their player pays 1 ⬡.' });
+    assert.equal(v.complete, true, JSON.stringify(v.unparsed));
+    for (const [inkN, expectLore] of [[0, 1], [2, 0]]) {
+        const s = game(); put(s, 0, v); s.active = 1; ink(s, 1, inkN);
+        const q = put(s, 1, C('Q')); q.dry = true;
+        applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === q.id));
+        assert.equal(s.p[0].lore, expectLore);
+    }
+});

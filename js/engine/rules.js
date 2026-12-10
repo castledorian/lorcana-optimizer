@@ -630,6 +630,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'healSubj': { const sub = s.evSubject; if (sub) { const had = sub.damage; sub.damage = Math.max(0, sub.damage - op.n); if (had > sub.damage) s.p[who].healed = (s.p[who].healed || 0) + 1; } break; }
             case 'grantSubj': { const sub = s.evSubject; if (sub) { const slot = op.duration === 'next' ? 'ext' : 'tmp'; const cur = sub[slot] || (slot === 'ext' ? { until: who } : {}); cur.kw = { ...(cur.kw || {}), [op.kw]: true }; sub[slot] = cur; } break; }
             case 'damageSubj': { const sub = s.evSubject; if (sub) damage(s, s.p[0].play.includes(sub) ? 0 : 1, sub, op.n); break; }
+            case 'loreUnlessPay': { const o = s.p[opp(who)]; if (readyInk(o) >= op.cost) payInk(o, op.cost); else addLore(s, who, op.n); break; }   // l'adversaire paie s'il le peut
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -1292,6 +1293,7 @@ export function applyAction(s, a) {
             pl.quests = (pl.quests || 0) + 1;
             triggerEffects(s, who, inst.card, 'quest', null, inst);
             fireEvent(s, who, 'allyQuest', inst);
+            fireEvent(s, opp(who), 'oppQuest', inst, who);
             break;
         }
         case 'challenge': {
