@@ -106,10 +106,12 @@ export function parseEffects(card) {
         // Déclencheur
         const triggers = [];
         let body = s;
+        let ev = null, eventMeta = null;
         if (card.type === 'Action') triggers.push('play');
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
+        else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
@@ -131,7 +133,7 @@ export function parseEffects(card) {
 
         const ops = parseOps(body);
         if (cond?.underAtLeast) keywords.usesUnder = true;
-        if (ops) for (const trigger of triggers) effects.push(cond ? { trigger, cond, ops } : { trigger, ops });
+        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn } : {}), ops });
         else unparsed.push(raw);
     }
     return { effects, unparsed, keywords, statics, abilities };
@@ -148,11 +150,14 @@ function parseStatic(s) {
     let subject = 'self';
     if ((m = rest.match(/^(?:This character|he|she|it|they) (.*)$/i))) rest = m[1];
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
+    else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
+    else if ((m = rest.match(/^Your (?:other )?(\w+) characters (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[1])) { rest = `${m[2]} ${m[3]}`; subject = 'trait'; var staticTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
-    if (subject !== 'self' && !cond) return null;
     if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
     const out = { cond, scope: subject, kw: {} };
+    if (typeof staticName !== 'undefined') out.named = staticName;
+    if (typeof staticTrait !== 'undefined') out.trait = staticTrait;
     let any = false;
     for (const piece of rest.split(/\s+and\s+/i)) {
         let k;
@@ -166,6 +171,31 @@ function parseStatic(s) {
     return any ? out : null;
 }
 
+/** « Whenever one of your characters quests, … » → { trigger, filter, once, myTurn, body }, ou null. */
+function parseEvent(s) {
+    let text = s, once = false, myTurn = false, m;
+    if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; text = m[1]; }
+    if ((m = text.match(/^During your turn,\s*(.*)$/i))) { myTurn = true; text = m[1]; }
+    if (!(m = text.match(/^(?:When|Whenever) (.+?)[,:]\s*(.*)$/i))) return null;
+    const phrase = m[1], body = m[2];
+    const who = '^one of your (other )?(?:(\\w+) )?characters? ';
+    const tests = [
+        [new RegExp(who + 'quests$', 'i'), 'allyQuest'],
+        [new RegExp(who + 'challenges another character$', 'i'), 'allyChallenge'],
+        [new RegExp(who + 'banishes another character in a challenge$', 'i'), 'allyBanishChallenge'],
+        [new RegExp(who + 'is banished$', 'i'), 'allyBanished']
+    ];
+    for (const [re, trigger] of tests) {
+        const k = phrase.match(re);
+        if (!k) continue;
+        const trait = k[2] && !/^(of|your)$/i.test(k[2]) ? k[2].toLowerCase() : null;
+        return { trigger, filter: { other: !!k[1], trait }, once, myTurn, body };
+    }
+    if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, body };
+    if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, body };
+    return null;
+}
+
 /** Condition d'un effet → objet évalué par le moteur, ou null si elle n'est pas comprise. */
 function parseCond(text) {
     let m;
@@ -177,6 +207,11 @@ function parseCond(text) {
     if (/^you played another character this turn$/i.test(t)) return { playedAnother: true };
     if (/^an opponent has more cards in their hand than you$/i.test(t)) return { oppMoreCards: true };
     if ((m = t.match(/^you have (\d+) or more characters in play$/i))) return { charsAtLeast: +m[1] };
+    if ((m = t.match(/^you have another (\w+) character in play$/i))) return { otherTrait: m[1].toLowerCase() };
+    if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
+    if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
+    if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
+    if ((m = t.match(/^you have a location named (.+?) in play$/i))) return { namedLocation: m[1] };
     if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };
     if (/^this character is exerted$/i.test(t)) return { selfExerted: true };
     if ((m = t.match(/^you have (\d+) or more cards in your discard$/i))) return { discardAtLeast: +m[1] };
@@ -188,13 +223,18 @@ const KEYWORDS = ['rush', 'evasive', 'bodyguard', 'ward', 'reckless', 'support',
 
 /** « chosen opposing character with 2 ¤ or less » → { side, kind, filtres }, ou null. */
 export function parseTarget(text) {
-    const m = String(text).trim().match(/^chosen ((?:(?:opposing|damaged|exerted|ready) )*)(character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
+    const m = String(text).trim().match(/^chosen (?:(.+?) )?(character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
     if (!m) return null;
-    const mods = m[1].toLowerCase();
-    const spec = { side: mods.includes('opposing') ? 'opp' : (m[3] ? 'own' : 'any'), kind: m[2].toLowerCase() };
-    if (mods.includes('damaged')) spec.damaged = true;
-    if (mods.includes('exerted')) spec.exerted = true;
-    if (mods.includes('ready')) spec.ready = true;
+    const spec = { side: 'any', kind: m[2].toLowerCase() };
+    for (const word of (m[1] || '').toLowerCase().split(/\s+/).filter(Boolean)) {
+        if (word === 'opposing') spec.side = 'opp';
+        else if (word === 'damaged') spec.damaged = true;
+        else if (word === 'exerted') spec.exerted = true;
+        else if (word === 'ready') spec.ready = true;
+        else if (!spec.trait) spec.trait = word; // « chosen Princess character »
+        else return null;
+    }
+    if (m[3]) spec.side = 'own';
     if (m[4]) spec.maxStrength = +m[4];
     if (m[5]) spec.maxCost = +m[5];
     if (m[6]) spec.minStrength = +m[6];
@@ -265,6 +305,7 @@ export function toEngineCard(raw) {
         strength: Number(raw.strength) || 0,
         willpower: Number(raw.willpower) || 0,
         moveCost: Number(raw.moveCost) || 0,
+        traits: (raw.subtypes || []).map(t => String(t).toLowerCase()),
         isSong: type === 'Action' && (raw.subtypes || []).some(s => /^(song|chanson|lied|canzone)$/i.test(s))
     };
     const { effects, unparsed, keywords, statics, abilities } = parseEffects({ ...raw, type });
