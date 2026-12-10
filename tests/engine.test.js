@@ -2880,3 +2880,20 @@ test('lot 153 : Goofy - Set for Adventure, Carl Fredricksen, Carl\'s House', () 
     const loc = s.p[0].play.find(i => i.card.type === 'Location');
     assert.equal(carl.at, loc.id); assert.equal(autre.at, loc.id);
 });
+
+test('lot 154 : Illuminary Tunnels', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const tun = toEngineCard(en.cards.find(x => x.fullName === 'Illuminary Tunnels - Linked Caverns'));
+    assert.equal(tun.complete, true);
+    const s = game();
+    const t = put(s, 0, tun);
+    const other = put(s, 0, toEngineCard({ fullName: 'Lieu2', name: 'Lieu2', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1 }));
+    const base = loreOf(t);
+    refreshStatics(s);
+    assert.equal(loreOf(t), base);            // aucun personnage ici : pas de bonus
+    const ch = put(s, 0, C('Visiteur')); ch.at = t.id;
+    refreshStatics(s);
+    assert.equal(loreOf(t), base + 1);        // +1 ◊ par autre lieu
+    const loc3 = toEngineCard({ fullName: 'Lieu3', name: 'Lieu3', type: 'Location', cost: 3, willpower: 5, lore: 1, moveCost: 1 });
+    assert.equal(costOf(s, 0, loc3), 2);      // 1 de moins pour jouer un lieu
+});
