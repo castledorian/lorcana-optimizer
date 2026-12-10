@@ -31,7 +31,11 @@ function sentences(text) {
         if (!buffer.length) return;
         const joined = buffer.join(' ').replace(/\s+/g, ' ').trim();
         buffer = [];
-        joined.split(/(?<=[.!])\s+(?=[A-ZÀ-Ý⟳])/).forEach(piece => {
+        // Un choix modal (« • … • … ») reste d'un seul tenant, même si une option contient plusieurs phrases
+        let pieces = joined.split(/(?<=[.!])\s+(?=[A-ZÀ-Ý⟳])/);
+        const bi = pieces.findIndex(x => x.includes('•'));
+        if (bi >= 0) pieces = pieces.slice(0, bi).concat([pieces.slice(bi).join(' ')]);
+        pieces.forEach(piece => {
             // Retire le nom d'une capacité en majuscules : « STONE BY DAY If you… »
             let clean = piece.trim();
             const pm = clean.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
@@ -407,7 +411,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more items in play$/i))) return { itemsAtLeast: +m[1] };
     if (/^a character of yours quested this turn$/i.test(t)) return { questedThisTurn: true };
     if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
-    if ((m = t.match(/^(\d+) or more cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
+    if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
     if (/^this character has no damage$/i.test(t)) return { noDamage: true };
     if (/^this character has damage$/i.test(t)) return { hasDamage: true };
@@ -736,6 +740,7 @@ function parseOps(body) {
         else if ((m = p.match(/^put all (?:([A-Z]\w*) )?character cards from your discard on the bottom of your deck(?: in any order)?$/))) ops.push({ op: 'discardToDeck', n: 99, trait: m[1] ? m[1].toLowerCase() : null, kind: 'character', where: 'bottom' });
         else if ((m = p.match(/^put (\d+) character cards from your discard on the bottom of your deck to give this character (rush|evasive|ward|bodyguard|reckless|support) this turn$/i))) ops.push({ op: 'discardToDeck', n: +m[1], trait: null, kind: 'character', where: 'bottom' }, { op: 'ifDone', ops: [{ op: 'grantSelf', kw: m[2].toLowerCase(), duration: 'turn' }] });
         else if (/^put (?:it|that action card) on the bottom of your deck instead of into your discard$/i.test(p) && ops.length && ops[ops.length - 1].op === 'playFree') ops[ops.length - 1].thenBottom = true;
+        else if (/^put the top card of your deck into your inkwell facedown$/i.test(p)) ops.push({ op: 'ramp', n: 1, ready: true });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
