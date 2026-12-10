@@ -967,3 +967,24 @@ test('lot 20 : cartes sous un personnage (Boost) et révélation avec choix de t
     assert.equal(s.p[0].hand.length, 1, 'a pioché');
     assert.equal(s.p[0].lore, 1, 'déclencheur « quand une carte est mise dessous »');
 });
+
+test('lot 21 : événements (personnage adverse banni, objet banni, encre, soin, déplacement)', () => {
+    const a = C('Vautour', { fullText: 'During your turn, whenever an opposing character is banished, each of your characters gets +1 ¤ this turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Charognard', { fullText: 'During your turn, whenever a Toy character is banished, gain 2 lore.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s = game();
+    const v = put(s, 0, b);
+    const toy = put(s, 1, C('Jouet', { subtypes: ['Toy'], willpower: 1 }));
+    applyAction(s, { t: 'end' }); applyAction(s, { t: 'end' });
+    assert.equal(s.active, 0);
+    // le jouet adverse est banni pendant notre tour
+    const s2 = game(); put(s2, 0, b); const toy2 = put(s2, 1, C('Jouet', { subtypes: ['Toy'], willpower: 1 }));
+    s2.p[0].hand = [C('Flèche', { type: 'Action', fullText: 'Deal 2 damage to chosen character.' })]; ink(s2, 0, 3);
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play' && x.target === toy2.id));
+    assert.equal(s2.p[0].lore, 2);
+    const c = C('Marchand', { fullText: 'Once during your turn, whenever you remove damage from one of your characters, draw a card.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const d = C('Lieu', { type: 'Location', moveCost: 1, fullText: 'Once during your turn, whenever a character moves here, gain 1 lore.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});

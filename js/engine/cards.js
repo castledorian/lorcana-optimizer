@@ -248,6 +248,14 @@ function parseEvent(s) {
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
         return { trigger: 'cardPlayed', filter: { other: /another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, oppTurn, body };
     }
+    let ev;
+    if ((ev = phrase.match(/^an opposing (?:(\w+) )?character is banished$/i))) return { trigger: 'charBanished', filter: { side: 'opp', trait: ev[1] && !/^(a|an)$/i.test(ev[1]) ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
+    if ((ev = phrase.match(/^an? (?:(\w+) )?character is banished$/i)) && !/^(opposing|another)$/i.test(ev[1] || '')) return { trigger: 'charBanished', filter: { side: 'any', trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
+    if (/^an item is banished$/i.test(phrase)) return { trigger: 'itemBanished', filter: {}, once, myTurn, oppTurn, body };
+    if (/^a card is put into your inkwell$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
+    if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
+    if (/^a character moves here$/i.test(phrase)) return { trigger: 'moveHere', filter: {}, once, myTurn, oppTurn, body };
+    if (/^this character moves to a location$/i.test(phrase)) return { trigger: 'selfMoved', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under this character$/i.test(phrase)) return { trigger: 'putUnder', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under one of your characters or locations$/i.test(phrase)) return { trigger: 'putUnder', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, oppTurn, body };
