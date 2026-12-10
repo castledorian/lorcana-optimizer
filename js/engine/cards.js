@@ -347,6 +347,8 @@ function parseCond(text) {
     if ((m = t.match(/^you(?:'ve)? played an? ([A-Z][\w']*(?: [A-Z][\w']*)*) character this turn$/))) return { playedTrait: m[1].toLowerCase() };
     if (/^a character quested this turn$/i.test(t)) return { anyQuested: true };
     if (/^you removed damage from a character this turn$/i.test(t)) return { healedThisTurn: true };
+    if (/^a character was banished this turn$/i.test(t)) return { banishedThis: { any: true } };
+    if ((m = t.match(/^one of your ([A-Z][\w']*(?: [A-Z][\w']*)*) characters was banished this turn$/))) return { banishedThis: { own: true, trait: m[1].toLowerCase() } };
     if (/^you played a song this turn$/i.test(t)) return { playedSong: true };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };

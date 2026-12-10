@@ -108,6 +108,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.quests = 0;
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
     s.chBanished = [false, false];
+    s.bThis = [[], []];
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     for (const side of s.p) if (side.lock && side.lock.until === who) side.lock = null;
     pl.turns++;
@@ -210,6 +211,7 @@ function banish(s, who, inst) {
     if (!isCharacter(inst) && !inst.leaving) { inst.leaving = true; triggerEffects(s, who, inst.card, 'banished', null, inst); }
     if (isCharacter(inst) && !inst.leaving) {
         inst.leaving = true;
+        s.bThis = (s.bThis || [[], []]).map((l, k) => (k === who ? l.concat([inst.card.traits || []]) : l));
         triggerEffects(s, who, inst.card, 'banished', null, inst);
         fireEvent(s, who, 'allyBanished', inst);
         fireEvent(s, 0, 'charBanished', inst, who); fireEvent(s, 1, 'charBanished', inst, who);
@@ -636,6 +638,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.banishedThis) {
+        const b = s.bThis || [[], []];
+        const lists = cond.banishedThis.own ? [b[who]] : b;
+        if (!lists.some(l => l.some(tr => !cond.banishedThis.trait || tr.includes(cond.banishedThis.trait)))) return false;
+    }
     if (cond.playedTrait && !(pl.playedTraits || []).includes(cond.playedTrait)) return false;
     if (cond.anyQuested && !(s.p[s.active].quests > 0)) return false;
     if (cond.healedThisTurn && !(pl.healed > 0)) return false;
