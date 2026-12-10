@@ -155,6 +155,7 @@ export function createDeckBuilderView() {
         <div class="meta-card" role="dialog" aria-label="Deck méta automatique">
             <h3>Deck méta automatique</h3>
             <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Le meilleur taux de victoire donne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (toutes les cartes ne sont pas encore modélisées).</p>
+            <label class="meta-option"><input type="checkbox" class="meta-modelled" checked> Uniquement des cartes dont tout le texte est modélisé (résultats fiables, decks plus simples)</label>
             <div class="meta-progress" hidden><div class="meta-progress-fill"></div></div>
             <div class="meta-status"></div>
             <div class="meta-results"></div>
@@ -202,7 +203,7 @@ export function createDeckBuilderView() {
         try {
             const getWinrate = metaStore.hasData ? (card => metaStore.getCardWinrate(card.fullName, card.id)) : null;
             await store.cardDB.ensureEnglish();
-            metaDecks = buildCandidateDecks(store.cardDB.englishCards(), getWinrate);
+            metaDecks = buildCandidateDecks(store.cardDB.englishCards(), getWinrate, { onlyModelled: metaArea.querySelector('.meta-modelled').checked });
             const FR_INK = { Amber: 'Ambre', Amethyst: 'Améthyste', Emerald: 'Émeraude', Ruby: 'Rubis', Sapphire: 'Saphir', Steel: 'Acier' };
             const names = metaDecks.map(d => d.inks.map(i => FR_INK[i] || i).join(' / '));
             const decks = metaDecks.map(d => toEngineCards(d, store.cardDB));
