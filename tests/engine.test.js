@@ -1886,3 +1886,16 @@ test('lot 86 : « Whenever a character quests while here » (Casa Madrigal, Slee
     applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === c.id));
     assert.equal(c.damage, 1); assert.equal(loc.damage, 1);
 });
+
+test('lot 87 : événements « un personnage adverse défie » et « un de vos personnages est défié »', () => {
+    const m = C('Merida', { fullText: 'While this character is exerted, whenever an opposing character challenges, you may deal 1 damage to the challenging character.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const pp = C('Peter', { fullText: 'Whenever one of your Floodborn characters is challenged, the challenging player chooses and discards a card.' });
+    assert.equal(pp.complete, true, JSON.stringify(pp.unparsed));
+    const s = game(); const me = put(s, 0, m); me.exerted = true;
+    const att = put(s, 1, C('Att', { strength: 1, willpower: 5 })); att.dry = true;
+    s.active = 1;
+    const def = put(s, 0, C('Def', { strength: 1, willpower: 5 })); def.exerted = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === def.id));
+    assert.equal(att.damage, 1 + 1);
+});

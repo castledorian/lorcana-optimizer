@@ -348,6 +348,7 @@ function parseEvent(s) {
         [new RegExp(who + 'quests$', 'i'), 'allyQuest'],
         [new RegExp(who + 'challenges another character$', 'i'), 'allyChallenge'],
         [new RegExp(who + 'banishes another character in a challenge$', 'i'), 'allyBanishChallenge'],
+        [new RegExp(who + 'is challenged$', 'i'), 'allyChallenged'],
         [new RegExp(who + 'is banished$', 'i'), 'allyBanished'],
         [new RegExp(who + 'is banished in a challenge$', 'i'), 'allyBanished', { inChallenge: true }]
     ];
@@ -373,6 +374,7 @@ function parseEvent(s) {
     if (/^(?:a card is put into your inkwell|you put a card into your inkwell)$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
     if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character here challenges another character$/i.test(phrase)) return { trigger: 'allyChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
+    if (/^an opposing character challenges$/i.test(phrase)) return { trigger: 'oppChallenge', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character moves here$|^you move a character here$/i.test(phrase)) return { trigger: 'moveHere', filter: {}, once, myTurn, oppTurn, body };
     if (/^this character moves to a location$/i.test(phrase)) return { trigger: 'selfMoved', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under this character$/i.test(phrase)) return { trigger: 'putUnder', filter: { self: true }, once, myTurn, oppTurn, body };
@@ -788,6 +790,8 @@ function parseOps(body) {
         else if (/^exert all cards in your inkwell$/i.test(p)) ops.push({ op: 'exertInk' });
         else if ((m = p.match(/^remove up to (\d+) damage from them$/i))) ops.push({ op: 'healSubj', n: +m[1] });
         else if ((m = p.match(new RegExp(`^give them (${KEYWORDS.join('|')})(?: until the start of your next turn| this turn)?$`, 'i')))) ops.push({ op: 'grantSubj', kw: m[1].toLowerCase(), duration: /next turn/i.test(p) ? 'next' : 'turn' });
+        else if ((m = p.match(/^deal (\d+) damage to the challenging character$/i))) ops.push({ op: 'damageSubj', n: +m[1] });
+        else if (/^the challenging player chooses and discards a card$/i.test(p)) ops.push({ op: 'oppDiscard', n: 1 });
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
