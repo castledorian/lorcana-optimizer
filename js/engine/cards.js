@@ -659,8 +659,10 @@ function parseOps(body) {
         else if (/^draw a card for each 1 damage removed this way$/i.test(p)) ops.push({ op: 'drawPerRemoved' });
         else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
+        else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (?:([A-Z][\w']*(?: or [A-Z][\w']*)*) character|character named (.+?)) you play this turn$/))) ops.push({ op: 'discountNext', n: +m[1], kind: 'character', traits: m[2] ? m[2].toLowerCase().split(' or ') : null, named: m[3] || null });
         else if ((m = p.match(/^choose and discard (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^each player chooses and discards (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) }, { op: 'oppDiscard', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^(?:they|he|she|that character) can't (quest|challenge)(?: or (quest|challenge))? for the rest of this turn$/i)) && ops.length && ['readyOthers', 'readySelf'].includes(ops[ops.length - 1].op)) { ops[ops.length - 1].noQuest = true; }
         else if ((m = p.match(/^(?:they|he|she|that character) can't (quest|challenge)(?: or (quest|challenge))? for the rest of this turn$/i))) {
             ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
             if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
@@ -681,7 +683,7 @@ function parseOps(body) {
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
         else if (/^each player may draw a card$/i.test(p)) ops.push({ op: 'drawAll', n: 1 });
-        else if (/^ready your other characters$/i.test(p)) ops.push({ op: 'readyOthers' });
+        else if ((m = p.match(/^ready your other (?:(\w+) )?characters$/i)) && !/^(?:\w+)$/.test('') ) ops.push({ op: 'readyOthers', ...(m[1] ? { trait: m[1].toLowerCase() } : {}) });
         else if (/^they can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readyOthers') ops[ops.length - 1].noQuest = true;
         else if (/^banish (?:this (?:item|character|location)|him|her|it)$/i.test(p)) ops.push({ op: 'banishSelf' });
         else if (/^discard a card at random$/i.test(p)) ops.push({ op: 'discardRandom' });
