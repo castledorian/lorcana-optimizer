@@ -176,6 +176,7 @@ export function kw(inst, name) {
 export const cant = (inst, what) => !!(inst.tmp?.cant?.[what] || inst.ext?.cant?.[what] || inst.card.cannot?.[what]);
 
 /** Valeur numérique d'un mot-clé (Resist, Challenger) : carte + statiques + effets. */
+export const willpowerOf = inst => inst.card.willpower + (inst.st?.willpower || 0) + (inst.tmp?.willpower || 0) + (inst.ext?.willpower || 0);
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
 
 export const isCharacter = i => i.card.type === 'Character';
@@ -213,7 +214,7 @@ function banish(s, who, inst) {
 function damage(s, who, inst, n) {
     if (n <= 0) return;
     inst.damage += n;
-    if (inst.damage >= inst.card.willpower) banish(s, who, inst);
+    if (inst.damage >= willpowerOf(inst)) banish(s, who, inst);
 }
 
 /** Cibles possibles d'un effet « chosen opposing character » (Ward = impossible à cibler). */
@@ -519,6 +520,14 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.inkAtLeast != null && pl.inkwell.length < cond.inkAtLeast) return false;
+    if (cond.noDamage && !(inst && inst.damage === 0)) return false;
+    if (cond.hasDamage && !(inst && inst.damage > 0)) return false;
+    if (cond.selfStrengthAtLeast != null && !(inst && inst.card.strength + (inst.tmp?.strength || 0) >= cond.selfStrengthAtLeast)) return false;
+    if (cond.hasItem && !pl.play.some(i => i.card.type === 'Item')) return false;
+    if (cond.oppDamaged && !s.p[opp(who)].play.some(i => isCharacter(i) && i.damage > 0)) return false;
+    if (cond.inkAllExerted && pl.inkwell.some(i => i.ready)) return false;
+    if (cond.songDiscardAtLeast != null && pl.discard.filter(c => c.isSong).length < cond.songDiscardAtLeast) return false;
     if (cond.oppMoreLore && !(s.p[opp(who)].lore > pl.lore)) return false;
     if (cond.oppMoreChars && !(s.p[opp(who)].play.filter(isCharacter).length > pl.play.filter(isCharacter).length)) return false;
     if (cond.playedActionThisTurn && !(pl.actions > 0)) return false;
@@ -571,10 +580,11 @@ export function refreshStatics(s) {
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && (i.card.traits || []).includes(st.trait))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
-                    const cur = t.st || (t.st = { strength: 0, lore: 0, resist: 0, challenger: 0, kw: {} });
+                    const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
                     const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'location' ? pl.play.filter(isLocation).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
+                    cur.willpower += st.willpower || 0;
                     cur.resist += st.resist || 0;
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);

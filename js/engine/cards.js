@@ -115,6 +115,7 @@ export function parseEffects(card) {
             if (cond) { keywords.discountIf = { cond, n: m[2] ? +m[2] : 99 }; continue; }
         }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
+        if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
         const st = parseStatic(s);
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
@@ -127,7 +128,6 @@ export function parseEffects(card) {
         if ((m = s.match(/^This character enters play with (\d+) damage$/i))) { keywords.entersDamage = +m[1]; continue; }
         if ((m = s.match(/^If you have (\d+) or more cards in your hand, this character can't ready$/i))) { keywords.cantReadyHand = +m[1]; continue; }
         if ((m = s.match(/^If this is your first turn and you're not the first player, you pay (\d+) less to play this character$/i))) { keywords.firstTurnDiscount = +m[1]; continue; }
-        if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
 
         // Déclencheur
         const triggers = [];
@@ -207,6 +207,7 @@ function parseStatic(s) {
         else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play)$/i))) {
             out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /hand/.test(k[3]) ? 'hand' : /location/.test(k[3]) ? 'location' : 'otherChars' }; any = true;
         }
+        else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if ((k = piece.match(/^gains? Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
@@ -266,6 +267,16 @@ function parseCond(text) {
     if ((m = t.match(/^an opponent has (\d+) or more ready characters in play$/i))) return { oppReadyAtLeast: +m[1] };
     if (/^you have a character here$/i.test(t)) return { charHere: true };
     if (/^this character is at a location$/i.test(t)) return { atLocation: true };
+    if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
+    if (/^this character has no damage$/i.test(t)) return { noDamage: true };
+    if (/^this character has damage$/i.test(t)) return { hasDamage: true };
+    if ((m = t.match(/^this character has (\d+) ¤ or more$/i))) return { selfStrengthAtLeast: +m[1] };
+    if (/^you have an item in play$/i.test(t)) return { hasItem: true };
+    if (/^an opposing damaged character is in play$/i.test(t)) return { oppDamaged: true };
+    if (/^all cards in your inkwell are exerted$/i.test(t)) return { inkAllExerted: true };
+    if (/^you have a song card in your discard$/i.test(t)) return { songDiscardAtLeast: 1 };
+    if ((m = t.match(/^you have (\d+) or more song cards in your discard$/i))) return { songDiscardAtLeast: +m[1] };
+    if (/^this character has a card under (?:him|her|it)$/i.test(t)) return { underAtLeast: 1 };
     if (/^an opponent has more lore than you$/i.test(t)) return { oppMoreLore: true };
     if (/^an opponent has more characters in play than you$/i.test(t)) return { oppMoreChars: true };
     if (/^you(?:'ve| have)? played an action this turn$/i.test(t)) return { playedActionThisTurn: true };

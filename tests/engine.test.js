@@ -865,3 +865,18 @@ test('lot 14 : déclencheur de défi, jouer gratuitement, ne peut pas défier, d
     const s4 = game(); put(s4, 0, brute); put(s4, 1, C('Vilain', { subtypes: ['Villain'] }));
     assert.ok(legalActions(s4).some(x => x.t === 'challenge'));
 });
+
+test('lot 15 : « tant que » (sans dégâts, encrier), bonus de volonté', () => {
+    const tough = C('Solide', { fullText: 'While this character has no damage, she gets +1 ◊ and gains Resist +1.' });
+    assert.equal(tough.complete, true, JSON.stringify(tough.unparsed));
+    const s = game(); const t = put(s, 0, tough); refreshStatics(s);
+    assert.equal(loreOf(t), 2);
+    t.damage = 1; refreshStatics(s);
+    assert.equal(loreOf(t), 1);
+    const aura = C('Chef', { fullText: 'Your other Princess characters get +2 ⛉.' });
+    assert.equal(aura.complete, true, JSON.stringify(aura.unparsed));
+    const ink5 = C('Riche', { fullText: 'While you have 5 or more cards in your inkwell, this character gets +2 ¤.' });
+    assert.equal(ink5.complete, true, JSON.stringify(ink5.unparsed));
+    const s2 = game(); ink(s2, 0, 5); const r = put(s2, 0, ink5); refreshStatics(s2);
+    assert.equal(strengthOf(r), 4);
+});
