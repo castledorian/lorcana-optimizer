@@ -2074,3 +2074,20 @@ test('lot 101 : Atlantica – Concert Hall (+2 pour chanter ici)', () => {
     c.at = loc.id; refreshStatics(s);
     assert.ok(legalActions(s).some(x => x.t === 'sing'));
 });
+
+test('lot 102 : capacités activées accordées par une statique (Dumbo, Great Illuminary, Aladdin)', () => {
+    const d = C('Dumbo', { fullText: 'Your other characters with Evasive gain “⟳, 1 ⬡ — Draw a card and gain 1 lore.”' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const gi = toEngineCard({ fullName: 'GI', name: 'GI', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1, fullText: 'Characters gain “⟳ — Draw a card” while here.' });
+    assert.equal(gi.complete, true, JSON.stringify(gi.unparsed));
+    const al = C('Aladdin', { fullText: 'While there\'s a card under this character, your characters with Reckless gain “⟳ — Gain 1 lore.”' });
+    assert.equal(al.complete, true, JSON.stringify(al.unparsed));
+    const s = game(); ink(s, 0, 3); put(s, 0, d);
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    const v = put(s, 0, C('Vol', { fullText: 'Evasive' })); v.dry = true;
+    refreshStatics(s);
+    const act = legalActions(s).find(x => x.t === 'activate' && x.id === v.id);
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(s.p[0].hand.length, 1); assert.equal(s.p[0].lore, 1);
+});

@@ -950,6 +950,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
 }
 
 /** Recalcule les bonus des capacités statiques (« tant que… ») de tous les personnages en jeu. */
+const abilitiesOf = inst => (inst.st?.abilities ? (inst.card.abilities || []).concat(inst.st.abilities) : (inst.card.abilities || []));
 export function refreshStatics(s) {
     for (const side of s.p) for (const i of side.play) i.st = null;
     for (let who = 0; who < 2; who++) {
@@ -979,6 +980,7 @@ export function refreshStatics(s) {
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
+                    if (st.grantAbilities) cur.abilities = (cur.abilities || []).concat(st.grantAbilities);
                     if (st.singBonus) cur.singBonus = (cur.singBonus || 0) + st.singBonus;
                     if (st.grantTraits) cur.traits = (cur.traits || []).concat(st.grantTraits);
                     cur.resist += (st.resist || 0) + per(st.resistPer);
@@ -1195,8 +1197,8 @@ export function legalActions(s) {
 
     // Capacités activées (⟳) : épuiser, payer, appliquer l'effet
     for (const inst of pl.play) {
-        const list = inst.card.abilities;
-        if (!list || !list.length) continue;
+        const list = abilitiesOf(inst);
+        if (!list.length) continue;
         list.forEach((ab, k) => {
             if (ab.cost > ink) return;
             if (ab.exert !== false && (inst.exerted || (isCharacter(inst) && !inst.dry))) return;
@@ -1353,7 +1355,7 @@ export function applyAction(s, a) {
         }
         case 'activate': {
             const inst = findInst(s, who, a.id);
-            const ab = inst?.card.abilities?.[a.k];
+            const ab = inst ? abilitiesOf(inst)[a.k] : null;
             if (!inst || !ab) break;
             if (ab.exert !== false) inst.exerted = true;
             if (ab.oncePerTurn) inst.usedAb = { ...(inst.usedAb || {}), [a.k]: true };

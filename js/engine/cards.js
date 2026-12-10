@@ -312,6 +312,8 @@ function parseStatic(s) {
     if (typeof staticFilter !== 'undefined') { out.filter = staticFilter; if (staticOther2) out.other = true; }
     if (typeof staticTrait !== 'undefined') { out.trait = staticTrait; if (staticOther) out.other = true; if (staticMinStr != null) out.minStr = staticMinStr; if (typeof staticExerted !== 'undefined' && staticExerted) out.exerted = true; }
     if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
+    { const qm = rest.match(/^gains? [“"](.+)[”"]$/);
+      if (qm) { const ab = parseEffects({ fullText: qm[1], type: 'Character' }); if (!ab.abilities.length || ab.unparsed.length) return null; out.grantAbilities = ab.abilities; return out; } }
     let any = false;
     for (const piece of (/ for each card under /.test(rest) ? [rest] : /[“"]/.test(rest) ? rest.split(/\s+and\s+/i) : rest.split(/,?\s+and\s+|,\s+/i))) {
         let k;
