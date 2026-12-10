@@ -1,6 +1,6 @@
 // js/engine/match.js
 // Joue une partie complète entre deux decks avec l'IA des deux côtés.
-import { createGame, createRng, applyAction } from './rules.js';
+import { createGame, createRng, applyAction, legalActions } from './rules.js';
 import { planTurn, chooseMulligan } from './ai.js';
 
 /**
@@ -17,12 +17,20 @@ export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 6
     while (s.winner === null && s.turn <= maxTurns && guard++ < maxTurns * 60) {
         const plan = planTurn(s, { budget, ...(players?.[s.active] || {}) });
         if (plan.truncated) truncatedTurns++;
+        // Certains effets tirent au hasard (défausse aléatoire…) : la main réelle peut diverger de celle
+        // simulée pendant la recherche. Avant chaque action on vérifie qu'elle est toujours légale ;
+        // sinon on abandonne la suite et on replanifie depuis l'état réel (jamais d'index de main périmé).
+        let interrupted = false;
         for (const a of plan.actions) {
+            if (a.t !== 'end') {
+                const key = JSON.stringify(a);
+                if (!legalActions(s).some(l => JSON.stringify(l) === key)) { interrupted = true; break; }
+            }
             applyAction(s, a);
             if (s.winner !== null) break;
         }
         // Sécurité : la suite choisie se termine toujours par la fin de tour
-        if (s.winner === null && plan.actions[plan.actions.length - 1]?.t !== 'end') applyAction(s, { t: 'end' });
+        if (!interrupted && s.winner === null && plan.actions[plan.actions.length - 1]?.t !== 'end') applyAction(s, { t: 'end' });
     }
     let winner = s.winner;
     let reason = s.reason;
