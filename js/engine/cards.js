@@ -318,12 +318,15 @@ const KEYWORDS = ['rush', 'evasive', 'bodyguard', 'ward', 'reckless', 'support',
 
 /** « chosen opposing character with 2 ¤ or less » → { side, kind, filtres }, ou null. */
 export function parseTarget(text) {
-    const m = String(text).trim().match(/^chosen (?:((?:(?!or\b|item\b|location\b|character\b)[\w'-]+)(?: (?!or\b|item\b|location\b|character\b)[\w'-]+)*) )?(character, item, or location|character or item|item or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
+    const m = String(text).trim().match(/^chosen (?:((?:(?!or\b|item\b|location\b|character\b)[\w'-]+)(?: (?!item\b|location\b|character\b)[\w'-]+)*) )?(character, item, or location|character or item|item or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
     if (!m) return null;
     const kindText = m[2].toLowerCase();
     const spec = { side: 'any', kind: kindText.includes(' or ') || kindText.includes(',') ? 'any' : kindText };
     if (spec.kind === 'any' && !/^character, item, or location$/.test(kindText)) spec.kinds = kindText.replace(/ or /g, ',').split(',').map(x => x.trim()).filter(Boolean);
-    for (const word of (m[1] || '').toLowerCase().split(/\s+/).filter(Boolean)) {
+    const words = (m[1] || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const orAt = words.indexOf('or');
+    if (orAt > 0 && orAt === words.length - 2) { spec.traitsAny = [words[orAt - 1], words[orAt + 1]]; words.splice(orAt - 1, 3); }
+    for (const word of words) {
         if (word === 'opposing') spec.side = 'opp';
         else if (word === 'damaged') spec.damaged = true;
         else if (word === 'exerted') spec.exerted = true;
@@ -481,7 +484,10 @@ function parseOps(body) {
             if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
         }
         else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
-        else if ((m = p.match(/^play (?:a|an) (character|item|location)(?: card)?(?: with cost (\d+) or less)?(?: from your (hand|discard))? for free$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand' });
+        else if ((m = p.match(/^gain lore equal to (?:her|his|its|this character's) ¤(?:, to a maximum of (\d+) lore)?$/i))) ops.push({ op: 'loreSelfStrength', max: m[1] ? +m[1] : 99 });
+        else if ((m = p.match(/^put (\d+) damage counters? on (chosen .+)$/i)) && parseTarget(m[2])) ops.push({ op: 'damage', n: +m[1], target: parseTarget(m[2]) });
+        else if (/^move (?:him|her|it|this character) to (?:a|one of your) locations? for free$/i.test(p)) ops.push({ op: 'moveSelf' });
+        else if ((m = p.match(/^play (?:a|an) (character|item|location|card)(?: card)?(?: with cost (\d+)(?: or less)?)?(?: from your (hand|discard))? for free$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand' });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^put (\d+) damage counters? on each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
@@ -507,7 +513,7 @@ function parseOps(body) {
         else if (/^each opponent chooses and exerts one of their ready characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'exert' });
         else if ((m = p.match(/^deal damage to (chosen .+?) equal to the number of characters you have in play$/i)) && parseTarget(m[1])) ops.push({ op: 'damage', nFrom: 'chars', n: 0, target: parseTarget(m[1]) });
         else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
-        else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: with cost (\d+) or less)? from your discard to your hand$/i))) ops.push({ op: 'recur', kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, maxCost: m[3] ? +m[3] : null });
+        else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)? from your discard to your hand$/i))) ops.push({ op: 'recur', kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
         else return null;
