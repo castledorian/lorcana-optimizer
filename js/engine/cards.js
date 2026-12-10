@@ -741,6 +741,9 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if ((rv = body.match(/^each player may put up to (\d+) cards from their discard into their inkwell facedown and exerted\.?$/i))) return [{ op: 'discardToInk', n: +rv[1] }];
+    if ((rv = body.match(/^(?:you may )?banish (chosen item)\.? if you do, its player puts the top card of their deck into their inkwell facedown and exerted\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'rampOwnerOfLast' }];
+    if (/^each opponent can't ready more than 1 of their characters at the start of their next turn\.?$/i.test(body)) return [{ op: 'oppReadyLimit' }];
     if ((rv = body.match(/^(?:you may )?search your deck for an? (?:(?!(?:character|item|action|location|song|card)\b)(\w+) (?=(?:character |item |action |location |song )?card,))?(character |item |action |location |song )?card, reveal (?:that card to all players|it),? and put (?:it|that card) (?:into|in) your hand\.?(?: (?:then, )?(?:if you do, )?shuffle your deck\.?)?$/i))) return [{ op: 'tutor', trait: rv[1] ? rv[1].toLowerCase() : null, kind: rv[2] ? rv[2].trim().toLowerCase() : null }];
     if (/^move a character of yours to a location for free\.? then, draw cards equal to that location's ◊\.?$/i.test(body)) return [{ op: 'moveOwnToLoc', draw: true }];
     if (/^put this card from your discard on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'selfToBottom' }];
