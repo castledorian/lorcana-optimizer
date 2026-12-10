@@ -495,7 +495,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (t.grp && cands.length) doneGrp.add(t.grp);
                 }
                 lastOk = picked.length > 0;
-                for (const c of picked) { top.splice(top.indexOf(c), 1); pl.hand.push(c); }
+                for (const c of picked) {
+                    top.splice(top.indexOf(c), 1);
+                    if (!op.play) { pl.hand.push(c); continue; }
+                    if (c.type === 'Action') { if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); } fireEvent(s, who, 'actionPlayed', null); triggerEffects(s, who, c, 'play', null); pl.discard.push(c); }
+                    else { const placed = putIntoPlay(s, who, c, {}); triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }
+                }
                 if (op.rest === 'discard') pl.discard.push(...top);
                 else if (op.rest === 'inkwell') { for (const c of top) pl.inkwell.push({ card: c, ready: false }); }
                 else pl.deck.push(...top);

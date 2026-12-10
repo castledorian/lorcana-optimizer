@@ -670,10 +670,10 @@ function parseDig(body) {
     else return null;
     { const pm = tail.match(/^put (a|one|two|three|\d+) into your hand$/i); if (pm) return { op: 'dig', n, take: [{ kind: null, max: num(pm[1].toLowerCase()) || 1 }], rest, must: true }; }
     // « You may reveal [up to] K <genre> card(s) [and up to K' …] and put it/them into your hand »
-    const r = tail.match(/^you may reveal (.+?) cards? and put (?:it|them) into your hand$/i) || tail.match(/^you may reveal (.+?) cards? and up to .+$/i);
+    const r = tail.match(/^you may reveal (.+?)(?: cards?)? and (?:put (?:it|them) into your hand|play it for free)$/i) || tail.match(/^you may reveal (.+?) cards? and up to .+$/i);
     if (!r) return null;
     let grp = 0;
-    for (const piece of tail.replace(/^you may reveal /i, '').replace(/ and put (?:it|them) into your hand$/i, '').split(/ and (?=up to|an?\b|\d)/i)) {
+    for (const piece of tail.replace(/^you may reveal /i, '').replace(/ and (?:put (?:it|them) into your hand|play it for free)$/i, '').split(/ and (?=up to|an?\b|\d)/i)) {
         const alts = piece.split(/ or (?=an?\b)/i);
         grp++;
         for (const alt of alts) {
@@ -683,7 +683,7 @@ function parseDig(body) {
             take.push({ kind: k[3].toLowerCase(), trait: tr ? tr.toLowerCase() : null, max: num(k[1].toLowerCase()) || 1, maxCost: k[4] ? +k[4] : null, named: k[5] || null, grp: alts.length > 1 ? grp : null });
         }
     }
-    return take.length ? { op: 'dig', n, take, rest } : null;
+    return take.length ? { op: 'dig', n, take, rest, ...(/ and play it for free$/i.test(tail) ? { play: true } : {}) } : null;
 }
 
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
