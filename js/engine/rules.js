@@ -644,6 +644,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'grantFxAll': for (const i of s.p[who].play) if (isCharacter(i) && (!op.trait || hasTrI(i, op.trait))) i.fx = [...(i.fx || []), { trigger: op.trigger, ops: op.ops, once: false }]; break;
             case 'oppDraw': draw(s, opp(who), op.n); break;
             case 'drawToMatch': { const need = s.p[opp(who)].hand.length - s.p[who].hand.length; if (need > 0) draw(s, who, need); break; }
+            case 'banishDef': if (s.chDef && s.p[opp(who)].play.includes(s.chDef)) { banish(s, opp(who), s.chDef); s.chNoDmgAll = true; } break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -1343,14 +1344,14 @@ export function applyAction(s, a) {
             s.chDef = def; s.chNoDmg = false;
             triggerEffects(s, who, att.card, 'challenge', null, att);
             s.chDef = null;
-            const toAttFinal = s.chNoDmg ? 0 : toAtt; s.chNoDmg = false;
+            const toAttFinal = (s.chNoDmg || s.chNoDmgAll) ? 0 : toAtt; const toDefFinal = s.chNoDmgAll ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;
             fireEvent(s, who, 'allyChallenge', att);
             fireEvent(s, opp(who), 'oppChallenge', att, who);
             fireEvent(s, opp(who), 'allyChallenged', def);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;
             s.challengeDefender = def; s.challengeAttacker = att;
-            damage(s, opp(who), def, toDef, true);
+            damage(s, opp(who), def, toDefFinal, true);
             damage(s, who, att, toAttFinal, true);
             s.inChallenge = false;
             s.challengeDefender = null; s.challengeAttacker = null;

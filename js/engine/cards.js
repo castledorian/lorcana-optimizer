@@ -223,7 +223,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests or challenges[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest', 'challenge'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
-        else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges (?:a character with (\d+) ¤ or less|an? (\w+) character)[,:]\s*(.*)$/i)) && (m[1] || !/^(?:another)$/i.test(m[2]))) { triggers.length = 0; triggers.push('challenge'); body = m[3]; preCond = { ...(m[1] ? { defStrMax: +m[1] } : { defTrait: m[2].toLowerCase() }) }; }
+        else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges (?:(?:a|another) character with (\d+) ¤ or less|an? (\w+) character)[,:]\s*(.*)$/i)) && (m[1] || !/^(?:another)$/i.test(m[2]))) { triggers.length = 0; triggers.push('challenge'); body = m[3]; preCond = { ...(m[1] ? { defStrMax: +m[1] } : { defTrait: m[2].toLowerCase() }) }; }
         else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When you shift a character on top of (?:this character|her|him|it)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('shiftedOn'); body = m[1]; }
@@ -882,6 +882,7 @@ function parseOps(body) {
         else if (/^(?:its|their|that character's) player draws a card$/i.test(p)) ops.push({ op: 'drawOwner', n: 1 });
         else if ((m = p.match(/^you and (?:another )?chosen player each draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) }, { op: 'oppDraw', n: num(m[1].toLowerCase()) });
         else if (/^draw cards until you have the same number$/i.test(p)) ops.push({ op: 'drawToMatch' });
+        else if (/^banish that character$/i.test(p)) ops.push({ op: 'banishDef' });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^put the top card of your deck into your inkwell facedown and exerted$/i))) ops.push({ op: 'ramp', n: 1 });
         else return null;
