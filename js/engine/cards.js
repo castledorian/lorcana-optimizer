@@ -855,7 +855,9 @@ function parseOps(body) {
         else if ((m = p.match(/^deal damage to (chosen .+?) equal to the number of characters you have in play$/i)) && parseTarget(m[1])) ops.push({ op: 'damage', nFrom: 'chars', n: 0, target: parseTarget(m[1]) });
         else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
         else if ((m = p.match(/^return up to (\d+) (character|item|action|song) cards?(?: with cost (\d+) or less)?(?: each)? from your discard to your hand$/i))) { for (let k = 0; k < +m[1]; k++) ops.push({ op: 'recur', minStat: null, kind: m[2].toLowerCase(), trait: null, named: null, maxCost: m[3] ? +m[3] : null }); }
-        else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)?(?: each)?(?: with (\d+) (⛉|¤) or more)? from your discard to your hand$/i))) ops.push({ op: 'recur', minStat: m[5] ? { stat: m[6] === '⛉' ? 'willpower' : 'strength', n: +m[5] } : null, kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
+        else if ((m = p.match(/^return (?:a|an|another) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)?(?: each)?(?: with (\d+) (⛉|¤) or more)? from your discard to your hand$/i))) ops.push({ op: 'recur', minStat: m[5] ? { stat: m[6] === '⛉' ? 'willpower' : 'strength', n: +m[5] } : null, kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
+        else if (/^return a card from your discard to your hand$/i.test(p)) ops.push({ op: 'recur', kind: 'card', minStat: null, trait: null, named: null, maxCost: null });
+        else if (/^(?:its|their|that character's) player draws a card$/i.test(p)) ops.push({ op: 'drawOwner', n: 1 });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^put the top card of your deck into your inkwell facedown and exerted$/i))) ops.push({ op: 'ramp', n: 1 });
         else return null;

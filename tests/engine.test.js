@@ -1999,3 +1999,17 @@ test('lot 95 : regarder 2 cartes, une en main, l\'autre au fond (« your deck »
     const b = C('Bruno', { fullText: 'When you play this character, you may look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of your deck.' });
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
 });
+
+test('lot 96 : « return another X card », « return a card », « its player draws a card »', () => {
+    const j = toEngineCard({ fullName: 'Journal', name: 'Journal', type: 'Item', cost: 2, fullText: 'KEY TO THE PUZZLE 1 ⬡, Banish this item — Return another item card from your discard to your hand.' });
+    assert.equal(j.complete, true, JSON.stringify(j.unparsed));
+    const h = C('Hercules', { fullText: 'When you play this character, you may discard your hand. If you do, return a card from your discard to your hand.' });
+    assert.equal(h.complete, true, JSON.stringify(h.unparsed));
+    const e = C('Edna', { fullText: "When you play this character, you may return chosen item with cost 2 or less to its player's hand. If you do, its player draws a card." });
+    assert.equal(e.complete, true, JSON.stringify(e.unparsed));
+    const s = game(); ink(s, 0, 5);
+    put(s, 1, C('Cible', { type: 'Item', cost: 1 }));
+    s.p[1].deck = Array.from({ length: 10 }, (_, k) => C('d' + k)); s.p[0].hand = [e];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(s.p[1].hand.length, 2);
+});

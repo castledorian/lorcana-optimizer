@@ -505,7 +505,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'recur': {
                 const pl = s.p[who];
-                const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
+                const ok = c => (op.kind === 'card' || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
@@ -638,6 +638,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'loreBoth': addLore(s, 0, op.n); addLore(s, 1, op.n); break;
             case 'drawUntilBoth': for (let sd = 0; sd < 2; sd++) { const need = op.n - s.p[sd].hand.length; if (need > 0) draw(s, sd, need); } break;
             case 'shuffleCharsIn': for (let sd = 0; sd < 2; sd++) { const pl2 = s.p[sd]; const chars = pl2.discard.filter(c => c.type === 'Character'); pl2.discard = pl2.discard.filter(c => c.type !== 'Character'); pl2.deck.push(...chars); shuffle(pl2.deck, s.rng); } break;
+            case 'drawOwner': draw(s, lastTarget ? lastTarget.side : who, op.n); break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
