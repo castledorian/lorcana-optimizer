@@ -202,10 +202,12 @@ function banish(s, who, inst) {
     if (idx < 0) return;
     pl.play.splice(idx, 1);
     pl.discard.push(...inst.stack);
+    if (inst.card.type === 'Item') { fireEvent(s, 0, 'itemBanished', inst, who); fireEvent(s, 1, 'itemBanished', inst, who); }
     if (isCharacter(inst) && !inst.leaving) {
         inst.leaving = true;
         triggerEffects(s, who, inst.card, 'banished', null, inst);
         fireEvent(s, who, 'allyBanished', inst);
+        fireEvent(s, 0, 'charBanished', inst, who); fireEvent(s, 1, 'charBanished', inst, who);
         if (s.inChallenge) { s.chBanished = (s.chBanished || [false, false]).map((v, k) => v || k === who); triggerEffects(s, who, inst.card, 'banishedChallenge', null, inst); }
         if (s.challengeDefender === inst) triggerEffects(s, who, inst.card, 'challengedBanished', null, inst);
     }
@@ -570,7 +572,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
                 else if (op.op === 'exert') t.exerted = true;
                 else if (op.op === 'ready') t.exerted = false;
-                else if (op.op === 'heal') t.damage = Math.max(0, t.damage - op.n);
+                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); if (had > t.damage && s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); }
                 else {
                     const slot = op.duration === 'next' ? 'ext' : 'tmp';
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
@@ -676,7 +678,7 @@ export function refreshStatics(s) {
 }
 
 /** Événement vu par toutes les cartes de `who` en jeu (« Whenever one of your characters quests… »). */
-function fireEvent(s, who, name, subject = null) {
+function fireEvent(s, who, name, subject = null, subjSide = who) {
     for (const src of s.p[who].play.slice()) {
         const effects = src.card.effects;
         if (!effects || !effects.length) continue;
@@ -688,6 +690,7 @@ function fireEvent(s, who, name, subject = null) {
             const f = e.filter || {};
             if (f.other && subject === src) continue;
             if (f.self && subject !== src) continue;
+            if (f.side === 'opp' && subjSide === who) continue;
             if (f.trait && !(subject?.card.traits || []).includes(f.trait)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
@@ -700,7 +703,11 @@ function fireEvent(s, who, name, subject = null) {
 function triggerEffects(s, who, card, trigger, targetId, inst = null) {
     for (const e of card.effects) {
         if (e.trigger !== trigger) continue;
+        if (e.myTurn && s.active !== who) continue;
+        if (e.oppTurn && s.active === who) continue;
+        if (e.once && inst?.usedOnce) continue;
         if (e.cond && !condOk(s, who, e.cond, card, trigger, inst)) continue;
+        if (e.once && inst) inst.usedOnce = true;
         runOps(s, who, e.ops, targetId, inst);
     }
 }
@@ -905,6 +912,7 @@ export function applyAction(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.inkwell.push({ card: c, ready: true });
             pl.inked = true;
+            fireEvent(s, who, 'inked', null);
             break;
         }
         case 'play': case 'sing': {
@@ -998,6 +1006,8 @@ export function applyAction(s, a) {
             if (!inst || !loc) break;
             payInk(pl, loc.card.moveCost);
             inst.at = loc.id;
+            triggerEffects(s, who, inst.card, 'selfMoved', null, inst);
+            triggerEffects(s, who, loc.card, 'moveHere', null, loc);
             break;
         }
         case 'end':
