@@ -3153,3 +3153,19 @@ test('lot 170 : Mirabel Madrigal - Family Guardian', () => {
     assert.equal(cant(ally, 'quest'), true);
     assert.equal(cant(ally, 'challenge'), true);
 });
+
+test('lot 171 : Raksha - Fearless Mother', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const rk = toEngineCard(en.cards.find(x => x.fullName === 'Raksha - Fearless Mother'));
+    assert.equal(rk.complete, true);
+    const s = game(); ink(s, 0, 1);
+    const r = put(s, 0, rk);
+    put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, lore: 1, willpower: 5, moveCost: 2 }));
+    const mv = legalActions(s).find(a => a.t === 'move' && a.id === r.id);
+    assert.ok(mv, 'déplacement à 2 payé 1 grâce à Raksha');
+    applyAction(s, mv);
+    assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 0);
+    // une seule fois par tour
+    r.at = null;
+    assert.equal(legalActions(s).some(a => a.t === 'move' && a.id === r.id), false);
+});

@@ -161,6 +161,7 @@ export function parseEffects(card) {
             else unparsed.push(raw);
             continue;
         }
+        if ((m = s.match(/^Once during your turn, you may pay (\d+)(?: ⬡)? less to move this character to a location$/i))) { keywords.moveDiscOnce = +m[1]; continue; }
         if ((m = s.match(/^Once (?:during your turn|per turn), (?:you may )?(?:pay (\d+) to |(?:choose and )?(discard a card) to )?(?!whenever)(.+)$/i)) && !/^(?:move(?! up to| chosen character from here)|play)\b/i.test(m[3])) {
             const ops = parseOps(m[3].replace(/\.$/, ''));
             if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ...(m[2] ? { discard: 1 } : {}), ops }); continue; }
@@ -1126,6 +1127,7 @@ export function toEngineCard(raw) {
         mustBeChosen: !!keywords.mustBeChosen,
         oppSingerDamaged: !!keywords.oppSingerDamaged,
         shiftDisc: keywords.shiftDisc || 0,
+        moveDiscOnce: keywords.moveDiscOnce || 0,
         noEvasiveGain: !!keywords.noEvasiveGain,
         anyShiftOnto: !!keywords.anyShiftOnto,
         altNames: keywords.altNames || null,

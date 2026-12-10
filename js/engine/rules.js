@@ -144,7 +144,7 @@ export function endTurn(s) {
     // Temporary Shift : en fin de tour, on retire tous les dégâts et seule la carte du dessus retourne en main
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     if (s.winner !== null) return;
-    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false;
+    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false; s.p[s.active].moveDiscUsed = null;
     for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
     s.active = opp(s.active);
     startTurn(s, false);
@@ -165,10 +165,11 @@ function discountFor(pl, c) {
 
 /** Coût réel d'une carte pour ce joueur (réduction du premier tour du second joueur). */
 /** Coût de déplacement : gratuit si le lieu l'autorise pour ce personnage (« can move here for free »). */
-function moveCostFor(inst, loc) {
+function moveCostFor(inst, loc, pl) {
     const f = loc.card.freeMove;
     if (f && (!f.trait || hasTrI(inst, f.trait)) && (!f.exerted || inst.exerted)) return 0;
-    return loc.card.moveCost;
+    const d = inst.card.moveDiscOnce && !(pl?.moveDiscUsed || {})[inst.id] ? inst.card.moveDiscOnce : 0;   // Raksha : une fois par tour
+    return Math.max(0, loc.card.moveCost - d);
 }
 
 export function costOf(s, who, c) {
@@ -1570,7 +1571,7 @@ export function legalActions(s) {
         }
         // Déplacement vers un lieu
         for (const loc of pl.play) {
-            if (isLocation(loc) && inst.at !== loc.id && !cant(inst, 'move') && moveCostFor(inst, loc) <= ink) actions.push({ t: 'move', id: inst.id, loc: loc.id });
+            if (isLocation(loc) && inst.at !== loc.id && !cant(inst, 'move') && moveCostFor(inst, loc, pl) <= ink) actions.push({ t: 'move', id: inst.id, loc: loc.id });
         }
     }
 
@@ -1773,7 +1774,7 @@ export function applyAction(s, a) {
             const inst = findInst(s, who, a.id);
             const loc = findInst(s, who, a.loc);
             if (!inst || !loc) break;
-            payInk(pl, moveCostFor(inst, loc));
+            payInk(pl, moveCostFor(inst, loc, pl)); if (inst.card.moveDiscOnce) (pl.moveDiscUsed ||= {})[inst.id] = true;
             inst.at = loc.id;
             triggerEffects(s, who, inst.card, 'selfMoved', null, inst);
             triggerEffects(s, who, loc.card, 'moveHere', null, loc);
