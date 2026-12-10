@@ -1614,3 +1614,16 @@ test('lot 67 : Adventurous, « During your turn, if … », statiques sur person
     const c = C('Chef', { fullText: 'Your other exerted Floodborn characters gain Bodyguard.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 68 : Rush si chanson jouée, « King and Queen characters can\'t quest », deux noms en jeu', () => {
+    const a = C('Powerline', { fullText: "If you've played a song this turn, this character gains Rush this turn." });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const h = C('Hans', { fullText: "King and Queen characters can't quest." });
+    assert.equal(h.complete, true, JSON.stringify(h.unparsed));
+    const k = C('Roi', { subtypes: ['Storyborn', 'Hero', 'King'] });
+    const s = game(); const i = put(s, 1, k); put(s, 0, h);
+    refreshStatics(s);
+    assert.ok(i.st && i.st.cant && i.st.cant.quest);
+    const d = C('Huey', { fullText: 'Whenever this character quests, if you have characters named Dewey and Louie in play, you may draw 3 cards.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});

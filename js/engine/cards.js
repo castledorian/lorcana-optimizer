@@ -258,6 +258,8 @@ function parseStatic(s) {
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
     if ((m = s.match(/^During your turn, if (.+?), ((?:this character|he|she|it) (?:gets?|gains?) .*)$/i)) && parseCond(m[1])) { cond = { myTurn: true, ...parseCond(m[1]) }; rest = m[2]; }
+    else if ((m = s.match(/^If you've played a song this turn, (this character gains \w+) this turn$/i))) { cond = { playedSong: true }; rest = m[1]; }
+    else if ((m = s.match(/^(\w+)(?: and (\w+))? characters can't (quest)$/i)) && /^[A-Z]/.test(s)) { return { cond: null, scope: 'anyTrait', traits: [m[1].toLowerCase(), m[2] && m[2].toLowerCase()].filter(Boolean), kw: {}, cant: { quest: true } }; }
     else if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^During (?:each opponent's turn|opponents' turns), (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^While being challenged, (.*)$/i))) { cond = { beingChallenged: true }; rest = m[1]; }
@@ -435,7 +437,8 @@ function parseCond(text) {
     if (/^you removed damage from a character this turn$/i.test(t)) return { healedThisTurn: true };
     if (/^a character was banished this turn$/i.test(t)) return { banishedThis: { any: true } };
     if ((m = t.match(/^one of your ([A-Z][\w']*(?: [A-Z][\w']*)*) characters was banished this turn$/))) return { banishedThis: { own: true, trait: m[1].toLowerCase() } };
-    if (/^you played a song this turn$/i.test(t)) return { playedSong: true };
+    if (/^you(?:'ve| have)? played a song this turn$/i.test(t)) return { playedSong: true };
+    if ((m = t.match(/^you have characters named (.+?) and (.+?) in play$/i))) return { namedAll: [m[1], m[2]] };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
     if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };
