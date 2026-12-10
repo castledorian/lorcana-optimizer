@@ -500,7 +500,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'ifDone': if (lastOk) runOps(s, who, op.ops, targetId, self, lastTarget); break;
-            case 'revealTop': {
+            case 'revealBoth': {
                 const enter = (side, c) => { const placed = putIntoPlay(s, side, c, {}); triggerEffects(s, side, c, 'play', null, placed); fireEvent(s, side, 'cardPlayed', placed); };
                 if (op.mode === 'charToHand') {
                     for (const side of [who, opp(who)]) { const pl = s.p[side]; const c = pl.deck.shift(); if (!c) continue; if (c.type === 'Character') pl.hand.push(c); else pl.deck.push(c); }
