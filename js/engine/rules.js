@@ -802,7 +802,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
                 else if (op.op === 'exert') t.exerted = true;
                 else if (op.op === 'ready') t.exerted = false;
-                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); s.removed = had - t.damage; if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
+                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); s.removed = had - t.damage; lastOk = had > t.damage; if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
                 else {
                     const slot = op.duration === 'next' ? 'ext' : 'tmp';
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
