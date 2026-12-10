@@ -61,7 +61,8 @@ function sentences(text) {
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
     const CONTINUATION = /^(put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
-    for (const piece of cleaned) {
+    for (let piece of cleaned) {
+        piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
         const prev = merged[merged.length - 1];
         const dm = prev && piece.match(/^if you do, (.+)$/i);
         if (dm && /choose and discard (?:a|an) (?:\w+ )?card\.?$/i.test(prev)) { merged[merged.length - 1] = `${prev.replace(/\.$/, '')} to ${dm[1]}`; continue; }

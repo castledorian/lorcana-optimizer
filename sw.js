@@ -1,6 +1,6 @@
 // Service worker de Lorcana Optimizer : installation sur téléphone et mode hors ligne.
 // VERSION doit être identique au ?v= de index.html (vérifié par tests/pwa.test.js).
-const VERSION = '2026121069';
+const VERSION = '2026121070';
 const SHELL_CACHE = `shell-${VERSION}`;
 const DATA_CACHE = 'data-v1';
 const ASSET_CACHE = 'assets-v1';
