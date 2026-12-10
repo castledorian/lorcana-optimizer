@@ -532,6 +532,7 @@ export function parseTarget(text) {
     const spec = { side: 'any', kind: kindText.includes(' or ') || kindText.includes(',') ? 'any' : kindText };
     if (spec.kind === 'any' && !/^character, item, or location$/.test(kindText)) spec.kinds = kindText.replace(/ or /g, ',').split(',').map(x => x.trim()).filter(Boolean);
     const words = (m[1] || '').toLowerCase().split(/\s+/).filter(Boolean);
+    for (let k = 0; k + 1 < words.length; k++) if (words[k] === 'seven' && words[k + 1] === 'dwarfs') words.splice(k, 2, 'seven dwarfs');
     const orAt = words.indexOf('or');
     if (orAt > 0 && orAt === words.length - 2) { spec.traitsAny = [words[orAt - 1], words[orAt + 1]]; words.splice(orAt - 1, 3); }
     for (const word of words) {
@@ -730,6 +731,10 @@ function parseOps(body) {
     if ((rv = body.match(/^remove up to (\d+) damage from (chosen character)\.? if a character named (.+?) is chosen, remove up to (\d+) damage instead\.?$/i)) && parseTarget(rv[2])) return [{ op: 'heal', n: +rv[1], target: parseTarget(rv[2]), nIfNamed: { name: rv[3], n: +rv[4] } }];
     if ((rv = body.match(/^(chosen character) gets -(\d+) ¤ this turn\.? if you have a character named (.+?) in play, chosen character gets -(\d+) ¤ this turn instead\.?$/i)) && parseTarget(rv[1])) return [{ op: 'buff', target: parseTarget(rv[1]), strength: -rv[2], strengthIfNamed: { name: rv[3], strength: -rv[4] }, duration: 'turn' }];
     if ((rv = body.match(/^play a location with cost (\d+) or less from your discard for free\.?(?: then, if you have a location named (.+?) in play, draw a card\.?)?$/i))) return [{ op: 'playFree', kind: 'location', maxCost: +rv[1], from: 'discard' }, ...(rv[2] ? [{ op: 'ifElse', cond: { named: rv[2] }, ops: [{ op: 'draw', n: 1 }], else: [] }] : [])];
+    if ((rv = body.match(/^give (chosen character) adventurous until the start of your next turn\.?$/i)) && parseTarget(rv[1])) return [{ op: 'restrict', target: parseTarget(rv[1]), what: 'challenge', duration: 'next' }];   // « doit quêter si possible » non modélisé
+    if ((rv = body.match(/^return (chosen [\w ]+? character of yours) to your hand to draw a card\.?$/i)) && parseTarget(rv[1])) return [{ op: 'bounce', target: parseTarget(rv[1]) }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
+    if (/^each opponent chooses and discards a card for each card that was under (?:him|her|them|it)\.?$/i.test(body)) return [{ op: 'oppDiscardPerUnder' }];
+    if ((rv = body.match(/^return a song card you played this turn with cost (\d+) or less from your discard to your hand\.?$/i))) return [{ op: 'recur', kind: 'song', maxCost: +rv[1], playedThis: true }];
     if ((rv = body.match(/^choose a (character|location) of yours\.?$/i))) return [{ op: 'chooseBound', kind: rv[1].toLowerCase() }];
     if ((rv = body.match(/^if a character sang this song, your characters gain (ward|evasive|bodyguard) until the start of your next turn\.?$/i))) return [{ op: 'ifSang', ops: [{ op: 'buffAll', other: false, duration: 'next', kw: { [rv[1].toLowerCase()]: true } }] }];
     if ((rv = body.match(/^if 2 or more characters sang this song, ready them\.? they can't quest for the rest of this turn\.?$/i))) return [{ op: 'readySingers', min: 2 }];

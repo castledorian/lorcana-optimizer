@@ -2364,3 +2364,24 @@ test('lot 119 : Maximus (défausse ce tour), Darkwing (« à la place »), Get t
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(s2.p[0].play.filter(i => i.card.type === 'Location').length, 1);
 });
+
+test('lot 120 : Snow White, Goofy, Nick Wilde, Aurora', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Snow White - Merry as the Morning', 'Goofy - Ghost of Jacob Marley', 'Nick Wilde - Inquisitive Harbormaster', 'Aurora - Delightful Musician']) assert.equal(get(n).complete, true, n);
+    // Snow White : renvoyer un Seven Dwarfs pour piocher
+    const s = game(); const sw = put(s, 0, get('Snow White - Merry as the Morning')); sw.dry = true;
+    const dw = put(s, 0, C('Doc', { subtypes: [] })); dw.card.traits = ['seven dwarfs'];
+    s.p[0].deck = Array.from({ length: 5 }, (_, k) => C('d' + k));
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === sw.id));
+    assert.equal(s.p[0].hand.length, 2); assert.ok(!s.p[0].play.includes(dw));
+    // Aurora : récupère une chanson jouée ce tour (coût ≤ 3) depuis la défausse
+    const s2 = game(); ink(s2, 0, 10);
+    const song = C('Chant', { type: 'Action', cost: 2, subtypes: ['Song'], fullText: 'Draw a card.' }); song.isSong = true;
+    s2.p[0].deck = Array.from({ length: 5 }, (_, k) => C('d' + k));
+    const aurora = get('Aurora - Delightful Musician');
+    s2.p[0].hand = [song, aurora];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play' && s2.p[0].hand[x.h] === song));
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play' && s2.p[0].hand[x.h] === aurora));
+    assert.ok(s2.p[0].hand.includes(song));
+});

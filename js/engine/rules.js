@@ -104,6 +104,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.actions = 0;
     pl.charsPlayed = 0;
     pl.playedTraits = [];
+    pl.songCards = [];
     pl.putUnder = 0;
     pl.dropsGot = 0;
     pl.healed = 0;
@@ -313,8 +314,10 @@ function autoTarget(s, who, op) {
     if (op.gainLoreEqual) return list.slice().sort((x, y) => loreOf(y) - loreOf(x))[0];   // « gain lore equal to … » : le plus gros ◊
     const mine = list.filter(i => s.p[who].play.includes(i));
     const theirs = list.filter(i => !s.p[who].play.includes(i));
-    const pool = harmful ? (theirs.length ? theirs : []) : (mine.length ? mine : []);
+    const ownHarm = harmful && op.target?.side === 'own';   // « renvoyez / sacrifiez un de VOS personnages » : on prend le moins précieux
+    const pool = ownHarm ? mine : harmful ? (theirs.length ? theirs : []) : (mine.length ? mine : []);
     if (!pool.length) return null;
+    if (ownHarm) return pool.slice().sort((a, b) => targetWorth(a) - targetWorth(b))[0];
     if (op.op === 'heal') return pool.slice().sort((a, b) => b.damage - a.damage)[0];
     if (op.op === 'ready') return pool.filter(i => i.exerted).sort((a, b) => targetWorth(b) - targetWorth(a))[0] || null;
     return pool.slice().sort((a, b) => targetWorth(b) - targetWorth(a))[0];
@@ -508,7 +511,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'recur': {
                 const pl = s.p[who];
-                const ok = c => (op.kind === 'card' || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
+                const ok = c => (!op.playedThis || (pl.songCards || []).includes(c)) && (op.kind === 'card' || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 s.lastRecurred = cands[0] || null;
@@ -664,6 +667,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'oppDiscardPerUnder': {
+                const o = s.p[opp(who)]; const n = self ? (self.under || 0) : 0;
+                for (let k = 0; k < n && o.hand.length; k++) { const w = o.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; o.hand.splice(o.hand.indexOf(w), 1); o.discard.push(w); }
+                break;
+            }
             case 'oppDiscardNonChar': { const o = s.p[opp(who)]; const keep = []; for (const c of o.hand) { if (c.type === 'Character') keep.push(c); else o.discard.push(c); } o.hand = keep; break; }
             case 'clearUnder': {
                 const found = targetId != null ? findAny(s, targetId) : null;
@@ -1376,6 +1384,7 @@ export function applyAction(s, a) {
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             s.singers = null;
+            if (c.isSong) pl.songCards = (pl.songCards || []).concat([c]);
             s.paid = a.t === 'play' ? costOf(s, who, c) : null; s.paidType = c.type;
             s.dropRemoved = false;
             if (a.t === 'play') { payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; if (s.dropRemoved) fireEvent(s, who, 'dropRemoved', null); }
