@@ -311,12 +311,21 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (list.length) { const c = op.mine ? list[0] : list[list.length - 1]; o.hand.splice(o.hand.indexOf(c), 1); o.discard.push(c); }
                 break;
             }
+            case 'grantSelf': {
+                if (!self) break;
+                const slot = op.duration === 'next' ? 'ext' : 'tmp';
+                const cur = self[slot] || (slot === 'ext' ? { until: who } : {});
+                cur.kw = { ...(cur.kw || {}), [op.kw]: true };
+                self[slot] = cur;
+                break;
+            }
             case 'buffAll': case 'buffSelf': {
                 const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(isCharacter);
                 const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
                     if (op.resist) cur.resist = (cur.resist || 0) + op.resist;
+                    if (op.challenger) cur.challenger = (cur.challenger || 0) + op.challenger;
                     if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
                     if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
                 }
@@ -501,6 +510,18 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'discardHand': { const pl = s.p[who]; pl.discard.push(...pl.hand); pl.hand = []; break; }
+            case 'inkExertAll': for (const i of s.p[who].inkwell) i.ready = false; break;
+            case 'loseLoreSelf': s.p[who].lore = Math.max(0, s.p[who].lore - op.n); break;
+            case 'readyOthers': for (const i of s.p[who].play.filter(x => isCharacter(x) && x !== self)) { i.exerted = false; if (op.noQuest) { const cur = i.tmp || (i.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
+            case 'discardRandom': { const pl = s.p[who]; if (pl.hand.length) { const k = Math.floor(s.rng() * pl.hand.length); pl.discard.push(pl.hand.splice(k, 1)[0]); } break; }
+            case 'sacrificeThen': {
+                const v = s.p[who].play.filter(i => isCharacter(i) && i !== self).sort((x, y) => targetWorth(x) - targetWorth(y))[0];
+                if (!v) { lastOk = false; break; }
+                banish(s, who, v);
+                runOps(s, who, op.ops, targetId, self, lastIn);
+                break;
+            }
             case 'putUnder': {
                 const pl = s.p[who];
                 const targets = op.boost ? pl.play.filter(i => i.card.boost && (isCharacter(i) || isLocation(i))) : (self ? [self] : []);
@@ -544,7 +565,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'damageAll': {
-                for (const t of s.p[opp(who)].play.filter(isCharacter)) damage(s, opp(who), t, op.n);
+                for (const t of s.p[opp(who)].play.filter(isCharacter)) if (!op.damagedOnly || t.damage > 0) damage(s, opp(who), t, op.n);
                 break;
             }
             case 'ramp': {
@@ -854,6 +875,8 @@ export function legalActions(s) {
             if (ab.cost > ink) return;
             if (ab.exert !== false && (inst.exerted || (isCharacter(inst) && !inst.dry))) return;
             if (ab.oncePerTurn && inst.usedAb && inst.usedAb[k]) return;
+            if (ab.discard && !pl.hand.length) return;
+            if (ab.sacrifice && !pl.play.some(i => isCharacter(i) && i !== inst)) return;
             const op = ab.ops.find(o => o.target && typeof o.target === 'object');
             if (!op) { actions.push({ t: 'activate', id: inst.id, k, target: null }); return; }
             const seenT = new Set();
@@ -990,6 +1013,9 @@ export function applyAction(s, a) {
             if (ab.exert !== false) inst.exerted = true;
             if (ab.oncePerTurn) inst.usedAb = { ...(inst.usedAb || {}), [a.k]: true };
             payInk(pl, ab.cost);
+            if (ab.discard && pl.hand.length) { const w = pl.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
+            if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
+            if (ab.selfDamage) damage(s, who, inst, ab.selfDamage);
             if (ab.banishSelf) banish(s, who, inst);
             runOps(s, who, ab.ops, a.target, inst);
             break;

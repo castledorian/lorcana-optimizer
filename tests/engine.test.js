@@ -1006,3 +1006,23 @@ test('lot 22 : capacité une fois par tour, intouchable pendant son tour, bannit
     const win = C('Victorieux', { fullText: 'During your turn, whenever this character banishes another character in a challenge, gain 2 lore.' });
     assert.equal(win.complete, true, JSON.stringify(win.unparsed));
 });
+
+test('lot 23 : coûts de capacité (défausse, sacrifice), vider la main, perte de lore commune', () => {
+    const a = C('Rage', { fullText: "Choose and discard a card — This character gains Challenger +3 this turn." });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const inst = put(s, 0, a); s.p[0].hand = [C('Z')];
+    applyAction(s, legalActions(s).find(x => x.t === 'activate'));
+    assert.equal(s.p[0].hand.length, 0);
+    assert.equal(s.p[0].discard.length, 1);
+    const b = C('Bombe', { type: 'Item', fullText: 'CRASH LANDING ⟳, Banish this item — Each player loses 2 lore.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s2 = game(); s2.p[0].lore = 5; s2.p[1].lore = 4; put(s2, 0, b);
+    applyAction(s2, legalActions(s2).find(x => x.t === 'activate'));
+    assert.deepEqual([s2.p[0].lore, s2.p[1].lore], [3, 2]);
+    const d = C('Doc', { type: 'Action', fullText: 'Remove all damage from chosen character or location.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const e = C('Mort', { type: 'Action', fullText: 'Discard your hand.' });
+    assert.equal(e.complete, true);
+    const f = C('Sac', { type: 'Action', fullText: 'Banish chosen character of yours to draw 2 cards.' });
+    assert.equal(f.complete, true, JSON.stringify(f.unparsed));
+});
