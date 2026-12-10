@@ -27,7 +27,7 @@ export function createRng(seed) {
 }
 
 function newPlayer(deck) {
-    return { deck, hand: [], inkwell: [], play: [], discard: [], lore: 0, inked: false };
+    return { deck, hand: [], inkwell: [], play: [], discard: [], lore: 0, inked: false, played: 0, turns: 0 };
 }
 
 /**
@@ -98,16 +98,24 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     const pl = s.p[who];
     s.turn++;
     pl.inked = false;
+    pl.played = 0;
+    pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
-    pl.play.forEach(i => { i.exerted = false; i.dry = true; i.tmp = null; });
+    pl.play.forEach(i => {
+        i.dry = true; i.tmp = null;
+        if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand)) i.exerted = false;
+    });
     // Lore des lieux
     pl.play.forEach(i => { if (i.card.type === 'Location') addLore(s, who, i.card.lore); });
     // Pioche (le premier joueur saute celle de son premier tour)
     const skipDraw = isFirstTurnOfGame && who === s.first;
     if (!skipDraw) draw(s, who, 1);
+    for (const i of pl.play.slice()) triggerEffects(s, who, i.card, 'startTurn', null);
 }
 
 export function endTurn(s) {
+    if (s.winner !== null) return;
+    for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null);
     if (s.winner !== null) return;
     s.p[s.active].play.forEach(i => { i.tmp = null; });
     s.active = opp(s.active);
@@ -117,6 +125,13 @@ export function endTurn(s) {
 /* ------------------------------------------------------------------ */
 /* Aides                                                                */
 /* ------------------------------------------------------------------ */
+
+/** Coût réel d'une carte pour ce joueur (réduction du premier tour du second joueur). */
+export function costOf(s, who, c) {
+    const pl = s.p[who];
+    const off = c.firstTurnDiscount && pl.turns === 1 && who !== s.first ? c.firstTurnDiscount : 0;
+    return Math.max(0, c.cost - off);
+}
 
 export const readyInk = pl => pl.inkwell.reduce((n, i) => n + (i.ready ? 1 : 0), 0);
 
@@ -242,8 +257,23 @@ function runOps(s, who, ops, targetId) {
     }
 }
 
+function condOk(s, who, cond, card, trigger) {
+    const pl = s.p[who];
+    if (cond.handAtLeast != null && pl.hand.length < cond.handAtLeast) return false;
+    if (cond.handAtMost != null && pl.hand.length > cond.handAtMost) return false;
+    if (cond.named && !pl.play.some(i => isCharacter(i) && i.card.name === cond.named && i.card !== card)) return false;
+    if (cond.playedAnother && pl.played < (trigger === 'play' ? 2 : 1)) return false;
+    if (cond.oppMoreCards && s.p[opp(who)].hand.length <= pl.hand.length) return false;
+    if (cond.charsAtLeast != null && pl.play.filter(isCharacter).length < cond.charsAtLeast) return false;
+    return true;
+}
+
 function triggerEffects(s, who, card, trigger, targetId) {
-    for (const e of card.effects) if (e.trigger === trigger) runOps(s, who, e.ops, targetId);
+    for (const e of card.effects) {
+        if (e.trigger !== trigger) continue;
+        if (e.cond && !condOk(s, who, e.cond, card, trigger)) continue;
+        runOps(s, who, e.ops, targetId);
+    }
 }
 
 /** Choix de cibles pour les effets d'une carte : une action par cible utile. */
@@ -310,7 +340,7 @@ export function legalActions(s) {
                 for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'sing', h, by: sg.id, target });
             }
         }
-        if (c.cost <= ink) {
+        if (costOf(s, who, c) <= ink) {
             for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'play', h, target });
             if (c.type === 'Character' && c.bodyguard) actions.push({ t: 'play', h, target: null, exerted: true });
         }
@@ -394,7 +424,8 @@ export function applyAction(s, a) {
         }
         case 'play': case 'sing': {
             const [c] = pl.hand.splice(a.h, 1);
-            if (a.t === 'play') payInk(pl, c.cost);
+            pl.played++;
+            if (a.t === 'play') payInk(pl, costOf(s, who, c));
             else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; }
             if (c.type === 'Action') {
                 triggerEffects(s, who, c, 'play', a.target);
@@ -407,6 +438,7 @@ export function applyAction(s, a) {
         }
         case 'shift': {
             const [c] = pl.hand.splice(a.h, 1);
+            pl.played++;
             payInk(pl, c.shift);
             const base = findInst(s, who, a.on);
             if (base) { putIntoPlay(s, who, c, { shiftOn: base }); triggerEffects(s, who, c, 'play', null); }
@@ -436,6 +468,7 @@ export function applyAction(s, a) {
             const toAtt = Math.max(0, defStr - (att.card.resist || 0));
             damage(s, opp(who), def, toDef);
             damage(s, who, att, toAtt);
+            if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) triggerEffects(s, who, att.card, 'challengeBanish', null);
             break;
         }
         case 'move': {
