@@ -516,11 +516,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const sd of sides) for (const t of s.p[sd].play.slice()) {
                     if (op.kind ? t.card.type.toLowerCase() !== op.kind : !isCharacter(t)) continue;
                     if (op.damaged && !(t.damage > 0)) continue;
+                    if (op.maxStr != null && strengthOf(t) > op.maxStr) continue;
                     banish(s, sd, t);
                 }
                 break;
             }
-            case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) t.exerted = true; break;
+            case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) if (op.maxStr == null || strengthOf(t) <= op.maxStr) t.exerted = true; break;
             case 'oppDamageOne': {
                 // L'adversaire choisit : il minimise sa perte (un personnage qui survit, le moins cher)
                 const cs = s.p[opp(who)].play.filter(isCharacter);
@@ -742,7 +743,7 @@ export function refreshStatics(s) {
                 const targets = st.scope === 'self' ? [src]
                     : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
-                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && (i.card.traits || []).includes(st.trait))
+                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTr(i.card, st.trait) && !(st.other && i === src) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
@@ -775,7 +776,8 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.self && subject !== src) continue;
             if (f.here && !(subject && subject.at === src.id)) continue;
             if (f.side === 'opp' && subjSide === who) continue;
-            if (f.trait && !(subject?.card.traits || []).includes(f.trait)) continue;
+            if (f.trait && !(subject && hasTr(subject.card, f.trait))) continue;
+            if (f.inChallenge && !s.inChallenge) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
             if (e.once) src.usedOnce = true;
