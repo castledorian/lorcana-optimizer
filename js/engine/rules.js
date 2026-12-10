@@ -636,6 +636,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 o.deck.push(o.discard.splice(k, 1)[0]); addLore(s, who, 1);
                 break;
             }
+            case 'ccrLastIfTrait': if (lastTarget && hasTrI(lastTarget.inst, op.trait)) { const cur = lastTarget.inst.tmp || (lastTarget.inst.tmp = {}); cur.ccr = { trait: null }; } break;
+            case 'oppDiscardOrDrop': {   // Shere Khan : l'adversaire défausse s'il a une carte (choix qui minimise sa perte), sinon j'obtiens 1 ink drop
+                if (s.p[opp(who)].hand.length) runOps(s, who, [{ op: 'oppDiscard', n: 1 }], null, null);
+                else { s.p[who].drops = (s.p[who].drops || 0) + 1; s.p[who].dropsGot = (s.p[who].dropsGot || 0) + 1; }
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -1154,6 +1160,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
     if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
     if (cond.playedCostAtLeast && !((pl.maxCharCost || 0) >= cond.playedCostAtLeast)) return false;
+    if (cond.highestCost) { const mine = Math.max(-1, ...pl.play.filter(isCharacter).map(i => i.card.cost)); const theirs = Math.max(-1, ...s.p[opp(who)].play.filter(isCharacter).map(i => i.card.cost)); if (!(mine >= 0 && mine >= theirs)) return false; }
     if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;
