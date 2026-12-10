@@ -4,6 +4,8 @@ class MetaStore {
         this.archetypes = [];
         this.matchups = [];
         this.cardWinrates = [];
+        this.decks = [];          // decks méta réels (meta/decks.json), noms de cartes en anglais
+        this.decksInfo = null;    // { source, url, format, collected }
         this.updated = null;
         this.ready = false;
         this.listeners = [];
@@ -11,10 +13,11 @@ class MetaStore {
 
     async load() {
         try {
-            const [archetypesResp, matchupsResp, cardWinratesResp] = await Promise.allSettled([
+            const [archetypesResp, matchupsResp, cardWinratesResp, decksResp] = await Promise.allSettled([
                 fetch('meta/archetypes.json'),
                 fetch('meta/matchups.json'),
-                fetch('meta/card_winrates.json')
+                fetch('meta/card_winrates.json'),
+                fetch('meta/decks.json')
             ]);
 
             // Les fichiers marqués « sample » contiennent des chiffres fictifs : on les ignore
@@ -29,6 +32,14 @@ class MetaStore {
             this.archetypes = await read(archetypesResp, 'archetypes');
             this.matchups = await read(matchupsResp, 'matchups');
             this.cardWinrates = await read(cardWinratesResp, 'cardWinrates');
+            // Les decks méta n'alimentent pas « updated » : ils ont leur propre date de collecte.
+            if (decksResp.status === 'fulfilled' && decksResp.value.ok) {
+                const data = await decksResp.value.json();
+                if (data.sample !== true && Array.isArray(data.decks)) {
+                    this.decks = data.decks.filter(d => Array.isArray(d.entries) && d.entries.length);
+                    this.decksInfo = { source: data.source, url: data.url, format: data.format, collected: data.collected || data.updated };
+                }
+            }
         } catch (err) {
             console.warn('Erreur lors du chargement des données méta :', err);
         } finally {
@@ -40,6 +51,11 @@ class MetaStore {
     /** Vrai s'il existe de vraies données méta (non fictives). */
     get hasData() {
         return this.archetypes.length > 0 || this.matchups.length > 0 || this.cardWinrates.length > 0;
+    }
+
+    /** Vrai s'il existe des decks méta réels. */
+    get hasDecks() {
+        return this.decks.length > 0;
     }
 
     onReady(callback) {

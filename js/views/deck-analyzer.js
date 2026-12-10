@@ -5,6 +5,9 @@ import { evaluateCardPerformance } from '../analyzers/card-performance-evaluator
 import { optimizeCopies } from '../optimizer/copy-optimizer.js';
 import { suggestReplacements } from '../optimizer/replacement-suggester.js';
 import metaStore from '../core/meta-store.js';
+import Deck from '../core/deck.js';
+import { closestMetaDecks, sourceLabel } from '../core/meta-decks.js';
+import { showToast } from '../ui/toast.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
 import { simulateMatches } from '../engine/simulate.js';
 
@@ -143,8 +146,10 @@ export function createDeckAnalyzerView() {
     }
 
     function updateMetaSection(deck) {
+        if (!deck) return;
+        const decksHtml = renderRealMetaDecks(deck);
         if (!metaStore.hasData) {
-            metaSection.innerHTML = '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3><p style="color:var(--text-muted);">Pas encore de statistiques de méta réelles : les chiffres précédemment affichés étaient des exemples fictifs et ont été retirés. Les suggestions de remplacement s\'appuient pour l\'instant sur la courbe d\'encre, les statistiques des cartes et la simulation.</p>';
+            metaSection.innerHTML = decksHtml + '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3><p style="color:var(--text-muted);">Pas encore de statistiques de méta réelles : les chiffres précédemment affichés étaient des exemples fictifs et ont été retirés. Les suggestions de remplacement s\'appuient pour l\'instant sur la courbe d\'encre, les statistiques des cartes et la simulation.</p>';
             return;
         }
         const deckColors = getDeckColors(deck);
@@ -198,8 +203,54 @@ export function createDeckAnalyzerView() {
         });
         if (!cardFound) html += '<p style="color:var(--text-muted);">Aucune donnée pour ces cartes.</p>';
 
-        metaSection.innerHTML = html;
+        metaSection.innerHTML = decksHtml + html;
     }
+
+    /** Comparaison avec les decks méta réels collés depuis un site de statistiques (meta/decks.json). */
+    function renderRealMetaDecks(deck) {
+        if (!metaStore.hasDecks || !store.cardDB || !store.cardDB.ready) return '';
+        const db = store.cardDB;
+        const info = metaStore.decksInfo;
+        const link = info?.url ? `<a href="${escapeHtml(info.url)}" target="_blank" rel="noopener" style="color:var(--accent-gold);">${escapeHtml(sourceLabel(info))}</a>` : escapeHtml(sourceLabel(info));
+        let html = `<h3 style="color:var(--accent-gold); margin-bottom:6px;">Decks méta réels</h3>
+            <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">${metaStore.decks.length} decks · source : ${link}</p>`;
+        if (!db.isLoaded('en')) {
+            db.ensureEnglish().then(() => { if (!isDestroyed && store.currentDeck === deck) updateMetaSection(deck); }).catch(() => {});
+            return html + '<p style="color:var(--text-muted);">Chargement…</p>';
+        }
+        const toLocal = name => db.translateFullName(name, 'en', db.language);
+        const mine = deck.cards.map(({ fullName, quantity }) => ({ fullName: db.translateFullName(fullName, db.language, 'en'), quantity }));
+        if (mine.length === 0) return html + '<p style="color:var(--text-muted);">Ajoutez des cartes pour comparer votre deck aux decks méta.</p>';
+        const close = closestMetaDecks(mine, metaStore.decks, 3);
+        const stats = d => [d.winrate != null ? `${d.winrate} % de victoires` : '', d.games ? `${d.games} parties` : ''].filter(Boolean).join(', ');
+        html += '<ul style="list-style:none; padding:0;">' + close.map(c => {
+            const index = metaStore.decks.indexOf(c.deck);
+            return `<li style="margin-bottom:6px;"><strong>${escapeHtml(c.deck.archetype)}</strong>
+                <span style="color:var(--text-muted); font-size:13px;">${escapeHtml(stats(c.deck))}</span> :
+                <span style="color:var(--accent-gold); font-weight:600;">${Math.round(c.similarity * 100)} % de cartes en commun</span>
+                <button type="button" class="clear-filters-btn" data-meta-load="${index}" style="font-size:12px; padding:3px 10px; margin-left:6px;">Charger</button></li>`;
+        }).join('') + '</ul>';
+        const best = close[0];
+        if (best && best.similarity >= 0.3 && best.missing.length) {
+            const list = arr => arr.slice(0, 12).map(e => `<li>${e.quantity} × ${escapeHtml(toLocal(e.fullName))}</li>`).join('');
+            html += `<div style="display:flex; gap:24px; flex-wrap:wrap; font-size:13px; margin-top:8px;">
+                <div><h4 style="color:var(--accent-gold);">Dans « ${escapeHtml(best.deck.archetype)} », pas dans le vôtre</h4><ul>${list(best.missing)}</ul></div>
+                <div><h4 style="color:var(--accent-gold);">Dans le vôtre, pas dans « ${escapeHtml(best.deck.archetype)} »</h4><ul>${list(best.extra)}</ul></div>
+            </div>`;
+        }
+        return html + '<div style="margin-bottom:28px;"></div>';
+    }
+
+    metaSection.addEventListener('click', e => {
+        const btn = e.target.closest('[data-meta-load]');
+        const meta = btn && metaStore.decks[Number(btn.dataset.metaLoad)];
+        if (!meta || !store.cardDB?.ready) return;
+        const db = store.cardDB;
+        const deck = new Deck();
+        meta.entries.forEach(en => deck.addCard(db.translateFullName(en.fullName, 'en', db.language), en.quantity));
+        store.setDeck(deck);
+        showToast(`Deck méta « ${meta.archetype} » chargé`);
+    });
 
     function getDeckColors(deck) {
         const colorSet = new Set();

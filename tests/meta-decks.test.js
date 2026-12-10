@@ -64,3 +64,37 @@ test('une carte inconnue ou un deck incomplet bloque l\'enregistrement', async (
     assert.ok(problems.some(p => p.kind === 'inconnue' && isBlocking(p)));
     assert.ok(problems.some(p => /contient 4 cartes/.test(p.detail) && isBlocking(p)));
 });
+
+const { deckSimilarity, closestMetaDecks, sourceLabel } = await import('../js/core/meta-decks.js');
+
+test('similarité et deck méta le plus proche, avec cartes manquantes et en trop', () => {
+    const A = [{ fullName: 'X', quantity: 4 }, { fullName: 'Y', quantity: 56 }];
+    const B = [{ fullName: 'X', quantity: 2 }, { fullName: 'Z', quantity: 58 }];
+    assert.equal(deckSimilarity(A, A), 1);
+    assert.equal(deckSimilarity(A, B), 2 / 60);
+    const metas = [{ archetype: 'B', entries: B }, { archetype: 'A', entries: A }];
+    const mine = [{ fullName: 'X', quantity: 4 }, { fullName: 'Y', quantity: 50 }, { fullName: 'W', quantity: 6 }];
+    const [best] = closestMetaDecks(mine, metas, 1);
+    assert.equal(best.deck.archetype, 'A');
+    assert.deepEqual(best.missing, [{ fullName: 'Y', quantity: 6 }]);
+    assert.deepEqual(best.extra, [{ fullName: 'W', quantity: 6 }]);
+});
+
+test('la source affichée cite le site, le format et la date de collecte', () => {
+    assert.equal(sourceLabel({ source: 'duels.ink', format: 'Infinity BO1', collected: '2026-12-10' }), 'duels.ink · Infinity BO1 · collecté le 10/12/2026');
+});
+
+test('le magasin méta charge meta/decks.json avec sa source, et ignore un fichier « sample »', async () => {
+    const { default: metaStore } = await import('../js/core/meta-store.js');
+    const saved = globalThis.fetch;
+    const files = {
+        'meta/decks.json': { source: 'duels.ink', url: 'https://duels.ink/stats/infinity-bo1', format: 'Infinity BO1', collected: '2026-12-10', decks: [{ archetype: 'A', colors: ['Amber'], entries: [{ fullName: 'X', quantity: 60 }] }] }
+    };
+    globalThis.fetch = async url => ({ ok: !!files[url], json: async () => files[url] });
+    try {
+        await metaStore.load();
+        assert.equal(metaStore.hasDecks, true);
+        assert.equal(metaStore.decksInfo.source, 'duels.ink');
+        assert.equal(metaStore.hasData, false);
+    } finally { globalThis.fetch = saved; }
+});
