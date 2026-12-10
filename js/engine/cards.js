@@ -312,8 +312,16 @@ function parseStatic(s) {
     if (typeof staticFilter !== 'undefined') { out.filter = staticFilter; if (staticOther2) out.other = true; }
     if (typeof staticTrait !== 'undefined') { out.trait = staticTrait; if (staticOther) out.other = true; if (staticMinStr != null) out.minStr = staticMinStr; if (typeof staticExerted !== 'undefined' && staticExerted) out.exerted = true; }
     if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
-    { const qm = rest.match(/^gains? [“"](.+)[”"]$/);
-      if (qm) { const ab = parseEffects({ fullText: qm[1], type: 'Character' }); if (!ab.abilities.length || ab.unparsed.length) return null; out.grantAbilities = ab.abilities; return out; } }
+    { let qm = rest.match(/^gains? [“"](.+)[”"]$/), pre = null;
+      if (!qm) { const m2 = rest.match(/^(.+?) and gains? [“"](.+)[”"]$/); if (m2) { pre = m2[1]; qm = [null, m2[2]]; } }
+      if (qm) {
+        const ab = parseEffects({ fullText: qm[1], type: 'Character' });
+        if (ab.unparsed.length || (!ab.abilities.length && !ab.effects.length)) return null;
+        if (ab.abilities.length) out.grantAbilities = ab.abilities;
+        if (ab.effects.length) out.grantEffects = ab.effects;
+        if (!pre) return out;
+        rest = pre;
+      } }
     let any = false;
     for (const piece of (/ for each card under /.test(rest) ? [rest] : /[“"]/.test(rest) ? rest.split(/\s+and\s+/i) : rest.split(/,?\s+and\s+|,\s+/i))) {
         let k;
