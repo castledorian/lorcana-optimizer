@@ -538,11 +538,18 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'playFree': {
                 const pl = s.p[who];
                 const zone = op.from === 'discard' ? pl.discard : pl.hand;
-                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost;
+                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost;
                 const cand = zone.filter(ok).sort((a, b) => b.cost - a.cost)[0];
                 lastOk = !!cand;
                 if (cand) {
                     zone.splice(zone.indexOf(cand), 1);
+                    if (cand.type === 'Action') {   // action jouée gratuitement : ses effets, puis défausse (ou fond du deck)
+                        if (cand.isSong) { s.p[who].songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); }
+                        fireEvent(s, who, 'actionPlayed', null);
+                        triggerEffects(s, who, cand, 'play', null);
+                        if (op.thenBottom) s.p[who].deck.push(cand); else s.p[who].discard.push(cand);
+                        break;
+                    }
                     const placed = putIntoPlay(s, who, cand, {});
                     triggerEffects(s, who, cand, 'play', null, placed);
                     fireEvent(s, who, 'cardPlayed', placed);
