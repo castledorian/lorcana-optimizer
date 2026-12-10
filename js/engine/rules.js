@@ -577,6 +577,48 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'discPlayTurn': s.p[who].discPlay = { names: [] }; break;
+            case 'hadesDeal': {   // Hades : l'adversaire met sa carte sous le paquet si elle est bon marché (≤ 2), sinon on pioche 2
+                const t = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!t) { lastOk = false; break; }
+                if (t.card.cost <= 2) { const o = s.p[opp(who)]; o.play.splice(o.play.indexOf(t), 1); o.discard.push(...t.stack.slice(0, -1)); o.deck.push(t.card); }
+                else draw(s, who, 2);
+                break;
+            }
+            case 'snowmanChoice': {   // l'adversaire choisit : +3 lore pour nous, ou mettre son personnage le moins utile sous le paquet (s'il vaut ≤ 2 de coût)
+                const o = s.p[opp(who)]; const ch = o.play.filter(isCharacter).sort((a, b) => a.card.cost - b.card.cost)[0];
+                if (ch && ch.card.cost <= 2) { o.play.splice(o.play.indexOf(ch), 1); o.discard.push(...ch.stack.slice(0, -1)); o.deck.push(ch.card); }
+                else addLore(s, who, 3);
+                break;
+            }
+            case 'horsemanDraw': {
+                let actions = 0;
+                for (const side of [who, opp(who)]) {
+                    const pl = s.p[side]; draw(s, side, 3);
+                    for (let k = 0; k < 3 && pl.hand.length; k++) { const c = pl.hand.splice(Math.floor(s.rng() * pl.hand.length), 1)[0]; if (c.type === 'Action') actions++; pl.discard.push(c); }
+                }
+                const t = actions ? effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0] : null;
+                if (t) damage(s, opp(who), t, 2 * actions, true);
+                break;
+            }
+            case 'chernabog': {
+                const t = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!t) { lastOk = false; break; }
+                const o = s.p[opp(who)];
+                o.play.splice(o.play.indexOf(t), 1); o.discard.push(...t.stack.slice(0, -1)); o.deck.push(t.card); shuffle(o.deck, s.rng);
+                const cand = o.discard.filter(c => c.type === 'Character').sort((a, b) => b.cost - a.cost)[0];
+                if (cand) { o.discard.splice(o.discard.indexOf(cand), 1); leftDiscard(s, opp(who)); const placed = putIntoPlay(s, opp(who), cand, {}); triggerEffects(s, opp(who), cand, 'play', null, placed); fireEvent(s, opp(who), 'cardPlayed', placed); }
+                break;
+            }
+            case 'peopleComeHere': {
+                const pl = s.p[who];
+                const zone = [...pl.hand.filter(c => c.type === 'Location'), ...pl.discard.filter(c => c.type === 'Location')].sort((a, b) => b.cost - a.cost)[0];
+                if (!zone) { lastOk = false; break; }
+                if (pl.hand.includes(zone)) pl.hand.splice(pl.hand.indexOf(zone), 1); else { pl.discard.splice(pl.discard.indexOf(zone), 1); leftDiscard(s, who); }
+                const loc = putIntoPlay(s, who, zone, {});
+                triggerEffects(s, who, zone, 'play', null, loc); fireEvent(s, who, 'cardPlayed', loc);
+                for (const sid of s.singers || []) { const g = findInst(s, who, sid); if (g && pl.play.includes(g)) { g.at = loc.id; } }
+                break;
+            }
             case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
@@ -1144,7 +1186,9 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (self && locs.length) { self.at = locs[0].id; fireEvent(s, who, 'charMoved', self); } else lastOk = false;
                 break;
             }
-            case 'mill': { const pl = s.p[who]; let n = 0; for (let k = 0; k < op.n && pl.deck.length; k++) { pl.discard.push(pl.deck.shift()); n++; } if (n) fireEvent(s, who, 'milled', null); break; }
+            case 'mill': { const pl = s.p[who]; let n = 0; const got = []; for (let k = 0; k < op.n && pl.deck.length; k++) { const c = pl.deck.shift(); pl.discard.push(c); got.push(c); n++; } if (n) fireEvent(s, who, 'milled', null);
+                for (const c of got) if (c.millPlay && pl.discard.includes(c) && pl.play.some(i => i.card.type === 'Item' && i.card.name === c.millPlay.item)) { pl.discard.splice(pl.discard.indexOf(c), 1); leftDiscard(s, who); const placed = putIntoPlay(s, who, c, {}); triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }   // The Torn Corner
+                break; }
             case 'banishChallenger': { const a = s.challengeAttacker; if (a) { const side = s.p[0].play.includes(a) ? 0 : s.p[1].play.includes(a) ? 1 : -1; if (side >= 0) banish(s, side, a); } break; }
             case 'oppDiscardBottom': {
                 // « chosen player » : on cible la défausse adverse (empêche ses récupérations), la meilleure carte d'abord
@@ -1664,6 +1708,10 @@ export function legalActions(s) {
         if (c.altPlay && !locked && !blocked && pl.discard.filter(d => d.type === 'Character' && hasTr(d, c.altPlay.trait)).length >= c.altPlay.n) {
             for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'play', h, target, alt: true });   // Hand-in-the-Box : coût alternatif
         }
+        if (c.type === 'Character' && c.altShift && pl.discard.filter(d => d.type === 'Character').length >= c.altShift.n) {
+            const [n1, n2] = String(c.name).split(' & ');
+            for (const base of pl.play) if (isCharacter(base) && (base.card.name === n1 || base.card.name === n2)) actions.push({ t: 'shift', h, on: base.id, alt: true });   // Maleficent & Diablo
+        }
         // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
         if (c.type === 'Character' && c.shift != null && c.shift - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) - (pl.shiftNext || 0) <= ink) {
             const seenBase = new Set();
@@ -1837,7 +1885,8 @@ export function applyAction(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
             const base = findInst(s, who, a.on);
-            payInk(pl, Math.max(0, c.shift - (base?.card.shiftDisc || 0) - (pl.shiftNext || 0))); pl.shiftNext = 0;
+            if (a.alt) { for (let k = 0; k < c.altShift.n; k++) { const j = pl.discard.findIndex(d => d.type === 'Character'); if (j >= 0) pl.deck.push(pl.discard.splice(j, 1)[0]); } }
+            else { payInk(pl, Math.max(0, c.shift - (base?.card.shiftDisc || 0) - (pl.shiftNext || 0))); pl.shiftNext = 0; }
             if (base) {
                 const base2 = a.on2 != null ? findInst(s, who, a.on2) : null;
                 if (base2) { pl.play.splice(pl.play.indexOf(base2), 1); base.stack.unshift(...base2.stack); }   // Duo / Combo : les deux passent dessous

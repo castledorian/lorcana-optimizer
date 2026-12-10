@@ -3500,3 +3500,47 @@ test('lot 182 : John Smith\'s Compass, Bruno Madrigal et Scar', () => {
     endTurn(s3);
     assert.equal(s3.p[0].play.includes(al), false);
 });
+
+test('lot 183 : Hades, Snowman, Horseman, Chernabog, People Gonna Come Here, Maleficent & Diablo, Torn Corner', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    const names = ['Hades - Looking for a Deal', 'Do You Want to Build A Snowman?', 'The Headless Horseman - Cursed Rider', 'Chernabog - Unnatural Force', 'People Gonna Come Here', 'Maleficent & Diablo - Evil Incarnate', 'The Torn Corner'];
+    for (const n of names) assert.equal(card(n).complete, true, n);
+    // Hades : personnage adverse cher → on pioche 2
+    const s = game(); ink(s, 0, 9);
+    put(s, 1, C('Cher', { cost: 6 }));
+    s.p[0].deck = [C('d1'), C('d2'), C('d3')]; s.p[0].hand = [card(names[0])];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(s.p[0].hand.length, 2);
+    // Chernabog : le personnage adverse part dans le paquet, l'adversaire rejoue un personnage de sa défausse
+    const s2 = game(); ink(s2, 0, 9);
+    put(s2, 1, C('Cible', { cost: 3 }));
+    s2.p[1].discard = [C('Revenant', { cost: 2 })];
+    s2.p[0].hand = [card(names[3])];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'play'));
+    assert.equal(s2.p[1].play.some(i => i.card.name === 'Cible'), false);
+    assert.equal(s2.p[1].play.some(i => i.card.name === 'Revenant'), true);
+    // Horseman : chaque joueur pioche 3 puis défausse 3 au hasard
+    const s3 = game(); ink(s3, 0, 9);
+    s3.p[0].deck = [C('a'), C('b'), C('c')]; s3.p[1].deck = [C('d'), C('e'), C('f')];
+    s3.p[0].hand = [card(names[2])];
+    const before = s3.p[0].hand.length;
+    applyAction(s3, legalActions(s3).find(a => a.t === 'play'));
+    assert.equal(s3.p[0].discard.length, 3); assert.equal(s3.p[1].discard.length, 3);
+    // People Gonna Come Here : un lieu de la main est joué gratuitement
+    const s4 = game(); ink(s4, 0, 9);
+    const lieu = C('Lieu', { type: 'Location', cost: 4 }); s4.p[0].hand = [card(names[4]), lieu];
+    const sing = legalActions(s4).find(a => a.t === 'play' && s4.p[0].hand[a.h].name === 'People Gonna Come Here');
+    applyAction(s4, sing);
+    assert.ok(s4.p[0].play.some(i => i.card === lieu));
+    // Maleficent & Diablo : Shift gratuit en renvoyant 5 personnages de la défausse sous le paquet
+    const s5 = game(); ink(s5, 0, 0);
+    put(s5, 0, C('Maleficent', { cost: 3 }));
+    s5.p[0].discard = [C('x1'), C('x2'), C('x3'), C('x4'), C('x5')];
+    s5.p[0].hand = [card(names[5])];
+    const alt = legalActions(s5).find(a => a.t === 'shift' && a.alt);
+    assert.ok(alt);
+    applyAction(s5, alt);
+    assert.equal(s5.p[0].discard.length, 0);
+    assert.equal(s5.p[0].play[0].card.name, 'Maleficent & Diablo');
+});
