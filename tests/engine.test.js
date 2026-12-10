@@ -1341,3 +1341,15 @@ test('lot 46 : Singer accordé, conditions défausse/encrier', () => {
     const c = C('Mickey', { fullText: 'While you have a song card in your discard, this character gets +1 ◊ and gains Singer 3.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 47 : « ne peut pas défier et doit quêter », bonus ¤ selon ⛉ / chansons', () => {
+    const a = C('Pression', { type: 'Action', cost: 1, fullText: 'Chosen opposing character can\'t challenge and must quest during their next turn if able.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Ranger', { type: 'Action', cost: 1, fullText: 'Chosen character gets +¤ equal to their ⛉ this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s = game(); ink(s, 0, 2); const t = put(s, 0, C('Costaud', { strength: 1, willpower: 4 })); s.p[0].hand = [b];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(strengthOf(t), 5);
+    const c = C('Medley', { type: 'Action', cost: 1, fullText: 'Chosen character gets +1 ¤ this turn for each song card in your discard.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});
