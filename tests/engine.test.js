@@ -2246,3 +2246,15 @@ test('lot 113 : Air Drop, Super Relocation Program, Performance Review, Sudden S
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(s2.p[0].hand.length, 3);
 });
+
+test('lot 114 : un personnage adverse s’épuise (Grimorum), défi d’un personnage avec carte dessous (Blessed Bagpipes)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Grimorum Arcanorum', 'Blessed Bagpipes']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 10);
+    put(s, 0, get('Grimorum Arcanorum'));
+    const e = put(s, 1, C('E', { willpower: 9 }));
+    s.p[0].hand = [C('Ex', { type: 'Action', cost: 0, fullText: 'Exert chosen opposing character.' })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(e.exerted); assert.equal(s.p[0].lore, 1);
+});
