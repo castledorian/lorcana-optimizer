@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toEngineCard, parseEffects } from '../js/engine/cards.js';
-import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf, readyInk, cant } from '../js/engine/rules.js';
+import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf, readyInk, cant, endTurn } from '../js/engine/rules.js';
 import { planTurn, evaluate } from '../js/engine/ai.js';
 import { playMatch } from '../js/engine/match.js';
 
@@ -3266,4 +3266,45 @@ test('lot 176 : 4*Town, Aladdin & Genie, Mamá Imelda, Rapunzel & Flynn, Woody &
     s4.p[0].hand = [toEngineCard({ fullName: 'Tri', name: 'Tri', type: 'Action', cost: 1, fullText: 'Draw a card, then choose and discard a card.' }), C('Perso', { cost: 1 })];
     applyAction(s4, legalActions(s4).find(a => a.t === 'play' && s4.p[0].hand[a.h].name === 'Tri'));
     assert.equal(s4.p[0].play.length, 2);
+});
+
+test('lot 177 : Kristoff\'s Lute, Mystical Inkcaster, Morgana Macawber, Luisa Madrigal', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Kristoff\'s Lute', 'Mystical Inkcaster', 'Morgana Macawber - Reformed Spellcaster', 'Luisa Madrigal - Confident Climber']) assert.equal(card(n).complete, true, n);
+    // Kristoff's Lute : la carte du dessus est jouée (coût payé)
+    const s = game(); ink(s, 0, 4);
+    put(s, 0, card('Kristoff\'s Lute'));
+    s.p[0].deck = [C('Haut', { cost: 1 }), C('d2')];
+    applyAction(s, legalActions(s).find(a => a.t === 'activate'));
+    assert.ok(s.p[0].play.some(i => i.card.name === 'Haut'));
+    // Mystical Inkcaster : personnage joué gratuitement avec Rush, banni en fin de tour
+    const s2 = game(); ink(s2, 0, 3);
+    put(s2, 0, card('Mystical Inkcaster'));
+    s2.p[0].hand = [C('Recrue', { cost: 4 })];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
+    const r = s2.p[0].play.find(i => i.card.name === 'Recrue');
+    assert.ok(r); assert.equal(kw(r, 'rush'), true);
+    endTurn(s2);
+    assert.equal(s2.p[0].play.some(i => i.card.name === 'Recrue'), false);
+    // Morgana : 1 dégât de chaque autre personnage vers un adversaire
+    const s3 = game(); ink(s3, 0, 9);
+    const a1 = put(s3, 0, C('Alpha'), { damage: 1 }); const a2 = put(s3, 0, C('Beta'), { damage: 2 });
+    const cible = put(s3, 1, C('Cible')); cible.card.willpower = 9;
+    s3.p[0].hand = [card('Morgana Macawber - Reformed Spellcaster')];
+    applyAction(s3, legalActions(s3).find(a => a.t === 'play'));
+    assert.equal(a1.damage, 0); assert.equal(a2.damage, 1); assert.equal(cible.damage, 2);
+});
+
+test('lot 177 : Luisa Madrigal - Confident Climber déplace ses dégâts', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const lu = toEngineCard(en.cards.find(x => x.fullName === 'Luisa Madrigal - Confident Climber'));
+    const s = game(); ink(s, 0, 3);
+    const l = put(s, 0, lu); l.card.willpower = 8; l.damage = 2; l.dry = true;
+    const ami = put(s, 0, C('Ami'), { damage: 1 });
+    const cible = put(s, 1, C('Cible')); cible.card.willpower = 9;
+    applyAction(s, legalActions(s).find(a => a.t === 'activate'));
+    assert.equal(ami.damage, 0);
+    assert.equal(l.damage, 0);        // 3 dégâts atteints : tout part vers l'adversaire
+    assert.equal(cible.damage, 3);
 });

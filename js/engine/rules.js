@@ -143,6 +143,7 @@ export function endTurn(s) {
     for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null, i);
     // Temporary Shift : en fin de tour, on retire tous les dégâts et seule la carte du dessus retourne en main
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
+    for (const i of s.p[s.active].play.slice()) if (i.banishEnd) banish(s, s.active, i);
     if (s.winner !== null) return;
     s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false; s.p[s.active].moveDiscUsed = null;
     for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
@@ -679,8 +680,20 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else { s.p[who].drops = (s.p[who].drops || 0) + 1; s.p[who].dropsGot = (s.p[who].dropsGot || 0) + 1; }
                 break;
             }
+            case 'moveEachDamageToOpp': {   // Morgana Macawber : 1 dégât de chaque autre personnage vers un adverse (celui qu'on peut achever)
+                const targets = effectTargets(s, who);
+                const all = s.p[0].play.concat(s.p[1].play).filter(isCharacter);
+                const cnt = t => all.filter(i => i !== t && i !== self && i.damage > 0).length;
+                const t = targets.slice().sort((a, b) => (willpowerOf(b) - b.damage <= cnt(b) ? 1 : 0) - (willpowerOf(a) - a.damage <= cnt(a) ? 1 : 0) || cnt(b) - cnt(a))[0];
+                if (!t) { lastOk = false; break; }
+                let n = 0;
+                for (const i of all) if (i !== t && i !== self && i.damage > 0) { i.damage -= 1; n++; }
+                if (n) damage(s, opp(who), t, n, true);
+                lastOk = n > 0;
+                break;
+            }
             case 'moveDamageToOpp': {   // Goliath - Transformed Warrior : déplace jusqu'à N dégâts de ce personnage vers un adverse (celui qu'on peut achever d'abord)
-                if (!self || !(self.damage > 0)) { lastOk = false; break; }
+                if (!self || !(self.damage > 0) || self.damage < (op.min || 0)) { lastOk = false; break; }
                 const n = Math.min(op.n, self.damage);
                 const targets = effectTargets(s, who);
                 const t = targets.filter(i => willpowerOf(i) - i.damage <= n).sort((a, b) => strengthOf(b) - strengthOf(a))[0] || targets.sort((a, b) => strengthOf(b) - strengthOf(a))[0];
@@ -805,6 +818,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                         break;
                     }
                     const placed = putIntoPlay(s, who, cand, {});
+                    if (op.rush) placed.tmp = { ...(placed.tmp || {}), kw: { ...(placed.tmp?.kw || {}), rush: true } };
+                    if (op.banishEnd) placed.banishEnd = true;   // Mystical Inkcaster
                     triggerEffects(s, who, cand, 'play', null, placed);
                     fireEvent(s, who, 'cardPlayed', placed);
                 }
