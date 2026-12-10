@@ -616,6 +616,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (cand) { o.discard.splice(o.discard.indexOf(cand), 1); leftDiscard(s, opp(who)); const placed = putIntoPlay(s, opp(who), cand, {}); triggerEffects(s, opp(who), cand, 'play', null, placed); fireEvent(s, opp(who), 'cardPlayed', placed); }
                 break;
             }
+            case 'playLocFree': {   // Fergus : un lieu de coût ≤ N depuis la main ou la défausse, gratuitement
+                const pl = s.p[who];
+                const zone = [...pl.hand.filter(c => c.type === 'Location' && c.cost <= op.maxCost), ...pl.discard.filter(c => c.type === 'Location' && c.cost <= op.maxCost)].sort((x, y) => y.cost - x.cost)[0];
+                if (!zone) { lastOk = false; break; }
+                if (pl.hand.includes(zone)) pl.hand.splice(pl.hand.indexOf(zone), 1); else { pl.discard.splice(pl.discard.indexOf(zone), 1); leftDiscard(s, who); }
+                const loc = putIntoPlay(s, who, zone, {});
+                triggerEffects(s, who, zone, 'play', null, loc); fireEvent(s, who, 'cardPlayed', loc);
+                break;
+            }
             case 'peopleComeHere': {
                 const pl = s.p[who];
                 const zone = [...pl.hand.filter(c => c.type === 'Location'), ...pl.discard.filter(c => c.type === 'Location')].sort((a, b) => b.cost - a.cost)[0];
@@ -2041,6 +2050,7 @@ function applyActionInner(s, a) {
             if (toDefFinal > 0 && s.p[who].play.includes(att) && att.card.effects?.some(e => e.trigger === 'dealtChDamage')) { s.chDmgAmount = toDefFinal; s.chDmgDef = def; triggerEffects(s, who, att.card, 'dealtChDamage', null, att); s.chDmgDef = null; }
             s.inChallenge = false;
             s.challengeDefender = null; s.challengeAttacker = null;
+            if (isLocation(def) && !s.p[opp(who)].play.includes(def)) { fireEvent(s, who, 'locChBanished', def); fireEvent(s, opp(who), 'locChBanished', def); }
             if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) { triggerEffects(s, who, att.card, 'challengeBanish', null, att); fireEvent(s, who, 'allyBanishChallenge', att); }
             break;
         }
