@@ -240,7 +240,7 @@ function parseStatic(s) {
     if (typeof staticTrait !== 'undefined') { out.trait = staticTrait; if (staticOther) out.other = true; if (staticMinStr != null) out.minStr = staticMinStr; }
     if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
     let any = false;
-    for (const piece of (/[“"]/.test(rest) ? rest.split(/\s+and\s+/i) : rest.split(/,?\s+and\s+|,\s+/i))) {
+    for (const piece of (/ for each card under /.test(rest) ? [rest] : /[“"]/.test(rest) ? rest.split(/\s+and\s+/i) : rest.split(/,?\s+and\s+|,\s+/i))) {
         let k;
         if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊|⛉)(?:,? and ([+-]\d+) (¤|◊|⛉))? for each card under (?:him|her|it|this character)$/i))) {
@@ -548,7 +548,7 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
-        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under/i.test(p)) return null;
+        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed this way|lost this way/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
@@ -584,7 +584,9 @@ function parseOps(body) {
         else if ((m = p.match(/^each player draws (a|one|two|three|\d+) cards?(?: and gains (\d+) lore)?$/i))) { ops.push({ op: 'drawAll', n: num(m[1].toLowerCase()) }); if (m[2]) ops.push({ op: 'loreAll', n: +m[2] }); }
         else if ((m = p.match(/^chosen opponent reveals their hand(?: and discards an? (song|location|action|item|non-character) card of (your|their) choice)?$/i))) { if (m[1]) ops.push({ op: 'oppDiscardKind', kind: m[1].toLowerCase(), mine: m[2].toLowerCase() === 'your' }); }
         else if ((m = p.match(/^remove up to (\d+) damage from this character$/i))) ops.push({ op: 'healSelf', n: +m[1] });
-        else if ((m = p.match(/^you pay (\d+) less for the next (character|item|action|song)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
+        else if (/^draw a card for each 1 damage removed this way$/i.test(p)) ops.push({ op: 'drawPerRemoved' });
+        else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
+        else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
         else if ((m = p.match(/^choose and discard (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:they|he|she|that character) can't (quest|challenge)(?: or (quest|challenge))? for the rest of this turn$/i))) {
             ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
