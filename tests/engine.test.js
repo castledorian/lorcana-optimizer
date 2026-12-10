@@ -775,3 +775,30 @@ test('lot 11 : capacités sans ⟳, bannir cet objet, remises par carte, ne peut
     assert.equal(strengthOf(mine), 5);
     assert.ok(kw(mine, 'evasive'));
 });
+
+test('lot 12 : effets de lieu, adversaire choisit, soin collectif, conditions de fin de tour', () => {
+    const loc = C('Plage', { type: 'Location', fullText: 'Characters gain Resist +1 while here.' });
+    assert.equal(loc.complete, true, JSON.stringify(loc.unparsed));
+    const s = game();
+    const L = put(s, 0, loc);
+    const a = put(s, 0, C('Ici')); a.at = L.id;
+    const b = put(s, 0, C('Ailleurs'));
+    refreshStatics(s);
+    assert.equal(a.st?.resist, 1);
+    assert.ok(!b.st || !b.st.resist);
+    const heal = C('Soigneur', { fullText: 'At the end of your turn, remove up to 2 damage from each of your characters.' });
+    assert.equal(heal.complete, true, JSON.stringify(heal.unparsed));
+    const force = C('Tyran', { fullText: 'When you play this character, each opponent chooses and banishes one of their characters.' });
+    assert.equal(force.complete, true, JSON.stringify(force.unparsed));
+    const s2 = game(); ink(s2, 0, 3); s2.p[0].hand = [force];
+    const weak = put(s2, 1, C('Faible', { strength: 1, lore: 0 })); const strong = put(s2, 1, C('Fort', { strength: 5, lore: 3 }));
+    applyAction(s2, { t: 'play', h: 0, target: null });
+    assert.equal(s2.p[1].play.includes(weak), false);
+    assert.equal(s2.p[1].play.includes(strong), true);
+    const cond = C('Calme', { fullText: 'At the end of your turn, if this character is exerted and none of your characters challenged this turn, gain 1 lore.' });
+    assert.equal(cond.complete, true, JSON.stringify(cond.unparsed));
+    const night = C('Garde', { fullText: "During opponents' turns, this character gains Resist +2." });
+    assert.equal(night.complete, true, JSON.stringify(night.unparsed));
+    const nuke = C('Foudre', { type: 'Action', fullText: 'Deal damage to chosen character equal to the number of characters you have in play.' });
+    assert.equal(nuke.complete, true, JSON.stringify(nuke.unparsed));
+});

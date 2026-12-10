@@ -172,7 +172,11 @@ export function parseEffects(card) {
 /** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
+    let here = false;
+    if ((m = s.match(/^((?:your )?characters .+?) while here$/i))) { s = m[1]; here = true; }
+    rest = s;
     if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
+    else if ((m = s.match(/^During opponents' turns, (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^While (.+?), (.*)$/i))) {
         cond = parseCond(m[1]);
         if (!cond) return null;
@@ -183,6 +187,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (?:other )?(\w+) characters (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[1])) { rest = `${m[2]} ${m[3]}`; subject = 'trait'; var staticTrait = m[1].toLowerCase(); }
+    else if (here && (m = rest.match(/^(?:your )?characters (.*)$/i))) { rest = m[1]; subject = 'here'; }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
     if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
@@ -251,6 +256,11 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
     if ((m = t.match(/^you have a location named (.+?) in play$/i))) return { namedLocation: m[1] };
+    if (/^none of your characters challenged this turn$/i.test(t)) return { noChallenge: true };
+    if ((m = t.match(/^an opponent has (\d+) lore$/i))) return { oppLoreAtMost: +m[1] };
+    if ((m = t.match(/^an opponent has (\d+) or more ready characters in play$/i))) return { oppReadyAtLeast: +m[1] };
+    if (/^you have a character here$/i.test(t)) return { charHere: true };
+    if (/^this character is at a location$/i.test(t)) return { atLocation: true };
     if (/^you played a song this turn$/i.test(t)) return { playedSong: true };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
@@ -258,6 +268,10 @@ function parseCond(text) {
     if (/^this character is exerted$/i.test(t)) return { selfExerted: true };
     if ((m = t.match(/^you have (\d+) or more cards in your discard$/i))) return { discardAtLeast: +m[1] };
     if ((m = t.match(/^you have a character with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) in play$/i))) return { charWithKw: m[1].toLowerCase() };
+    if (/ and /.test(t) && !/ named /i.test(t)) {
+        const parts = t.split(/ and /i).map(parseCond);
+        if (parts.every(Boolean)) return Object.assign({}, ...parts);
+    }
     return null;
 }
 
@@ -407,6 +421,10 @@ function parseOps(body) {
             if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
         }
         else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
+        else if ((m = p.match(/^remove up to (\d+) damage from each of your characters$/i))) ops.push({ op: 'healAll', n: +m[1] });
+        else if (/^each opponent chooses and banishes one of their characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'banish' });
+        else if (/^each opponent chooses and exerts one of their ready characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'exert' });
+        else if ((m = p.match(/^deal damage to (chosen .+?) equal to the number of characters you have in play$/i)) && parseTarget(m[1])) ops.push({ op: 'damage', nFrom: 'chars', n: 0, target: parseTarget(m[1]) });
         else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
         else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: with cost (\d+) or less)? from your discard to your hand$/i))) ops.push({ op: 'recur', kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, maxCost: m[3] ? +m[3] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
