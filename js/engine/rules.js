@@ -681,6 +681,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.discard.splice(pl.discard.indexOf(c), 1); pl.inkwell.push({ card: c, ready: false });
                 break;
             }
+            case 'subjToInk': case 'subjToHand': {
+                // « that card » : la carte (personnage banni) qui vient d'aller dans la défausse de son propriétaire
+                const sub = s.evSubject; if (!sub) break;
+                const owner = s.p[0].discard.includes(sub.card) ? 0 : s.p[1].discard.includes(sub.card) ? 1 : -1;
+                if (owner !== who) break;
+                const d = s.p[who].discard; d.splice(d.lastIndexOf(sub.card), 1);
+                if (op.op === 'subjToInk') s.p[who].inkwell.push({ card: sub.card, ready: false }); else s.p[who].hand.push(sub.card);
+                break;
+            }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
@@ -918,7 +927,9 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
             if (e.once) src.usedOnce = true;
+            s.evSubject = subject;
             runOps(s, who, e.ops, null, src);
+            s.evSubject = null;
         }
     }
 }
