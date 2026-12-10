@@ -2447,3 +2447,18 @@ test('lot 123 : Mike Wazowski, Thomas O\'Malley, Let\'s Get Dangerous, Prophetic
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(s2.p[0].play.length, 1); assert.equal(s2.p[1].play.length, 1);
 });
+
+test('lot 124 : Dash Parr - Super Fast', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const dash = toEngineCard(en.cards.find(x => x.fullName === 'Dash Parr - Super Fast'));
+    assert.equal(dash.complete, true);
+    const s = game(); ink(s, 0, 5);
+    const d = put(s, 0, dash); d.dry = true;
+    s.p[0].deck = [C('Haut', { cost: 3 }), C('Reste')];
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === d.id));
+    assert.equal(s.p[0].play.length, 2);   // Dash + la carte jouée gratuitement du dessus
+    s.p[0].deck = [C('Cher', { cost: 9 })];
+    d.exerted = false; d.dry = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === d.id));
+    assert.equal(s.p[0].discard.length, 1);   // trop cher : défaussée
+});

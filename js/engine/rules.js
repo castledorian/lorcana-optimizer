@@ -511,6 +511,14 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 } else if (op.mode === 'playChar') {
                     for (const side of [who, opp(who)]) shuffle(s.p[side].deck, s.rng);
                     for (const side of [who, opp(who)]) { const c = s.p[side].deck.shift(); if (!c) continue; if (c.type === 'Character') enter(side, c); else s.p[side].deck.push(c); }
+                } else if (op.mode === 'selfPlayTop') {   // Dash Parr : jouer la carte du dessus (coûts payés) ; sinon défausse (approximation : coût payé si possible)
+                    const pl = s.p[who]; const c = pl.deck[0]; if (!c) break;
+                    if (c.cost <= readyInk(pl)) {
+                        pl.deck.shift(); payInk(pl, c.cost);
+                        if (c.type === 'Action') { fireEvent(s, who, 'actionPlayed', null); triggerEffects(s, who, c, 'play', null); pl.discard.push(c); }
+                        else enter(who, c);
+                    }
+                    else pl.discard.push(pl.deck.shift());
                 } else if (op.mode === 'prophetic') {
                     const pl = s.p[who]; shuffle(pl.deck, s.rng);
                     const c = pl.deck.shift(); if (!c) break;
