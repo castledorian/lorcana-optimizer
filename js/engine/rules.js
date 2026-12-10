@@ -103,7 +103,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
-        i.dry = true; i.tmp = null; i.boosted = false;
+        i.dry = true; i.tmp = null; i.boosted = false; i.usedOnce = false;
         if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand)) i.exerted = false;
     });
     // Lore des lieux
@@ -173,6 +173,7 @@ function banish(s, who, inst) {
     if (isCharacter(inst) && !inst.leaving) {
         inst.leaving = true;
         triggerEffects(s, who, inst.card, 'banished', null, inst);
+        fireEvent(s, who, 'allyBanished', inst);
         if (s.inChallenge) triggerEffects(s, who, inst.card, 'banishedChallenge', null, inst);
         if (s.challengeDefender === inst) triggerEffects(s, who, inst.card, 'challengedBanished', null, inst);
     }
@@ -217,6 +218,7 @@ export function specCandidates(s, who, spec) {
             if (spec.minStrength != null && strengthOf(i) < spec.minStrength) continue;
             if (spec.maxCost != null && i.card.cost > spec.maxCost) continue;
             if (spec.named && i.card.name !== spec.named) continue;
+            if (spec.trait && !(i.card.traits || []).includes(spec.trait)) continue;
             out.push(i);
         }
     }
@@ -346,6 +348,11 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && (i.card.traits || []).includes(cond.otherTrait))) return false;
+    if (cond.trait && !pl.play.some(i => isCharacter(i) && (i.card.traits || []).includes(cond.trait))) return false;
+    if (cond.otherCharsAtLeast != null && pl.play.filter(i => isCharacter(i) && i.card !== card).length < cond.otherCharsAtLeast) return false;
+    if (cond.hasLocation && !pl.play.some(isLocation)) return false;
+    if (cond.namedLocation && !pl.play.some(i => isLocation(i) && i.card.name === cond.namedLocation)) return false;
     if (cond.charsAtLeast != null && pl.play.filter(isCharacter).length < cond.charsAtLeast) return false;
     return true;
 }
@@ -360,7 +367,10 @@ export function refreshStatics(s) {
             if (!statics || !statics.length) continue;
             for (const st of statics) {
                 if (st.cond && !condOk(s, who, st.cond, src.card, null, src)) continue;
-                const targets = st.scope === 'self' ? [src] : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
+                const targets = st.scope === 'self' ? [src]
+                    : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
+                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && (i.card.traits || []).includes(st.trait))
+                    : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, resist: 0, challenger: 0, kw: {} });
                     cur.strength += st.strength || 0;
@@ -370,6 +380,25 @@ export function refreshStatics(s) {
                     Object.assign(cur.kw, st.kw);
                 }
             }
+        }
+    }
+}
+
+/** Événement vu par toutes les cartes de `who` en jeu (« Whenever one of your characters quests… »). */
+function fireEvent(s, who, name, subject = null) {
+    for (const src of s.p[who].play.slice()) {
+        const effects = src.card.effects;
+        if (!effects || !effects.length) continue;
+        for (const e of effects) {
+            if (e.trigger !== name) continue;
+            if (e.myTurn && s.active !== who) continue;
+            if (e.once && src.usedOnce) continue;
+            const f = e.filter || {};
+            if (f.other && subject === src) continue;
+            if (f.trait && !(subject?.card.traits || []).includes(f.trait)) continue;
+            if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
+            if (e.once) src.usedOnce = true;
+            runOps(s, who, e.ops, null, src);
         }
     }
 }
@@ -570,6 +599,8 @@ export function applyAction(s, a) {
             if (a.t === 'play') payInk(pl, costOf(s, who, c));
             else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; }
             if (c.type === 'Action') {
+                if (c.isSong) fireEvent(s, who, 'songPlayed', null);
+                fireEvent(s, who, 'actionPlayed', null);
                 triggerEffects(s, who, c, 'play', a.target);
                 pl.discard.push(c);
             } else {
@@ -596,6 +627,7 @@ export function applyAction(s, a) {
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
             triggerEffects(s, who, inst.card, 'quest', null, inst);
+            fireEvent(s, who, 'allyQuest', inst);
             break;
         }
         case 'challenge': {
@@ -608,6 +640,7 @@ export function applyAction(s, a) {
             // Dégâts simultanés (Resist réduit les dégâts subis)
             const toDef = Math.max(0, attStr - ((def.card.resist || 0) + (def.st?.resist || 0)));
             const toAtt = Math.max(0, defStr - ((att.card.resist || 0) + (att.st?.resist || 0)));
+            fireEvent(s, who, 'allyChallenge', att);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;
             s.challengeDefender = def;
@@ -615,7 +648,7 @@ export function applyAction(s, a) {
             damage(s, who, att, toAtt);
             s.inChallenge = false;
             s.challengeDefender = null;
-            if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) triggerEffects(s, who, att.card, 'challengeBanish', null, att);
+            if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) { triggerEffects(s, who, att.card, 'challengeBanish', null, att); fireEvent(s, who, 'allyBanishChallenge', att); }
             break;
         }
         case 'activate': {

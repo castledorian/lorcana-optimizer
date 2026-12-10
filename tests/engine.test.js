@@ -512,3 +512,47 @@ test('déclencheur « est banni » : pioche ; « banni en défi » : revient en 
     assert.equal(s2.p[0].hand.some(c => c.name === 'Nibs'), true);
     assert.equal(s2.p[0].play.length, 0);
 });
+
+test('événements : « chaque fois qu\'un de vos personnages part en quête » et « quand vous jouez une chanson »', () => {
+    const watcher = C('Guetteur', { fullText: 'Whenever one of your other characters quests, gain 1 lore.' });
+    assert.equal(watcher.complete, true, JSON.stringify(watcher.unparsed));
+    const choir = C('Chorale', { fullText: 'Once during your turn, whenever you play a song, draw a card.' });
+    assert.equal(choir.complete, true, JSON.stringify(choir.unparsed));
+    const s = game();
+    put(s, 0, watcher);
+    const q = put(s, 0, C('Q'));
+    applyAction(s, { t: 'quest', id: q.id });
+    assert.equal(s.p[0].lore, 2, '1 de la quête + 1 du guetteur');
+    // la quête du guetteur lui-même ne compte pas (« other »)
+    const s2 = game();
+    const w = put(s2, 0, watcher);
+    applyAction(s2, { t: 'quest', id: w.id });
+    assert.equal(s2.p[0].lore, 1);
+    // une seule fois par tour
+    const s3 = game();
+    put(s3, 0, choir);
+    s3.p[0].deck = [C('a'), C('b'), C('c')];
+    const song = C('Chant', { type: 'Action', cost: 1, subtypes: ['Song'], fullText: 'Gain 1 lore.' });
+    s3.p[0].hand = [song, song];
+    ink(s3, 0, 4);
+    applyAction(s3, { t: 'play', h: 0, target: null });
+    applyAction(s3, { t: 'play', h: 0, target: null });
+    assert.equal(s3.p[0].hand.length, 1, 'une seule pioche malgré deux chansons');
+});
+
+test('traits : « chosen Princess character » et statique « your Floodborn characters get +1 ¤ »', () => {
+    const c = C('Aide', { fullText: 'When you play this character, chosen Princess character gets +2 ¤ this turn.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const leader = C('Chef', { fullText: 'Your Floodborn characters get +1 ¤.', subtypes: ['Storyborn'] });
+    assert.equal(leader.complete, true, JSON.stringify(leader.unparsed));
+    const lead2 = C('Chef2', { fullText: 'While this character is exerted, your Floodborn characters get +1 ¤.' });
+    assert.equal(lead2.complete, true, JSON.stringify(lead2.unparsed));
+    const s = game();
+    const boss = put(s, 0, lead2, { exerted: true });
+    const f = put(s, 0, C('Flood', { subtypes: ['Floodborn', 'Hero'], strength: 2 }));
+    const n = put(s, 0, C('Normal', { strength: 2 }));
+    refreshStatics(s);
+    assert.equal(strengthOf(f), 3);
+    assert.equal(strengthOf(n), 2);
+    assert.ok(boss);
+});
