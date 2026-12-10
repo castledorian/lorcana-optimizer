@@ -9,7 +9,7 @@ import { planTurn, chooseMulligan } from './ai.js';
  * @param {Object} [opts] { seed, budget, maxTurns, first, players: [optsJ0, optsJ1] } — options de planTurn par joueur (lookahead, policy: 'search' | 'greedy' | 'random')
  * @returns {{ winner: 0|1|null, reason: string, turns: number, lore: [number, number], truncatedTurns: number }}
  */
-export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 60, first, players } = {}) {
+export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 60, first, players, onAction } = {}) {
     const r = rng ?? (seed !== undefined ? createRng(seed) : Math.random);
     const s = createGame(deckA, deckB, { rng: r, first, mulligan: chooseMulligan });
     let truncatedTurns = 0;
@@ -26,11 +26,12 @@ export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 6
                 const key = JSON.stringify(a);
                 if (!legalActions(s).some(l => JSON.stringify(l) === key)) { interrupted = true; break; }
             }
+            onAction?.(s, a);
             applyAction(s, a);
             if (s.winner !== null) break;
         }
         // Sécurité : la suite choisie se termine toujours par la fin de tour
-        if (!interrupted && s.winner === null && plan.actions[plan.actions.length - 1]?.t !== 'end') applyAction(s, { t: 'end' });
+        if (!interrupted && s.winner === null && plan.actions[plan.actions.length - 1]?.t !== 'end') { onAction?.(s, { t: 'end' }); applyAction(s, { t: 'end' }); }
     }
     let winner = s.winner;
     let reason = s.reason;
