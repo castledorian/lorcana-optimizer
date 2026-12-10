@@ -1678,3 +1678,17 @@ test('lot 72 : réductions de coût conditionnelles cumulables (Mulan)', () => {
     a.damage = 1;
     assert.equal(costOf(s, 0, m), 3);
 });
+
+test('lot 73 : « can\'t play unless », « can\'t be challenged » conditionné à un personnage nommé épuisé', () => {
+    const cl = C('Clawhauser', { cost: 1, fullText: "You can't play this character unless you played another character this turn." });
+    assert.equal(cl.complete, true, JSON.stringify(cl.unparsed));
+    const s = game(); ink(s, 0, 5); s.p[0].hand = [cl];
+    assert.ok(!legalActions(s).some(x => x.t === 'play'));
+    s.p[0].played = 1;
+    assert.ok(legalActions(s).some(x => x.t === 'play'));
+    const boo = C('Boo', { fullText: "While you have an exerted character named Sulley in play, this character can't be challenged." });
+    assert.equal(boo.complete, true, JSON.stringify(boo.unparsed));
+    const s2 = game(); const b = put(s2, 0, boo); const su = put(s2, 0, C('Sulley'));
+    refreshStatics(s2); assert.ok(!(b.st && b.st.cant && b.st.cant.challenged));
+    su.exerted = true; refreshStatics(s2); assert.ok(b.st.cant.challenged);
+});
