@@ -1583,3 +1583,15 @@ test('lot 64 : cartes de la défausse vers le dessus / fond du deck', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(s.p[0].deck[0], song);
 });
+
+test('lot 65 : jouer une chanson / action de la défausse gratuitement puis la mettre au fond', () => {
+    const a = C('Max', { fullText: 'Whenever this character quests, you may play a song card with cost 4 or less from your discard for free, then put it on the bottom of your deck instead of into your discard.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const song = C('Petit chant', { type: 'Action', cost: 2, subtypes: ['Song'], fullText: 'Gain 2 lore.' });
+    const s = game(); const i = put(s, 0, a); s.p[0].discard = [song];
+    const l0 = s.p[0].lore;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === i.id));
+    assert.equal(s.p[0].lore, l0 + 1 + 2);
+    assert.equal(s.p[0].deck[s.p[0].deck.length - 1], song);
+    assert.ok(!s.p[0].discard.includes(song));
+});
