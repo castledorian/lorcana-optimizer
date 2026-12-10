@@ -802,3 +802,42 @@ test('lot 12 : effets de lieu, adversaire choisit, soin collectif, conditions de
     const nuke = C('Foudre', { type: 'Action', fullText: 'Deal damage to chosen character equal to the number of characters you have in play.' });
     assert.equal(nuke.complete, true, JSON.stringify(nuke.unparsed));
 });
+
+test('lot 13 : effets conditionnels « si… », rendre l\'objet en main, défi banni ce tour', () => {
+    const watch = C('Montre', { type: 'Item', fullText: 'LAY OF THE LAND ⟳ — If a character was banished in a challenge this turn, gain 1 lore.' });
+    assert.equal(watch.complete, true, JSON.stringify(watch.unparsed));
+    const back = C('Sac', { type: 'Item', fullText: 'OUT OF SIGHT 3 ⬡ — Return this item to your hand.' });
+    assert.equal(back.complete, true, JSON.stringify(back.unparsed));
+    const s = game(); ink(s, 0, 4);
+    const it = put(s, 0, back);
+    applyAction(s, legalActions(s).find(a => a.t === 'activate'));
+    assert.equal(s.p[0].play.includes(it), false);
+    assert.equal(s.p[0].hand.length, 1);
+    const s2 = game();
+    const w = put(s2, 0, watch);
+    applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
+    assert.equal(s2.p[0].lore, 0, 'sans défi, rien');
+    const s3 = game();
+    s3.chBanished = [false, true];
+    put(s3, 0, watch);
+    applyAction(s3, legalActions(s3).find(a => a.t === 'activate'));
+    assert.equal(s3.p[0].lore, 1);
+    const act = C('Rattrapage', { type: 'Action', fullText: 'If an opponent has more lore than you, gain 2 lore.' });
+    assert.equal(act.complete, true, JSON.stringify(act.unparsed));
+});
+
+test('lot 13 : révéler le dessus du deck, regarder et réordonner', () => {
+    const rev = C('Pongo', { fullText: "When you play this character, reveal the top card of your deck. If it's a character card, put it into your hand. Otherwise, put it on the bottom of your deck." });
+    assert.equal(rev.complete, true, JSON.stringify(rev.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [rev];
+    s.p[0].deck = [C('Perso'), C('Autre')];
+    applyAction(s, { t: 'play', h: 0, target: null });
+    assert.equal(s.p[0].hand.length, 1);
+    const s2 = game(); ink(s2, 0, 3); s2.p[0].hand = [rev];
+    s2.p[0].deck = [C('Action', { type: 'Action' }), C('Perso')];
+    applyAction(s2, { t: 'play', h: 0, target: null });
+    assert.equal(s2.p[0].hand.length, 0);
+    assert.equal(s2.p[0].deck[1].name, 'Action', 'au fond du deck');
+    const scry = C('Jafar', { fullText: 'When you play this character, look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom of your deck.' });
+    assert.equal(scry.complete, true, JSON.stringify(scry.unparsed));
+});
