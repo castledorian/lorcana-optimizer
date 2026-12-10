@@ -517,6 +517,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     pl.inkwell.push({ card: top.shift(), ready: false });
                     if (top.length) pl.deck.unshift(top.shift());
                     if (top.length) pl.deck.push(top.shift());
+                } else if (op.mode === 'drawBottom') { const pl = s.p[who]; const c = pl.deck.pop(); if (c) pl.hand.push(c);
+                } else if (op.mode === 'selfToBottom') { const pl = s.p[who]; if (self) { const k = pl.discard.lastIndexOf(self.card); if (k >= 0) { pl.discard.splice(k, 1); pl.deck.push(self.card); } }
                 } else if (op.mode === 'selfPlayTop') {   // Dash Parr : jouer la carte du dessus (coûts payés) ; sinon défausse (approximation : coût payé si possible)
                     const pl = s.p[who]; const c = pl.deck[0]; if (!c) break;
                     if (c.cost <= readyInk(pl)) {
