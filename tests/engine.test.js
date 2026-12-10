@@ -327,3 +327,19 @@ test('« entre en jeu épuisé » est respecté', () => {
     applyAction(s, acts(s, 'play')[0]);
     assert.equal(s.p[0].play[0].exerted, true);
 });
+
+test('mélange : chaque carte a autant de chances d\'être à chaque position (khi-deux)', async () => {
+    const { shuffle } = await import('../js/engine/rules.js');
+    const rng = createRng(2024);
+    const size = 6, trials = 60000;
+    const counts = Array.from({ length: size }, () => new Array(size).fill(0));
+    for (let t = 0; t < trials; t++) {
+        const a = shuffle([0, 1, 2, 3, 4, 5], rng);
+        a.forEach((card, pos) => counts[card][pos]++);
+    }
+    const expected = trials / size;
+    let chi = 0;
+    counts.forEach(row => row.forEach(c => { chi += (c - expected) ** 2 / expected; }));
+    // 25 degrés de liberté : seuil à 0,1 % ≈ 52,6
+    assert.ok(chi < 52.6, `khi-deux = ${chi.toFixed(1)}`);
+});
