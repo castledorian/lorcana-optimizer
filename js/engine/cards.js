@@ -165,6 +165,7 @@ export function parseEffects(card) {
             const ops = parseOps(m[3].replace(/\.$/, ''));
             if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ...(m[2] ? { discard: 1 } : {}), ops }); continue; }
         }
+        if (/^When you play this item, choose a character\. They can't challenge or quest while this item is in play$/i.test(s)) { effects.push({ trigger: 'play', ops: [{ op: 'chooseBound', kind: 'anyChar' }] }); statics.push({ cond: null, scope: 'boundAny', kw: {}, cant: { challenge: true, quest: true } }); continue; }
         if ((m = s.match(/^For each location you have in play, this character gains Resist \+(\d+) and gets \+(\d+) ◊$/i))) {
             statics.push({ cond: null, scope: 'self', kw: {}, resistPer: { n: +m[1], what: 'location' }, lorePer: { n: +m[2], what: 'location' } });
             continue;
@@ -286,6 +287,8 @@ export function parseEffects(card) {
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
     if ((m = s.match(/^While this (?:item|location|character) is in play, that (character|location) gains (Evasive|Ward|Bodyguard)$/i))) return { cond: null, scope: 'bound', kw: { [m[2].toLowerCase()]: true } };
+    if ((m = s.match(/^For each item with a different name you have in play, this character gets \+(\d+) ◊$/i))) return { cond: null, scope: 'self', kw: {}, lorePer: { n: +m[1], what: 'itemNames' } };
+    if (/^They can't challenge or quest while this item is in play$/i.test(s)) return { cond: null, scope: 'boundAny', kw: {}, cant: { challenge: true, quest: true } };
     if ((m = s.match(/^If (you discarded a card this turn), this character gains Challenger \+(\d+) and can challenge ready characters this turn$/i))) return { cond: { discardedAtLeast: 1 }, scope: 'self', kw: {}, challenger: +m[2], ccr: { trait: null } };
     if ((m = s.match(/^Your (\w+(?: \w+)?) locations get \+(\d+) ⛉$/i)) && /^[A-Z]/.test(m[1])) return { cond: null, scope: 'locationsTrait', trait: m[1].toLowerCase(), kw: {}, willpower: +m[2] };
     if ((m = s.match(/^While (you have \d+ items named .+?), your items gain (Ward)$/i)) && parseCond(m[1])) return { cond: parseCond(m[1]), scope: 'items', kw: { ward: true } };
@@ -357,8 +360,8 @@ function parseStatic(s) {
             const put = (n, sym) => { out[sym === '¤' ? 'strengthPerUnder' : sym === '◊' ? 'lorePerUnder' : 'willpowerPerUnder'] = +n; };
             put(k[1], k[2]); if (k[3]) put(k[3], k[4]); any = true;
         }
-        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other location you have in play|other character with Singer you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here|different ink type of characters you have in play)$/i))) {
-            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /different ink type/.test(k[3]) ? 'inkTypes' : /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /other location/.test(k[3]) ? 'otherLocation' : /location/.test(k[3]) ? 'location' : /with Singer/.test(k[3]) ? 'otherSinger' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|item with a different name you have in play|location you have in play|other location you have in play|other character with Singer you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here|different ink type of characters you have in play)$/i))) {
+            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /different ink type/.test(k[3]) ? 'inkTypes' : /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /different name/.test(k[3]) ? 'itemNames' : /other location/.test(k[3]) ? 'otherLocation' : /location/.test(k[3]) ? 'location' : /with Singer/.test(k[3]) ? 'otherSinger' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
         }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
@@ -506,6 +509,7 @@ function parseCond(text) {
     if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
     if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
+    if (/^the item you played has a different name than each other item you have in play$/i.test(t)) return { newItemName: true };
     if (/^you have a character in play with the highest cost, or tied for highest cost$/i.test(t)) return { highestCost: true };
     if ((m = t.match(/^you've played a character with cost (\d+) or more this turn$/i))) return { playedCostAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
@@ -765,6 +769,8 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^choose a character\.?$/i.test(body)) return [{ op: 'chooseBound', kind: 'anyChar' }];
+    if (/^choose and discard a card or banish this item\.?$/i.test(body)) return [{ op: 'discardOrBanishSelf' }];
     if ((rv = body.match(/^look at the top (\d+) cards of your deck\.? reveal up to (\d+) character cards with singer and put them into your hand\.? put the rest on the bottom of your deck in any order\.?$/i))) return [{ op: 'dig', n: +rv[1], take: [{ kind: 'character', singer: true, max: +rv[2] }], rest: 'bottom' }];
     if ((rv = body.match(/^look at the top card of your deck\.? if it's a character card named (\w+), you may reveal it and put it into your hand to gain (\d+) lore\.? otherwise, put it on either the top or the bottom of your deck\.?$/i))) return [{ op: 'revealBoth', mode: 'namedToHand', named: rv[1], lore: +rv[2] }];
     if (/^draw cards equal to that location's ◊\.?$/i.test(body)) return [{ op: 'drawAtLocLore' }];
