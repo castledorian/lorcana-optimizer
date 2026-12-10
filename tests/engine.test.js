@@ -2922,3 +2922,23 @@ test('lot 156 : Woody - Helping a Friend, Buzz Lightyear - Providing Cover (les 
     assert.ok(s.p[0].hand.includes(recup));           // option 1 : récupération
     assert.ok(s.p[0].play.some(i => i.card === libre) || s.p[0].play.some(i => i.card === recup)); // option 2 : un personnage joué gratuitement
 });
+
+test('lot 157 : Never Too Far Apart, Héctor Rivera, Charles Muntz', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Never Too Far Apart', 'Héctor Rivera - Worldwide Sensation', 'Charles Muntz - Obsessive Explorer']) assert.equal(get(n).complete, true, n);
+    // Never Too Far Apart : prend jusqu'à 3 personnages avec Singer parmi les 9 premières cartes
+    const s = game(); ink(s, 0, 10);
+    const chanteur = () => { const c = C('Chanteur'); c.singer = 3; return c; };
+    s.p[0].deck = [chanteur(), C('x'), chanteur(), chanteur(), chanteur(), C('y')];
+    s.p[0].hand = [get('Never Too Far Apart')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].hand.length, 3);
+    // Charles Muntz : Kevin en haut du deck → main + 3 lore
+    const s2 = game();
+    const charles = put(s2, 0, get('Charles Muntz - Obsessive Explorer')); charles.dry = true;
+    s2.p[0].deck = [C('Kevin'), C('autre')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'quest' && x.id === charles.id));
+    assert.equal(s2.p[0].hand.length, 1);
+    assert.ok(s2.p[0].lore >= 3);
+});
