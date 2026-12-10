@@ -748,6 +748,7 @@ export function refreshStatics(s) {
                 const targets = st.scope === 'self' ? [src]
                     : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
+                    : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTr(i.card, st.trait) && !(st.other && i === src) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
@@ -934,7 +935,7 @@ export function legalActions(s) {
         }
         // Déplacement vers un lieu
         for (const loc of pl.play) {
-            if (isLocation(loc) && inst.at !== loc.id && loc.card.moveCost <= ink) actions.push({ t: 'move', id: inst.id, loc: loc.id });
+            if (isLocation(loc) && inst.at !== loc.id && !cant(inst, 'move') && loc.card.moveCost <= ink) actions.push({ t: 'move', id: inst.id, loc: loc.id });
         }
     }
 
