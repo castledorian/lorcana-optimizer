@@ -29,6 +29,7 @@ const SHELL = [
     'js/core/deck-io.js',
     'js/core/deck-storage.js',
     'js/core/deck.js',
+    'js/core/meta-decks.js',
     'js/core/meta-store.js',
     'js/core/playability.js',
     'js/core/probability.js',
