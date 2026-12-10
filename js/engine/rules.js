@@ -753,6 +753,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const t of foes.slice(0, op.count)) damage(s, opp(who), t, amount, true);
                 break;
             }
+            case 'chooserDiscard': { if (s.chooser != null) runOps(s, s.chooser, [{ op: 'discardOwn', n: 1 }], null, null); break; }   // Flynn Rider : le joueur qui a choisi défausse
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -1149,6 +1150,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (!found) { lastOk = false; break; }
                 lastTarget = found;
                 const { inst: t, side } = found;
+                if (t.card.effects && t.card.effects.some(e => e.trigger === 'chosen')) { const prevCh = s.chooser; s.chooser = who; fireEvent(s, side, 'chosen', t); s.chooser = prevCh; }   // Flynn Rider / Tod : « chosen for an action or ability »
                 if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : (op.nIfDamaged && t.damage > 0 ? op.nIfDamaged : op.n), !!op.pierce);
                 else if (op.op === 'byDamage') {
                     const d = t.damage;
@@ -1357,9 +1359,11 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (e.myTurn && s.active !== who) continue;
             if (e.oppTurn && s.active === who) continue;
             if (e.once && src.usedOnce) continue;
+            if (e.limit && src.usedLimTurn === s.turn && src.usedLim >= e.limit) continue;
             const f = e.filter || {};
             if (f.other && subject === src) continue;
             if (f.self && subject !== src) continue;
+            if (f.byOpp && s.chooser === who) continue;
             if (f.here && !(subject && subject.at === src.id)) continue;
             if (f.side === 'opp' && subjSide === who) continue;
             if (f.trait && !(subject && hasTrI(subject, f.trait))) continue;
@@ -1377,6 +1381,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond) { const prevEv = s.evSubject; s.evSubject = subject; const okc = condOk(s, who, e.cond, src.card, name, src); s.evSubject = prevEv; if (!okc) continue; }
             if (e.once) src.usedOnce = true;
+            if (e.limit) { if (src.usedLimTurn !== s.turn) { src.usedLimTurn = s.turn; src.usedLim = 0; } src.usedLim++; }
             s.evSubject = subject;
             runOps(s, who, e.ops, null, src);
             s.evSubject = null;
