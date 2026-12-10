@@ -273,6 +273,9 @@ export function parseEffects(card) {
 /** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
+    if ((m = s.match(/^Your (\w+(?: \w+)?) locations get \+(\d+) ⛉$/i)) && /^[A-Z]/.test(m[1])) return { cond: null, scope: 'locationsTrait', trait: m[1].toLowerCase(), kw: {}, willpower: +m[2] };
+    if ((m = s.match(/^While (you have \d+ items named .+?), your items gain (Ward)$/i)) && parseCond(m[1])) return { cond: parseCond(m[1]), scope: 'items', kw: { ward: true } };
+    if ((m = s.match(/^While (there's a character with (?:rush|evasive|bodyguard|ward|reckless|support|vanish|alert) here), this location gains (Evasive)$/i)) && parseCond(m[1])) return { cond: parseCond(m[1]), scope: 'self', kw: { evasive: true } };
     if ((m = s.match(/^Characters count as having \+(\d+) cost to sing songs while here$/i))) return { cond: null, scope: 'here', kw: {}, singBonus: +m[1] };
     let here = false;
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
@@ -409,6 +412,7 @@ function parseEvent(s) {
     if (/^an opponent plays a song$/i.test(phrase)) return { trigger: 'oppSongPlayed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, oppTurn, body };
+    if ((ev = phrase.match(/^you play a (second|third|fourth) action(?: this turn)?$/i))) return { trigger: 'actionPlayed', filter: { nthAction: { second: 2, third: 3, fourth: 4 }[ev[1].toLowerCase()] }, once, myTurn, oppTurn, body };
     return null;
 }
 
@@ -494,6 +498,8 @@ function parseCond(text) {
     if ((m = t.match(/^one of your ([A-Z][\w']*(?: [A-Z][\w']*)*) characters was banished this turn$/))) return { banishedThis: { own: true, trait: m[1].toLowerCase() } };
     if (/^you(?:'ve| have)? played a song this turn$/i.test(t)) return { playedSong: true };
     if ((m = t.match(/^you have characters named (.+?) and (.+?) in play$/i))) return { namedAll: [m[1], m[2]] };
+    if ((m = t.match(/^you have (\d+) items named (.+?) in play$/i))) return { namedItems: { n: +m[1], name: m[2] } };
+    if ((m = t.match(/^there's a character with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert) here$/i))) return { charHereKw: m[1].toLowerCase() };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
     if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };

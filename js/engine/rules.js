@@ -872,6 +872,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
+    if (cond.namedItems && pl.play.filter(i => i.card.type === 'Item' && i.card.name === cond.namedItems.name).length < cond.namedItems.n) return false;
+    if (cond.charHereKw && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id && kw(i, cond.charHereKw)))) return false;
     if (cond.myTurn && s.active !== who) return false;
     if (cond.banishedThis) {
         const b = s.bThis || [[], []];
@@ -983,6 +985,8 @@ export function refreshStatics(s) {
                     : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
+                    : st.scope === 'locationsTrait' ? pl.play.filter(i => isLocation(i) && hasTrI(i, st.trait))
+                    : st.scope === 'items' ? pl.play.filter(i => i.card.type === 'Item')
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTrI(i, st.trait) && !(st.other && i === src) && (!st.exerted || i.exerted) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
@@ -1032,6 +1036,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.maxCost != null && !(subject && subject.card.cost <= f.maxCost)) continue;
             if (f.minStr != null && !(subject && strengthOf(subject) >= f.minStr)) continue;
             if (f.kinds && subject && !f.kinds.includes(subject.card.type.toLowerCase())) continue;
+            if (f.nthAction && (s.p[who].actions || 0) !== f.nthAction) continue;
             if (f.hasBoost && !(subject && subject.card.boost)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
