@@ -135,6 +135,43 @@ function parseCond(text) {
     return null;
 }
 
+const KEYWORDS = ['rush', 'evasive', 'bodyguard', 'ward', 'reckless', 'support', 'vanish', 'alert'];
+
+/** « chosen opposing character with 2 ¤ or less » → { side, kind, filtres }, ou null. */
+export function parseTarget(text) {
+    const m = String(text).trim().match(/^chosen ((?:(?:opposing|damaged|exerted|ready) )*)(character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
+    if (!m) return null;
+    const mods = m[1].toLowerCase();
+    const spec = { side: mods.includes('opposing') ? 'opp' : (m[3] ? 'own' : 'any'), kind: m[2].toLowerCase() };
+    if (mods.includes('damaged')) spec.damaged = true;
+    if (mods.includes('exerted')) spec.exerted = true;
+    if (mods.includes('ready')) spec.ready = true;
+    if (m[4]) spec.maxStrength = +m[4];
+    if (m[5]) spec.maxCost = +m[5];
+    if (m[6]) spec.minStrength = +m[6];
+    if (m[7]) spec.named = m[7];
+    return spec;
+}
+
+/** Opérations qui visent une cible choisie : dégâts, bannir, renvoyer, épuiser, redresser, soigner, bonus, mot-clé. */
+function parseTargetedOp(p, ops) {
+    let m, spec;
+    const T = '(chosen .+?)';
+    const duration = txt => (/until the start of your next turn/i.test(txt) ? 'next' : 'turn');
+    if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
+    else if ((m = p.match(new RegExp(`^banish ${T}$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'banish', target: spec });
+    else if ((m = p.match(new RegExp(`^return ${T} to (?:their|its|your|his|her) (?:player's )?hand$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'bounce', target: spec });
+    else if ((m = p.match(new RegExp(`^exert ${T}$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'exert', target: spec });
+    else if ((m = p.match(new RegExp(`^ready ${T}$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'ready', target: spec });
+    else if ((m = p.match(new RegExp(`^remove up to (\\d+) damage from ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'heal', n: +m[1], target: spec });
+    else if ((m = p.match(new RegExp(`^${T} gets? ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
+    } else if ((m = p.match(new RegExp(`^${T} gains? (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
+    } else return false;
+    return true;
+}
+
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
 function parseOps(body) {
     const ops = [];
@@ -153,15 +190,9 @@ function parseOps(body) {
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
         else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
-        else if ((m = p.match(/^deal (\d+) damage to chosen (?:opposing )?character$/i))) ops.push({ op: 'damage', n: +m[1], target: 'oppCharacter' });
-        else if ((m = p.match(/^banish chosen opposing character$/i))) ops.push({ op: 'banish', target: 'oppCharacter' });
-        else if ((m = p.match(/^banish chosen opposing character with (\d+) ¤? ?or less$/i))) ops.push({ op: 'banish', target: 'oppCharacter', maxStrength: +m[1] });
-        else if ((m = p.match(/^return chosen opposing character to their player's hand$/i))) ops.push({ op: 'bounce', target: 'oppCharacter' });
         else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
-        else if ((m = p.match(/^exert chosen opposing character$/i))) ops.push({ op: 'exert', target: 'oppCharacter' });
-        else if ((m = p.match(/^remove up to (\d+) damage from chosen character$/i))) ops.push({ op: 'heal', n: +m[1] });
-        else if ((m = p.match(/^chosen character gets \+(\d+) ¤ this turn$/i))) ops.push({ op: 'buffStrength', n: +m[1] });
+        else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
         else return null;
     }

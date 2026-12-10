@@ -3,7 +3,7 @@
 // recherche avec élagage des doublons et budget de nœuds), évalue la position obtenue en fin
 // de tour et joue la meilleure suite. Aucune information cachée n'est utilisée (ni la main
 // adverse, ni l'ordre du deck).
-import { cloneState, applyAction, legalActions, opp, isCharacter, isLocation, strengthOf, loreOf, readyInk, LORE_TO_WIN, HAND_SIZE } from './rules.js';
+import { kw, cloneState, applyAction, legalActions, opp, isCharacter, isLocation, strengthOf, loreOf, readyInk, LORE_TO_WIN, HAND_SIZE } from './rules.js';
 
 const WIN = 1e6;
 
@@ -37,7 +37,7 @@ function nextTurnPotential(s, who) {
     const pl = s.p[who];
     let lore = 0;
     for (const i of pl.play) {
-        if (isCharacter(i) && !i.card.reckless) lore += loreOf(i);
+        if (isCharacter(i) && !kw(i, 'reckless')) lore += loreOf(i);
         if (isLocation(i)) lore += i.card.lore;
     }
     return lore;
@@ -89,7 +89,7 @@ function stateKey(s) {
     const pl = s.p[s.active];
     const o = s.p[opp(s.active)];
     const hand = pl.hand.map(c => c.id).sort().join(',');
-    const board = x => x.play.map(i => `${i.card.id}:${i.damage}${i.exerted ? 'e' : ''}${i.dry ? 'd' : ''}${i.at ?? ''}:${i.tmp?.strength || 0}`).sort().join(',');
+    const board = x => x.play.map(i => `${i.card.id}:${i.damage}${i.exerted ? 'e' : ''}${i.dry ? 'd' : ''}${i.at ?? ''}:${i.tmp?.strength || 0}:${i.tmp?.lore || 0}:${i.ext?.strength || 0}:${i.ext?.lore || 0}:${Object.keys({ ...i.tmp?.kw, ...i.ext?.kw }).join('+')}`).sort().join(',');
     return `${hand}|p${pl.played}|${pl.inkwell.length}.${readyInk(pl)}${pl.inked ? 'i' : ''}|${pl.lore}|${board(pl)}|${o.lore}|${board(o)}|${o.hand.length}`;
 }
 
