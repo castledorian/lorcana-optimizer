@@ -78,10 +78,11 @@ export function parseEffects(card) {
 
     for (const raw of sentences(card.fullText)) {
         let s = raw.replace(/\.$/, '').replace(/\s*⬡/g, '').trim();
-        const low = s.toLowerCase();
+        let low = s.toLowerCase();
 
         // Mots-clés
         let m;
+        if ((m = s.match(/^Sing Together (\d+)\s*(.*)$/i))) { keywords.singTogether = +m[1]; s = m[2].trim(); low = s.toLowerCase(); if (!s) continue; }
         if (KEYWORD_ONLY.test(s)) { keywords[low] = true; continue; }
         if ((m = s.match(/^Resist \+?(\d+)$/i))) { keywords.resist += +m[1]; continue; }
         if ((m = s.match(/^Challenger \+?(\d+)$/i))) { keywords.challenger += +m[1]; continue; }
@@ -402,6 +403,12 @@ function parseDig(body) {
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
 function parseOps(body) {
     const ops = [];
+    const modal = body.match(/^choose one(?: of the following)?:?\s*((?:•.*)+)$/i);
+    if (modal) {
+        const options = modal[1].split('•').map(x => x.trim().replace(/\.$/, '')).filter(Boolean).map(x => parseOps(x.replace(/^you may\s+/i, '')));
+        if (options.length >= 2 && options.every(Boolean)) return [{ op: 'choose', options }];
+        return null;
+    }
     const condM = body.match(/^if (.+?), (.*)$/i);
     if (condM && !/\binstead\b|\botherwise\b/i.test(body)) {
         const c = parseCond(condM[1]);
@@ -513,6 +520,7 @@ export function toEngineCard(raw) {
         entersExerted: !!keywords.entersExerted,
         entersDamage: keywords.entersDamage || 0,
         cannot: keywords.cannot || null,
+        singTogether: keywords.singTogether || 0,
         questNow: !!keywords.questNow,
         canChallengeReady: keywords.canChallengeReady || null,
         discountPer: keywords.discountPer || null,

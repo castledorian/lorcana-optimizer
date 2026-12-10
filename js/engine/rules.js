@@ -345,6 +345,18 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.deck.push(...rest);
                 break;
             }
+            case 'choose': {
+                const score = ops => ops.reduce((v, o) => {
+                    if (o.op === 'lore') return v + o.n * 3;
+                    if (o.op === 'draw') return v + o.n * 2.2;
+                    if (o.target && typeof o.target === 'object') return v + (autoTarget(s, who, o) ? (['damage', 'banish', 'bounce', 'inkTarget', 'exert'].includes(o.op) ? 4 : 1.5) : -5);
+                    return v + 1;
+                }, 0);
+                const best = op.options.slice().sort((a, b) => score(b) - score(a))[0];
+                const r = runOps(s, who, best, targetId, self, lastIn);
+                if (r) lastOk = true;
+                break;
+            }
             case 'if': {
                 if (condOk(s, who, op.cond, self?.card, null, self)) { const r = runOps(s, who, op.ops, targetId, self, lastIn); if (r) lastOk = true; }
                 else lastOk = false;
@@ -693,6 +705,19 @@ export function legalActions(s) {
                 for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'sing', h, by: sg.id, target });
             }
         }
+        if (c.type === 'Action' && c.isSong && c.singTogether) {
+            const pool = pl.play.filter(i => isCharacter(i) && i.dry && !i.exerted);
+            const val = i => i.card.singer ?? i.card.cost;
+            const groups = new Map();
+            const build = order => {
+                const team = []; let sum = 0;
+                for (const i of order) { if (sum >= c.singTogether) break; team.push(i); sum += val(i); }
+                if (sum >= c.singTogether && team.length > 1) groups.set(team.map(i => i.id).sort().join(','), team);
+            };
+            build(pool.slice().sort((a, b) => val(b) - val(a)));        // le moins de chanteurs possible
+            build(pool.slice().sort((a, b) => targetWorth(a) - targetWorth(b))); // les moins utiles d'abord
+            for (const team of groups.values()) for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'sing', h, by: team[0].id, team: team.slice(1).map(i => i.id), target });
+        }
         if (costOf(s, who, c) <= ink) {
             const payCost = c.effects.reduce((m, e) => (e.trigger === 'play' ? e.ops.reduce((x, o) => (o.op === 'payThen' ? o.cost : x), m) : m), null);
             for (const target of targetChoices(s, who, c, 'play')) {
@@ -816,7 +841,7 @@ export function applyAction(s, a) {
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             if (a.t === 'play') { payInk(pl, costOf(s, who, c)); if (discountFor(pl, c)) pl.discount = null; }
-            else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; }
+            else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; for (const id of a.team || []) { const m = findInst(s, who, id); if (m) m.exerted = true; } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
                 if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); }

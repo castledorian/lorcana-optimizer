@@ -880,3 +880,27 @@ test('lot 15 : « tant que » (sans dégâts, encrier), bonus de volonté', () =
     const s2 = game(); ink(s2, 0, 5); const r = put(s2, 0, ink5); refreshStatics(s2);
     assert.equal(strengthOf(r), 4);
 });
+
+test('lot 16 : Chanter ensemble (Sing Together)', () => {
+    const song = C('Choeur', { type: 'Action', cost: 7, subtypes: ['Song'], fullText: 'Sing Together 7 Each opponent loses 2 lore.' });
+    assert.equal(song.singTogether, 7);
+    assert.equal(song.complete, true, JSON.stringify(song.unparsed));
+    const s = game(); s.p[0].hand = [song]; s.p[1].lore = 5;
+    put(s, 0, C('A', { cost: 4 })); put(s, 0, C('B', { cost: 3 })); put(s, 0, C('C', { cost: 1 }));
+    const act = legalActions(s).find(a => a.t === 'sing' && a.team?.length);
+    assert.ok(act, 'chant à plusieurs proposé');
+    applyAction(s, act);
+    assert.equal(s.p[1].lore, 3);
+    const exerted = s.p[0].play.filter(i => i.exerted).length;
+    assert.ok(exerted >= 2);
+    const s2 = game(); s2.p[0].hand = [song]; put(s2, 0, C('A', { cost: 3 })); put(s2, 0, C('B', { cost: 3 }));
+    assert.ok(!legalActions(s2).some(a => a.t === 'sing'), 'total insuffisant');
+});
+
+test('lot 16 : « choisissez un » (effet modal)', () => {
+    const m = C('Choix', { fullText: 'When you play this character, choose one: • Gain 2 lore. • Deal 1 damage to chosen character.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [m];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(s.p[0].lore, 2, 'sans cible, on prend le lore');
+});
