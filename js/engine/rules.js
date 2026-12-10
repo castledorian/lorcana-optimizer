@@ -1524,6 +1524,9 @@ export function legalActions(s) {
             }
             if (c.type === 'Character' && c.bodyguard) actions.push({ t: 'play', h, target: null, exerted: true });
         }
+        if (c.altPlay && !locked && !blocked && pl.discard.filter(d => d.type === 'Character' && hasTr(d, c.altPlay.trait)).length >= c.altPlay.n) {
+            for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'play', h, target, alt: true });   // Hand-in-the-Box : coût alternatif
+        }
         // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
         if (c.type === 'Character' && c.shift != null && c.shift - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) - (pl.shiftNext || 0) <= ink) {
             const seenBase = new Set();
@@ -1658,9 +1661,10 @@ export function applyAction(s, a) {
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             s.singers = null;
             if (c.isSong) pl.songCards = (pl.songCards || []).concat([c]);
-            s.paid = a.t === 'play' ? costOf(s, who, c) : null; s.paidType = c.type;
+            if (a.alt) { for (let k = 0; k < c.altPlay.n; k++) { const j = pl.discard.findIndex(d => d.type === 'Character' && hasTr(d, c.altPlay.trait)); if (j >= 0) pl.deck.push(pl.discard.splice(j, 1)[0]); } }
+            s.paid = a.t === 'play' ? (a.alt ? 0 : costOf(s, who, c)) : null; s.paidType = c.type;
             s.dropRemoved = false;
-            if (a.t === 'play') { payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; if (s.dropRemoved) fireEvent(s, who, 'dropRemoved', null); }
+            if (a.t === 'play') { if (!a.alt) payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; if (s.dropRemoved) fireEvent(s, who, 'dropRemoved', null); }
             else { s.singers = [a.by, ...(a.team || [])]; const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
