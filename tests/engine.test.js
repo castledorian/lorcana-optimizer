@@ -1221,3 +1221,19 @@ test('lot 36b : dégâts retirés → cartes piochées', () => {
     assert.equal(t.damage, 0);
     assert.equal(s.p[0].deck.length, h0 - 2);
 });
+
+test('lot 37 : bonus de groupe (trait/mot-clé/lieu), soin → lore', () => {
+    const a = C('Aura', { type: 'Action', cost: 1, fullText: 'Your Floodborn characters gain Evasive until the start of your next turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 2);
+    const f = put(s, 0, C('Flot', { subtypes: ['Floodborn'] })), o = put(s, 0, C('Autre'));
+    s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(kw(f, 'evasive')); assert.ok(!kw(o, 'evasive'));
+    const b = C('Gadget', { fullText: 'Your characters with Support get +1 ◊.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Russell', { fullText: 'Your characters at locations get +1 ¤.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const d = C('Isa', { fullText: 'Whenever you remove damage from one of your characters, gain 1 lore for each 1 damage removed.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});

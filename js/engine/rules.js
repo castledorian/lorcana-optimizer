@@ -328,7 +328,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'buffAll': case 'buffSelf': {
-                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => isCharacter(i) && !(op.other && i === self) && (!op.trait || (i.card.traits || []).includes(op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
+                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => isCharacter(i) && !(op.other && i === self) && (!op.trait || hasTr(i.card, op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
                 const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
@@ -336,10 +336,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (op.challenger) cur.challenger = (cur.challenger || 0) + op.challenger;
                     if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
                     if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
+                    if (op.kw) cur.kw = { ...(cur.kw || {}), ...op.kw };
                 }
                 break;
             }
             case 'healSelf': if (self) self.damage = Math.max(0, self.damage - op.n); break;
+            case 'lorePerRemoved': addLore(s, who, s.removed || 0); break;
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
             case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind }; break;
@@ -745,6 +747,7 @@ export function refreshStatics(s) {
                 const targets = st.scope === 'self' ? [src]
                     : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
+                    : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTr(i.card, st.trait) && !(st.other && i === src) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {

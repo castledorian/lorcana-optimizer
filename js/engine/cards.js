@@ -231,12 +231,17 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[2])) { rest = `${m[4]} ${m[5]}`; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[3] ? +m[3] : null; }
     else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
+    else if ((m = rest.match(/^Your (other )?characters (with (?:rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer)|at locations) (gets?|gains?) (.*)$/i))) {
+        rest = `${m[3]} ${m[4]}`; subject = 'filter'; var staticOther2 = !!m[1];
+        var staticFilter = /locations/.test(m[2]) ? 'atLoc' : m[2].split(' ')[1].toLowerCase();
+    }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
     if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
     if (/^can't be dealt damage$/i.test(rest) && !cond) return null;
     const out = { cond, scope: subject, kw: {} };
     if (typeof staticName !== 'undefined') out.named = staticName;
+    if (typeof staticFilter !== 'undefined') { out.filter = staticFilter; if (staticOther2) out.other = true; }
     if (typeof staticTrait !== 'undefined') { out.trait = staticTrait; if (staticOther) out.other = true; if (staticMinStr != null) out.minStr = staticMinStr; }
     if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
     let any = false;
@@ -548,10 +553,27 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
-        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed this way|lost this way/i.test(p)) return null;
+        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
+        else if ((m = p.match(/^your (other )?(?:(?!characters\b)(\w+) )?characters(?: with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer))? (?:gets?|gains?) (.+?)( this turn| until the start of your next turn)$/i)) && (() => {
+            const op = { op: 'buffAll', other: !!m[1], duration: /next/.test(m[5]) ? 'next' : 'turn' };
+            if (m[2]) op.trait = m[2].toLowerCase();
+            if (m[3]) op.withKw = m[3].toLowerCase();
+            let ok = true;
+            for (let piece of m[4].split(/\s+and\s+/i)) {
+                let k; piece = piece.replace(/^(?:gets?|gains?)\s+/i, '');
+                if ((k = piece.match(/^([+-]\d+) ¤$/))) op.strength = (op.strength || 0) + +k[1];
+                else if ((k = piece.match(/^([+-]\d+) ◊$/))) op.lore = (op.lore || 0) + +k[1];
+                else if ((k = piece.match(/^Resist \+(\d+)$/i))) op.resist = +k[1];
+                else if ((k = piece.match(/^Challenger \+(\d+)$/i))) op.challenger = +k[1];
+                else if ((k = piece.match(/^(rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) (op.kw || (op.kw = {}))[k[1].toLowerCase()] = true;
+                else ok = false;
+            }
+            if (ok) ops.push(op);
+            return ok;
+        })()) { /* ok */ }
         else if ((m = p.match(/^your other (\w+) characters get ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', other: true, trait: m[1].toLowerCase(), [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: 'turn' });
         else if ((m = p.match(/^your (other )?characters with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) get ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', other: !!m[1], withKw: m[2].toLowerCase(), [m[4] === '¤' ? 'strength' : 'lore']: +m[3], duration: 'turn' });
         else if ((m = p.match(/^your (other )?characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', other: !!m[1], resist: +m[2], duration: /next/.test(m[3]) ? 'next' : 'turn' });
@@ -584,6 +606,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each player draws (a|one|two|three|\d+) cards?(?: and gains (\d+) lore)?$/i))) { ops.push({ op: 'drawAll', n: num(m[1].toLowerCase()) }); if (m[2]) ops.push({ op: 'loreAll', n: +m[2] }); }
         else if ((m = p.match(/^chosen opponent reveals their hand(?: and discards an? (song|location|action|item|non-character) card of (your|their) choice)?$/i))) { if (m[1]) ops.push({ op: 'oppDiscardKind', kind: m[1].toLowerCase(), mine: m[2].toLowerCase() === 'your' }); }
         else if ((m = p.match(/^remove up to (\d+) damage from this character$/i))) ops.push({ op: 'healSelf', n: +m[1] });
+        else if (/^gain 1 lore for each 1 damage removed(?: this way)?$/i.test(p)) ops.push({ op: 'lorePerRemoved' });
         else if (/^draw a card for each 1 damage removed this way$/i.test(p)) ops.push({ op: 'drawPerRemoved' });
         else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
