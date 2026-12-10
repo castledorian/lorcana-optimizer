@@ -2462,3 +2462,16 @@ test('lot 124 : Dash Parr - Super Fast', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === d.id));
     assert.equal(s.p[0].discard.length, 1);   // trop cher : défaussée
 });
+
+test('lot 125 : Everything Else Is Obsolete, Cinderella - Unintentional Icon', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Everything Else Is Obsolete', 'Cinderella - Unintentional Icon']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 10);
+    s.p[0].deck = [C('a'), C('b'), C('c'), C('d')];
+    s.p[0].hand = [get('Everything Else Is Obsolete')];
+    const before = s.p[0].inkwell.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].inkwell.length, before + 1);
+    assert.equal(s.p[0].deck.length, 3); assert.equal(s.p[0].deck[0].name, 'b'); assert.equal(s.p[0].deck[2].name, 'c');
+});

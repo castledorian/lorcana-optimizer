@@ -511,6 +511,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 } else if (op.mode === 'playChar') {
                     for (const side of [who, opp(who)]) shuffle(s.p[side].deck, s.rng);
                     for (const side of [who, opp(who)]) { const c = s.p[side].deck.shift(); if (!c) continue; if (c.type === 'Character') enter(side, c); else s.p[side].deck.push(c); }
+                } else if (op.mode === 'top3ink' || op.mode === 'top2ink') {   // choix automatique : la 1re carte va à l'encre, la suivante reste dessus, la dernière dessous
+                    const pl = s.p[who]; const n = op.mode === 'top3ink' ? 3 : 2; const top = pl.deck.splice(0, n);
+                    if (!top.length) break;
+                    pl.inkwell.push({ card: top.shift(), ready: false });
+                    if (top.length) pl.deck.unshift(top.shift());
+                    if (top.length) pl.deck.push(top.shift());
                 } else if (op.mode === 'selfPlayTop') {   // Dash Parr : jouer la carte du dessus (coûts payés) ; sinon défausse (approximation : coût payé si possible)
                     const pl = s.p[who]; const c = pl.deck[0]; if (!c) break;
                     if (c.cost <= readyInk(pl)) {
