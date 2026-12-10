@@ -62,3 +62,23 @@ export function swapCard(entries, out, inn, count = 1) {
     if (i) i.quantity += count; else list.push({ fullName: inn, quantity: count });
     return list.filter(e => e.quantity > 0);
 }
+
+/**
+ * Contribution de chaque carte : taux de victoire du deck complet moins celui du deck privé d'un exemplaire de la carte
+ * (mêmes graines et mêmes adversaires). Une valeur positive = la carte aide ; proche de 0 = elle ne se voit pas.
+ * `build(entries)` convertit une liste { fullName, quantity } en deck moteur.
+ */
+export async function cardContributions(entries, build, opponents, { onProgress, ...opts } = {}) {
+    const base = overall(await matchupMatrix(build(entries), opponents, opts));
+    const out = [];
+    for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        const reduced = entries.map(x => x === e ? { ...x, quantity: x.quantity - 1 } : x).filter(x => x.quantity > 0);
+        const r = overall(await matchupMatrix(build(reduced), opponents, opts));
+        const delta = base.p - r.p;
+        const se = Math.sqrt(base.p * (1 - base.p) / Math.max(1, base.games) + r.p * (1 - r.p) / Math.max(1, r.games));
+        out.push({ fullName: e.fullName, quantity: e.quantity, delta, se, significant: Math.abs(delta) > 1.96 * se });
+        onProgress?.((i + 1) / entries.length, out[out.length - 1]);
+    }
+    return { base, cards: out.sort((a, b) => b.delta - a.delta) };
+}

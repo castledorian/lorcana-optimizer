@@ -4,7 +4,7 @@ import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
 import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
-import { matchupMatrix, overall, compareVersions, swapCard } from '../lab/stats.js';
+import { matchupMatrix, overall, compareVersions, swapCard, cardContributions } from '../lab/stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = x => `${(x * 100).toFixed(1)} %`;
@@ -31,6 +31,7 @@ export function createLabView() {
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
+        { id: 'contrib', label: 'Contribution des cartes', render: renderContrib },
         { id: 'hands', label: 'Main de départ & pioche', render: renderHands }
     ];
     let current = TABS[0].id;
@@ -146,6 +147,35 @@ export function createLabView() {
                 out.innerHTML = `<p>Deck actuel : <strong>${pct(r.b.p)}</strong> · Avec le changement : <strong>${pct(r.a.p)}</strong></p>
                     <p style="font-size:18px;"><strong style="color:var(--accent-gold);">${d >= 0 ? '+' : ''}${d.toFixed(1)} points</strong>
                     <span style="color:var(--text-muted); font-size:13px;">(${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}, ${r.a.games} parties par version)</span></p><p>${verdict}</p>`;
+            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+            busy = false; btn.disabled = false;
+        });
+    }
+
+    // ---------- Contribution des cartes ----------
+    function renderContrib(deck) {
+        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Contribution de chaque carte</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Pour chaque carte, on retire un exemplaire et on mesure la perte (ou le gain) de taux de victoire contre les decks méta. Les cartes en bas du classement sont des candidates à remplacer. L’analyse joue beaucoup de parties : comptez quelques minutes.</p>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ct-run" type="button" ${BTN}>⚡ Analyser</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>
+            <div id="lab-out" style="margin-top:16px;"></div>${disclaimer}`;
+        const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress'), btn = body.querySelector('#ct-run');
+        body.querySelector('#lab-games').value = '20'; body.querySelector('#lab-count').value = '5';
+        btn.addEventListener('click', async () => {
+            busy = true; btn.disabled = true; out.innerHTML = '';
+            try {
+                await store.cardDB.ensureEnglish();
+                const opps = metaOpponents(Number(body.querySelector('#lab-count').value));
+                const r = await cardContributions(deck.cards, es => toEngineDeck(es, store.cardDB), opps, {
+                    games: Number(body.querySelector('#lab-games').value),
+                    onProgress: x => { if (!destroyed) prog.textContent = `Analyse… ${Math.round(x * 100)} %`; }
+                });
+                if (destroyed) return;
+                prog.textContent = '';
+                out.innerHTML = `<p>Deck complet : <strong>${pct(r.base.p)}</strong> <span style="color:var(--text-muted);">(${r.base.games} parties)</span></p>
+                    <table style="width:100%; border-collapse:collapse; font-size:14px;"><thead><tr style="text-align:left; color:var(--text-muted);"><th>Carte</th><th>Apport</th><th></th></tr></thead><tbody>${r.cards.map(c => {
+                        const d = c.delta * 100;
+                        return `<tr><td>${esc(c.fullName)} <span style="color:var(--text-muted);">×${c.quantity}</span></td><td style="color:${c.significant ? (d > 0 ? '#4caf50' : '#f44336') : 'var(--text-muted)'};">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts${c.significant ? '' : ' (non significatif)'}</td><td></td></tr>`;
+                    }).join('')}</tbody></table>`;
             } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
