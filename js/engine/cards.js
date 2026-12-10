@@ -208,6 +208,9 @@ export function parseEffects(card) {
         if (/^During each opponent's turn, the first time this character would take damage, (?:she|he|it) takes no damage instead$/i.test(s)) { keywords.shieldOpp = true; continue; }
         if (/^This character can't ready at the start of your turn$/i.test(s)) { (keywords.cannot ||= {}).ready = true; continue; }
         if (/^You pay (\d+) (?:⬡ )?less to shift a character on top of this character$/i.test(s)) { keywords.shiftDisc = +s.match(/(\d+)/)[1]; continue; }
+        if (/^This character can't gain Evasive$/i.test(s)) { keywords.noEvasiveGain = true; continue; }
+        if (/^You can shift any character on top of this character$/i.test(s)) { keywords.anyShiftOnto = true; continue; }
+        if ((m = s.match(/^This character also counts as being named (.+?) for Shift$/i))) { (keywords.altNames ||= []).push(m[1]); continue; }
         if (/^This character can quest the turn (?:he|she|it|they)(?:'s| is) played$/i.test(s)) { keywords.questNow = true; continue; }
         if ((m = s.match(/^This character can challenge ready (?:(\w+) )?characters$/i))) { keywords.canChallengeReady = { trait: m[1] && !/^other$/i.test(m[1]) ? m[1].toLowerCase() : null }; continue; }
         if ((m = s.match(/^This character enters play with (\d+) damage$/i))) { keywords.entersDamage = +m[1]; continue; }
@@ -1033,6 +1036,9 @@ export function toEngineCard(raw) {
         oppInkExerted: !!keywords.oppInkExerted,
         shieldOpp: !!keywords.shieldOpp,
         shiftDisc: keywords.shiftDisc || 0,
+        noEvasiveGain: !!keywords.noEvasiveGain,
+        anyShiftOnto: !!keywords.anyShiftOnto,
+        altNames: keywords.altNames || null,
         oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,
