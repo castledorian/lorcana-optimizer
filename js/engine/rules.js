@@ -251,7 +251,7 @@ function targetWorth(i) {
 function autoTarget(s, who, op) {
     const list = specCandidates(s, who, op.target);
     if (!list.length) return null;
-    const harmful = ['damage', 'banish', 'bounce', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
+    const harmful = ['damage', 'banish', 'bounce', 'inkTarget', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
     const mine = list.filter(i => s.p[who].play.includes(i));
     const theirs = list.filter(i => !s.p[who].play.includes(i));
     const pool = harmful ? (theirs.length ? theirs : []) : (mine.length ? mine : []);
@@ -293,8 +293,10 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'buffAll': case 'buffSelf': {
                 const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[who].play.filter(isCharacter);
+                const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
-                    const cur = t.tmp || (t.tmp = {});
+                    const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
+                    if (op.resist) cur.resist = (cur.resist || 0) + op.resist;
                     if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
                     if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
                 }
@@ -408,7 +410,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: false });
                 break;
             }
-            case 'damage': case 'banish': case 'bounce': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
+            case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
                 let found = null;
                 if (targetId != null) {
                     found = findAny(s, targetId);
@@ -424,6 +426,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (op.op === 'damage') damage(s, side, t, op.n);
                 else if (op.op === 'banish') banish(s, side, t);
                 else if (op.op === 'bounce') { banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
+                else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
                 else if (op.op === 'exert') t.exerted = true;
                 else if (op.op === 'ready') t.exerted = false;
                 else if (op.op === 'heal') t.damage = Math.max(0, t.damage - op.n);
@@ -447,6 +450,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
+    if (cond.myTurn && s.active !== who) return false;
     if (cond.handAtLeast != null && pl.hand.length < cond.handAtLeast) return false;
     if (cond.handAtMost != null && pl.hand.length > cond.handAtMost) return false;
     if (cond.named && !pl.play.some(i => isCharacter(i) && i.card.name === cond.named && i.card !== card)) return false;
@@ -487,8 +491,9 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, resist: 0, challenger: 0, kw: {} });
-                    cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0);
-                    cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0);
+                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'location' ? pl.play.filter(isLocation).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
+                    cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
+                    cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.resist += st.resist || 0;
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);
@@ -698,6 +703,7 @@ function putIntoPlay(s, who, card, { exerted = false, shiftOn = null } = {}) {
     }
     const inst = newInst(s, card, exerted || card.entersExerted);
     if (card.type === 'Item' || card.type === 'Location') inst.dry = true;
+    if (card.entersDamage) inst.damage = card.entersDamage;
     pl.play.push(inst);
     return inst;
 }
