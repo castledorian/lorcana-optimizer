@@ -1655,3 +1655,15 @@ test('lot 70 : « may enter play exerted to … » (toujours accepté, approxima
     assert.ok(inst && inst.exerted);
     assert.equal(foe.damage, 4);
 });
+
+test('lot 71 : « When you shift a character on top of this character, … »', () => {
+    const grandma = toEngineCard({ fullName: 'Wu - A', name: 'Wu', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'When you shift a character on top of this character, gain 1 lore.' });
+    assert.equal(grandma.complete, true, JSON.stringify(grandma.unparsed));
+    const s = game(); ink(s, 0, 6);
+    put(s, 0, grandma);
+    s.p[0].hand = [toEngineCard({ fullName: 'Wu - B', name: 'Wu', type: 'Character', cost: 5, strength: 3, willpower: 4, lore: 2, fullText: 'Shift 3 ⬡' })];
+    const sh = acts(s, 'shift');
+    assert.equal(sh.length, 1);
+    applyAction(s, sh[0]);
+    assert.equal(s.p[0].lore, 1);
+});

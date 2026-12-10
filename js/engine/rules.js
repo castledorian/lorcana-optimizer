@@ -1218,7 +1218,8 @@ export function applyAction(s, a) {
                 if (base2) { pl.play.splice(pl.play.indexOf(base2), 1); base.stack.unshift(...base2.stack); }   // Duo / Combo : les deux passent dessous
                 if (c.temporary) base.tempShift = true;
             }
-            if (base) { putIntoPlay(s, who, c, { shiftOn: base }); base.shiftedNow = true; triggerEffects(s, who, c, 'play', null, base); base.shiftedNow = false; fireEvent(s, who, 'cardPlayed', base); }
+            const prevTop = base ? base.card : null;
+            if (base) { putIntoPlay(s, who, c, { shiftOn: base }); base.shiftedNow = true; triggerEffects(s, who, c, 'play', null, base); base.shiftedNow = false; fireEvent(s, who, 'cardPlayed', base); if (prevTop && prevTop.effects && prevTop.effects.some(e => e.trigger === 'shiftedOn')) triggerEffects(s, who, prevTop, 'shiftedOn', null, base); }
             break;
         }
         case 'quest': {
