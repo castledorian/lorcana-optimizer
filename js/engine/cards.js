@@ -733,6 +733,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^(?:you may )?reveal the top card of your deck\.? if you do, you may play it\.? otherwise, put it into your discard\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'selfPlayTop' }];
     if (/^each player reveals the top card of their deck\.? if it's a character card, they may put it into their hand\.? otherwise, put it on the bottom of their deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'charToHand' }];
     if (/^each player reveals the top card of their deck\.? put the card with the highest cost revealed this way, or each card tied for highest cost, into its player's hand\.? put the rest on the bottom of their players' decks\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'highest' }];
     if (/^each player shuffles their deck and then reveals the top card\.? each player who reveals a character card may play that character for free\.? otherwise, put the revealed cards on the bottom of their player's deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'playChar' }];
