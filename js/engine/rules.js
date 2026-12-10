@@ -369,6 +369,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
                     if (op.resist) cur.resist = (cur.resist || 0) + op.resist;
                     if (op.challenger) cur.challenger = (cur.challenger || 0) + op.challenger;
+                    if (op.ccr) cur.ccr = { trait: null };
                     if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
                     if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
                     if (op.kw) cur.kw = { ...(cur.kw || {}), ...op.kw };
@@ -888,7 +889,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'damageAll': {
-                for (const t of s.p[opp(who)].play.filter(isCharacter)) if (!op.damagedOnly || t.damage > 0) damage(s, opp(who), t, op.n, !!op.pierce);
+                for (const t of s.p[opp(who)].play.filter(i => isCharacter(i) || (op.locs && isLocation(i)))) if ((!op.damagedOnly || t.damage > 0) && (!op.onlyKw || kw(t, op.onlyKw))) damage(s, opp(who), t, op.n, !!op.pierce);
                 break;
             }
             case 'ramp': {

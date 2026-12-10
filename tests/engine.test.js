@@ -2412,3 +2412,21 @@ test('lot 121 : Lilo (2), Eeyore, Wipe Out!, Search for Clues', () => {
     applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
     assert.ok(!s3.p[1].play.includes(it)); assert.equal(s3.p[1].inkwell.length, 1);
 });
+
+test('lot 122 : Attack of the Vine!, Windstorm, Discarded Armor', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Attack of the Vine!', 'Windstorm', 'Discarded Armor']) assert.equal(get(n).complete, true, n);
+    // Windstorm : 1 dégât partout, 2 de plus sur Evasive
+    const s = game(); ink(s, 0, 10);
+    const a = put(s, 1, C('A', { willpower: 5 })); const b = put(s, 1, C('B', { willpower: 5 })); b.card.evasive = true;
+    s.p[0].hand = [get('Windstorm')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(a.damage, 1); assert.equal(b.damage, 3);
+    // Attack of the Vine! : Resist +2 et défi contre cartes prêtes pour les Floodborn
+    const s2 = game(); ink(s2, 0, 10);
+    const f = put(s2, 0, C('F')); f.card.traits = ['floodborn'];
+    s2.p[0].hand = [get('Attack of the Vine!')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(f.tmp.resist, 2); assert.ok(f.tmp.ccr);
+});

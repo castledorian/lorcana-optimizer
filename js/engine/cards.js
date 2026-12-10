@@ -481,6 +481,7 @@ function parseCond(text) {
     if (/^a character of yours quested this turn$/i.test(t)) return { questedThisTurn: true };
     if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
     if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
+    if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
     if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
     if (/^this character has no damage$/i.test(t)) return { noDamage: true };
     if (/^this character has damage$/i.test(t)) return { hasDamage: true };
@@ -732,6 +733,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^deal 1 damage to each opposing character and location\.? then, deal 2 damage to each opposing character with evasive and each opposing location with evasive\.?$/i.test(body)) return [{ op: 'damageAll', n: 1, locs: true }, { op: 'damageAll', n: 2, locs: true, onlyKw: 'evasive' }];
     if ((rv = body.match(/^the player or players with the most cards in their hands choose and discard (\d+) cards\.?\s*(.*)$/i))) { const rest = rv[2] ? parseOps(rv[2]) : []; if (rest) return [{ op: 'mostDiscard', n: +rv[1] }, ...rest]; }
     if ((rv = body.match(/^put (chosen character with ([A-Z]\w+) or item) into their player's inkwell facedown and exerted\.?$/i))) return [{ op: 'inkTarget', target: { side: 'any', kind: 'any', kinds: ['character', 'item'], hasKw: rv[2].toLowerCase(), orItem: true } }];
     if (/^for each opposing player, you may choose a character of theirs\.? they can't ready at the start of their next turn\.?$/i.test(body)) return [{ op: 'restrict', what: 'ready', duration: 'next', target: parseTarget('chosen opposing character') }];
@@ -783,6 +785,7 @@ function parseOps(body) {
                 else if ((k = piece.match(/^([+-]\d+) ◊$/))) op.lore = (op.lore || 0) + +k[1];
                 else if ((k = piece.match(/^Resist \+(\d+)$/i))) op.resist = +k[1];
                 else if ((k = piece.match(/^Challenger \+(\d+)$/i))) op.challenger = +k[1];
+                else if (/^can challenge ready characters$/i.test(piece)) op.ccr = true;
                 else if ((k = piece.match(/^(rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) (op.kw || (op.kw = {}))[k[1].toLowerCase()] = true;
                 else ok = false;
             }
