@@ -3186,3 +3186,15 @@ test('lot 172 : Hand-in-the-Box - Sid\'s Toy', () => {
     assert.equal(s.p[0].discard.length, 0);
     assert.equal(s.p[0].deck[s.p[0].deck.length - 1], toy);
 });
+
+test('lot 173 : Mother Gothel - Evil as Ever (jouée quand défaussée)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const mg = toEngineCard(en.cards.find(x => x.fullName === 'Mother Gothel - Evil as Ever'));
+    assert.equal(mg.complete, true);
+    const s = game(); ink(s, 0, 5);
+    s.p[0].deck = [C('d1'), C('d2')];
+    s.p[0].hand = [toEngineCard({ fullName: 'Tri', name: 'Tri', type: 'Action', cost: 1, fullText: 'Draw a card, then choose and discard a card.' }), mg];
+    applyAction(s, legalActions(s).find(a => a.t === 'play' && s.p[0].hand[a.h].name === 'Tri'));
+    assert.ok(s.p[0].play.some(i => i.card.name === mg.name), 'Gothel défaussée puis jouée');
+    assert.equal(s.p[0].discard.some(c => c === mg), false);
+});

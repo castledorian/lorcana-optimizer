@@ -196,6 +196,7 @@ export function parseEffects(card) {
             const cond = parseCond(m[1]);
             if (cond) { (keywords.discountIfs ||= []).push({ cond, n: m[2] ? +m[2] : 99 }); continue; }
         }
+        if (/^During your turn, when you discard this card, you may play (?:this character|it) from your discard$/i.test(s)) { keywords.playOnDiscard = true; continue; }
         if ((m = s.match(/^You may put (?:a|an) (\w+) character card from your discard on the bottom of your deck to play this character for free$/i))) { keywords.altPlay = { trait: m[1].toLowerCase(), n: 1 }; continue; }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         if ((m = s.match(/^Your (?:(exerted) |(\w+) )?characters can move here for free$/i))) { keywords.freeMove = { exerted: !!m[1], trait: m[2] ? m[2].toLowerCase() : null }; continue; }
@@ -1130,6 +1131,7 @@ export function toEngineCard(raw) {
         shiftDisc: keywords.shiftDisc || 0,
         moveDiscOnce: keywords.moveDiscOnce || 0,
         altPlay: keywords.altPlay || null,
+        playOnDiscard: !!keywords.playOnDiscard,
         noEvasiveGain: !!keywords.noEvasiveGain,
         anyShiftOnto: !!keywords.anyShiftOnto,
         altNames: keywords.altNames || null,
