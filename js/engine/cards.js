@@ -447,6 +447,8 @@ const KEYWORDS = ['rush', 'evasive', 'bodyguard', 'ward', 'reckless', 'support',
 
 /** « chosen opposing character with 2 ¤ or less » → { side, kind, filtres }, ou null. */
 export function parseTarget(text) {
+    let hasUnder = false, hasBoost = false;
+    text = String(text).trim().replace(/ with a card under (?:them|him|her|it)$/i, () => { hasUnder = true; return ''; }).replace(/ with Boost$/i, () => { hasBoost = true; return ''; });
     const m = String(text).trim().match(/^chosen (?:((?:(?!or\b|item\b|location\b|character\b)[\w'-]+)(?: (?!item\b|location\b|character\b)[\w'-]+)*) )?(character, item, or location|character or item|item or location|character or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?)| with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer))?$/i);
     if (!m) return null;
     const kindText = m[2].toLowerCase();
@@ -469,6 +471,8 @@ export function parseTarget(text) {
     if (m[6]) spec.minStrength = +m[6];
     if (m[7]) spec.named = m[7];
     if (m[8]) spec.hasKw = m[8].toLowerCase();
+    if (hasUnder) spec.hasUnder = true;
+    if (hasBoost) spec.hasBoost = true;
     return spec;
 }
 

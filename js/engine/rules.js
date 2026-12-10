@@ -285,6 +285,8 @@ export function specCandidates(s, who, spec) {
             if (spec.maxCost != null && i.card.cost > spec.maxCost) continue;
             if (spec.named && i.card.name !== spec.named) continue;
             if (spec.trait && !(i.card.traits || []).includes(spec.trait)) continue;
+            if (spec.hasUnder && !(i.under > 0)) continue;
+            if (spec.hasBoost && !i.card.boost) continue;
             if (spec.hasKw && !(spec.hasKw === 'singer' ? i.card.singer != null : kw(i, spec.hasKw))) continue;
             if (spec.traitsAny && !spec.traitsAny.some(t => (i.card.traits || []).includes(t))) continue;
             out.push(i);
