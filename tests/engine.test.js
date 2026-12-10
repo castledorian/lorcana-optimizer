@@ -1200,3 +1200,24 @@ test('lot 35 : filtres de force, couleur d\'encre sur événements et statiques'
     refreshStatics(s2);
     assert.equal(loreOf(r1), 2); assert.equal(loreOf(r2), 1); assert.equal(loreOf(src), 1);
 });
+
+test('lot 36 : bonus par carte dessous multiples, remise sur le prochain lieu', () => {
+    const a = C('Scrooge', { fullText: 'This character gets +1 ¤ and +1 ⛉ for each card under him.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const i = put(s, 0, a); i.under = 2; i.underCards = [C('x'), C('y')];
+    refreshStatics(s);
+    assert.equal(strengthOf(i), a.strength + 2);
+    const l = C('Froid', { type: 'Action', cost: 1, fullText: 'You pay 3 ⬡ less for the next location you play this turn.' });
+    assert.equal(l.complete, true, JSON.stringify(l.unparsed));
+});
+
+test('lot 36b : dégâts retirés → cartes piochées', () => {
+    const a = C('Ohana', { type: 'Action', cost: 1, fullText: 'Remove up to 3 damage from chosen character. Draw a card for each 1 damage removed this way.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 2);
+    const t = put(s, 0, C('Blessé', { willpower: 5 })); t.damage = 2;
+    s.p[0].hand = [a]; const h0 = s.p[0].deck.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(t.damage, 0);
+    assert.equal(s.p[0].deck.length, h0 - 2);
+});
