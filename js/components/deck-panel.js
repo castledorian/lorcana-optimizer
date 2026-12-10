@@ -55,7 +55,12 @@ export function createDeckPanel() {
         deckStatsEl.innerHTML = `
             <div>Total cartes : <span>${totalCards}</span></div>
             <div>Ratio encre : <span>${inkRatio}%</span></div>
-            <div>Courbe de coût : <span>${costCurve.join(' - ')}</span></div>
+            <div class="curve-block">
+                <div class="curve-title">Courbe de coût</div>
+                <div class="curve-bars" role="img" aria-label="Courbe de coût : ${costCurve.join(', ')}">
+                    ${costCurve.map((n, i) => `<div class="curve-col" title="${n} carte(s) à ${i === costCurve.length - 1 ? i + '+' : i}"><span class="curve-n">${n || ''}</span><span class="curve-bar" style="height:${Math.round((n / Math.max(1, ...costCurve)) * 100)}%"></span><span class="curve-x">${i === costCurve.length - 1 ? i + '+' : i}</span></div>`).join('')}
+                </div>
+            </div>
         `;
     };
 

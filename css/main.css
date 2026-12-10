@@ -1208,3 +1208,32 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor
 
 .meta-option { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 0 0 12px; cursor: pointer; }
 .meta-option input { margin-top: 3px; }
+
+/* Navigation mobile : libellés courts ; filtres repliables */
+.nav-short { display: none; }
+.filters-toggle { display: none; }
+@media (max-width: 768px) {
+    .nav-long { display: none; }
+    .nav-short { display: inline; }
+    .filters-toggle {
+        display: flex; align-items: center; justify-content: space-between; width: 100%;
+        padding: 12px 16px; margin: 0 0 4px; border-radius: 12px; cursor: pointer;
+        background: rgba(255, 255, 255, 0.04); color: #fff; font: 600 15px Inter, sans-serif;
+        border: 1px solid rgba(242, 182, 52, 0.35);
+    }
+    .filters-toggle svg { width: 18px; height: 18px; fill: none; stroke: #F2B634; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+    .header-filters.filters-open .filters-toggle svg { transform: rotate(180deg); }
+    .header-filters:not(.filters-open) > .filter-group,
+    .header-filters:not(.filters-open) > .clear-filters-btn { display: none; }
+}
+
+/* Courbe de coût en barres */
+.curve-block { margin-top: 6px; }
+.curve-title { margin-bottom: 8px; }
+.curve-bars { display: flex; align-items: flex-end; gap: 6px; height: 84px; }
+.curve-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; }
+.curve-bar { display: block; width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #F2B634, #b98418); }
+.curve-n { font-size: 11px; color: #fff; font-weight: 700; min-height: 13px; }
+.curve-x { font-size: 11px; color: var(--text-dim, #8b94aa); }
+/* Cartes en cours de chargement : fond neutre au lieu d'un rectangle noir */
+.card-pool-item img, .card-grid img { background: linear-gradient(160deg, #222b42, #151b2c); }
