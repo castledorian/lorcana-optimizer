@@ -1051,3 +1051,21 @@ test('lot 24 : bonus collectifs par classe, verrouillage adverse, chanter décle
     const d = C('Chanteur', { fullText: 'Whenever this character sings a song, gain 1 lore.' });
     assert.equal(d.complete, true, JSON.stringify(d.unparsed));
 });
+
+test('lot 25 : « à la place » (effet amélioré sous condition), lieux avec classe', () => {
+    const a = C('Coup double', { type: 'Action', fullText: 'Deal 2 damage to chosen character. If you have a character named Duck in play, deal 3 damage instead.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const mk = withDuck => {
+        const s = game(); ink(s, 0, 4); s.p[0].hand = [a];
+        if (withDuck) put(s, 0, C('Duck'));
+        const foe = put(s, 1, C('Cible', { willpower: 9 }));
+        applyAction(s, legalActions(s).find(x => x.t === 'play' && x.target === foe.id));
+        return foe.damage;
+    };
+    assert.equal(mk(false), 2);
+    assert.equal(mk(true), 3);
+    const loc = C('Ruche', { type: 'Location', fullText: 'Hunny characters get +1 ◊ while here.' });
+    assert.equal(loc.complete, true, JSON.stringify(loc.unparsed));
+    const loc2 = C('Tour', { type: 'Location', fullText: 'Characters gain Challenger +1 and Resist +1 while here.' });
+    assert.equal(loc2.complete, true, JSON.stringify(loc2.unparsed));
+});

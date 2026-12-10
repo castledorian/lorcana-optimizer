@@ -361,6 +361,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.deck.push(...rest);
                 break;
             }
+            case 'ifElse': {
+                const ok = condOk(s, who, op.cond, self?.card, null, self);
+                const r = runOps(s, who, ok ? op.ops : op.else, targetId, self, lastIn);
+                if (r) lastOk = true;
+                break;
+            }
             case 'choose': {
                 const score = ops => ops.reduce((v, o) => {
                     if (o.op === 'lore') return v + o.n * 3;
@@ -689,7 +695,7 @@ export function refreshStatics(s) {
             for (const st of statics) {
                 if (st.cond && !condOk(s, who, st.cond, src.card, null, src)) continue;
                 const targets = st.scope === 'self' ? [src]
-                    : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id)
+                    : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && (i.card.traits || []).includes(st.trait))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
@@ -749,7 +755,7 @@ function targetChoices(s, who, card, trigger) {
     let op = null;
     for (const e of card.effects) {
         if (e.trigger !== trigger || (e.cond && !condOk(s, who, e.cond, card, trigger))) continue;
-        const flat = e.ops.flatMap(o => (o.op === 'payThen' ? o.ops : [o]));
+        const flat = e.ops.flatMap(o => (o.op === 'payThen' ? o.ops : o.op === 'ifElse' ? o.else : [o]));
         op = flat.find(o => o.target && typeof o.target === 'object');
         if (op) break;
     }
