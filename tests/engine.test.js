@@ -2963,3 +2963,15 @@ test('lot 158 : Containment Unit, Ariel - Collector of Oddities', () => {
     refreshStatics(s2);
     assert.equal(loreOf(ariel), base + 2);
 });
+
+test('lot 159 : Wasabi - Called into Battle, Mulan - Elite Archer (dégâts de défi répercutés)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Wasabi - Called into Battle', 'Mulan - Elite Archer']) assert.equal(get(n).complete, true, n);
+    const s = game();
+    const wasabi = put(s, 0, get('Wasabi - Called into Battle')); wasabi.dry = true;
+    const def = put(s, 1, C('Defenseur', { willpower: 9 })); def.exerted = true;
+    const autre = put(s, 1, C('Autre', { willpower: 9 }));
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === wasabi.id && x.target === def.id));
+    assert.ok(autre.damage > 0, 'dégâts supplémentaires sur un autre personnage');
+});

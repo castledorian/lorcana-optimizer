@@ -251,6 +251,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^When(?:ever)? this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
         else if ((m = s.match(/^At the start of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('startTurn'); body = m[1]; }
+        else if ((m = s.match(/^(?:During your turn, )?whenever this character deals damage to another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('dealtChDamage'); body = m[1]; }
         else if ((m = s.match(/^(?:During your turn, )?whenever this character banishes another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengeBanish'); body = m[1]; }
         else if (card.type !== 'Action') { unparsed.push(raw); continue; }
 
@@ -769,6 +770,8 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
+    if ((rv = body.match(/^deal the same amount of damage to up to (\d+) other chosen characters\.?$/i))) return [{ op: 'chDmgSplash', mode: 'same', count: +rv[1] }];
     if (/^choose a character\.?$/i.test(body)) return [{ op: 'chooseBound', kind: 'anyChar' }];
     if (/^choose and discard a card or banish this item\.?$/i.test(body)) return [{ op: 'discardOrBanishSelf' }];
     if ((rv = body.match(/^look at the top (\d+) cards of your deck\.? reveal up to (\d+) character cards with singer and put them into your hand\.? put the rest on the bottom of your deck in any order\.?$/i))) return [{ op: 'dig', n: +rv[1], take: [{ kind: 'character', singer: true, max: +rv[2] }], rest: 'bottom' }];
