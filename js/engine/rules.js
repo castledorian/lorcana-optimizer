@@ -627,6 +627,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'exertInk': for (const c of s.p[who].inkwell) c.ready = false; break;
+            case 'healSubj': { const sub = s.evSubject; if (sub) { const had = sub.damage; sub.damage = Math.max(0, sub.damage - op.n); if (had > sub.damage) s.p[who].healed = (s.p[who].healed || 0) + 1; } break; }
+            case 'grantSubj': { const sub = s.evSubject; if (sub) { const slot = op.duration === 'next' ? 'ext' : 'tmp'; const cur = sub[slot] || (slot === 'ext' ? { until: who } : {}); cur.kw = { ...(cur.kw || {}), [op.kw]: true }; sub[slot] = cur; } break; }
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
