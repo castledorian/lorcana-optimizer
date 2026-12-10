@@ -1787,3 +1787,16 @@ test('lot 79 : « If you removed damage this way, … » (Julieta, Antonio)', ()
     applyAction(s2, legalActions(s2).find(t => t.t === 'play' && t.h === 0));
     assert.equal(s2.p[0].hand.length, 0);
 });
+
+test('lot 80 : Resist réduit les dégâts d\'effets, sauf « can\'t be reduced by Resist »', () => {
+    const a = C('Piercing', { type: 'Action', cost: 1, fullText: "Deal 2 damage to chosen character. This damage can't be reduced by Resist." });
+    const b = C('Zap', { type: 'Action', cost: 1, fullText: 'Deal 2 damage to chosen character.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    for (const [card, dmg] of [[a, 2], [b, 1]]) {
+        const s = game(); ink(s, 0, 3);
+        const t = put(s, 1, C('Cible', { willpower: 6, fullText: 'Resist +1' }));
+        s.p[0].hand = [card];
+        applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+        assert.equal(t.damage, dmg);
+    }
+});
