@@ -111,7 +111,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.charsPlayed = 0;
     pl.playedTraits = [];
     pl.maxCharCost = 0;
-    s.discLeft = 0;
+    s.discLeft = 0; s.bannedNames = [];
     pl.songCards = [];
     pl.putUnder = 0;
     pl.dropsGot = 0;
@@ -159,6 +159,7 @@ function discountFor(pl, c) {
     if (!dc) return 0;
     if (dc.traits && !dc.traits.some(w => hasTr(c, w))) return 0;
     if (dc.named && c.name !== dc.named) return 0;
+    if (dc.kinds) return dc.kinds.includes(c.type.toLowerCase()) ? dc.n : 0;
     return !dc.kind || dc.kind === c.type.toLowerCase() || (dc.kind === 'song' && c.isSong) ? dc.n : 0;
 }
 
@@ -247,6 +248,7 @@ function banish(s, who, inst) {
     }
     pl.play.splice(idx, 1);
     pl.discard.push(...inst.stack);
+    (s.bannedNames ||= []).push(inst.card.name);
     if (inst.card.type === 'Item') { fireEvent(s, 0, 'itemBanished', inst, who); fireEvent(s, 1, 'itemBanished', inst, who); }
     if (!isCharacter(inst) && !inst.leaving) { inst.leaving = true; triggerEffects(s, who, inst.card, 'banished', null, inst); }
     if (isCharacter(inst) && !inst.leaving) {
@@ -401,7 +403,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
             case 'discountShift': s.p[who].shiftNext = op.n; break;
-            case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind, traits: op.traits || null, named: op.named || null }; break;
+            case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind, kinds: op.kinds || null, traits: op.traits || null, named: op.named || null }; break;
             case 'payAuto': {
                 // Paiement facultatif hors « quand vous jouez » : approximation = on paie dès qu'on a l'encre prête
                 if (readyInk(s.p[who]) < op.cost) break;
@@ -1290,6 +1292,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.highestCost) { const mine = Math.max(-1, ...pl.play.filter(isCharacter).map(i => i.card.cost)); const theirs = Math.max(-1, ...s.p[opp(who)].play.filter(isCharacter).map(i => i.card.cost)); if (!(mine >= 0 && mine >= theirs)) return false; }
     if (cond.newItemName) { const sub = s.evSubject; if (!sub || pl.play.some(i => i !== sub && i.card.type === 'Item' && i.card.name === sub.card.name)) return false; }
     if (cond.discardLeftAny && !(s.discLeft > 0)) return false;
+    if (cond.bannedNamed && !(s.bannedNames || []).includes(cond.bannedNamed)) return false;
     if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;

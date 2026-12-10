@@ -3105,3 +3105,22 @@ test('lot 167 : Mrs. Incredible - Created by the Vine', () => {
     applyAction(s, sh);
     assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 0);
 });
+
+test('lot 168 : Buzz\'s Arm', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const ba = toEngineCard(en.cards.find(x => x.fullName === 'Buzz\'s Arm'));
+    assert.equal(ba.complete, true);
+    const s = game(); ink(s, 0, 0);
+    s.p[0].hand = [ba];
+    assert.equal(legalActions(s).some(a => a.t === 'play'), false);
+    s.bannedNames = ['Buzz Lightyear'];
+    assert.equal(costOf(s, 0, ba), 0);
+    assert.ok(legalActions(s).some(a => a.t === 'play'));
+    // capacité : prochaine action ou objet coûte 1 de moins
+    const s2 = game(); ink(s2, 0, 2);
+    put(s2, 0, ba);
+    const item = C('Objet', { type: 'Item', cost: 2 });
+    s2.p[0].hand = [item];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
+    assert.equal(costOf(s2, 0, item), 1);
+});
