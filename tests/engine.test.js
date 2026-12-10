@@ -1627,3 +1627,17 @@ test('lot 68 : Rush si chanson jouée, « King and Queen characters can\'t quest
     const d = C('Huey', { fullText: 'Whenever this character quests, if you have characters named Dewey and Louie in play, you may draw 3 cards.' });
     assert.equal(d.complete, true, JSON.stringify(d.unparsed));
 });
+
+test('lot 69 : « Each turn, only one character can challenge », « can\'t ⟳ to sing songs »', () => {
+    const pc = C('Charming', { fullText: 'Each turn, only one character can challenge.' });
+    const dopey = C('Dopey', { fullText: "This character can't ⟳ to sing songs." });
+    assert.equal(pc.complete, true, JSON.stringify(pc.unparsed));
+    assert.equal(dopey.complete, true, JSON.stringify(dopey.unparsed));
+    const s = game(); const a = put(s, 0, C('A', { strength: 2, willpower: 3 })); const b = put(s, 0, C('B', { strength: 2, willpower: 3 }));
+    const e = put(s, 1, C('E', { strength: 1, willpower: 5 })); e.exerted = true; put(s, 1, pc);
+    a.dry = true; b.dry = true;
+    refreshStatics(s);
+    assert.ok(legalActions(s).some(x => x.t === 'challenge' && x.id === b.id));
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === a.id));
+    assert.ok(!legalActions(s).some(x => x.t === 'challenge'));
+});
