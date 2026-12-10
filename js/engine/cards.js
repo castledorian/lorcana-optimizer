@@ -181,12 +181,13 @@ export function parseEffects(card) {
         let preCond = null;
         if ((m = s.match(/^During (?:an opponent's|each opponent's) turn, ((?:when|whenever) .*)$/i)) && !/^(?:when|whenever) one of your/i.test(m[1])) { preCond = { oppTurn: true }; s = m[1]; body = s; }
         else if ((m = s.match(/^During your turn, ((?:when|whenever) this (?:character|item|location) .*)$/i)) && !parseEvent(s)) { preCond = { myTurn: true }; s = m[1]; body = s; }
+        else if ((m = s.match(/^While (.+?), ((?:when|whenever) .*)$/i)) && !/^(?:when|whenever)/i.test(m[1]) && parseCond(m[1])) { preCond = parseCond(m[1]); s = m[2]; body = s; }
         if (card.type === 'Action') triggers.push('play');
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests or challenges[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest', 'challenge'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
-        else if ((m = s.match(/^Whenever this character challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
+        else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
