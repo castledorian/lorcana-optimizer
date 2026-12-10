@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toEngineCard, parseEffects } from '../js/engine/cards.js';
-import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf, readyInk } from '../js/engine/rules.js';
+import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf, readyInk, cant } from '../js/engine/rules.js';
 import { planTurn, evaluate } from '../js/engine/ai.js';
 import { playMatch } from '../js/engine/match.js';
 
@@ -3137,4 +3137,19 @@ test('lot 169 : Powhatan\'s Staff', () => {
     const r = s.p[0].play.find(i => i.card.name === 'Recrue');
     assert.equal(r.exerted, true);
     assert.equal(kw(r, 'bodyguard'), true);
+});
+
+test('lot 170 : Mirabel Madrigal - Family Guardian', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const mb = toEngineCard(en.cards.find(x => x.fullName === 'Mirabel Madrigal - Family Guardian'));
+    assert.equal(mb.complete, true);
+    const s = game(); ink(s, 0, 5);
+    put(s, 0, mb);
+    const ally = put(s, 0, C('Ami'), { damage: 2, exerted: true });
+    s.p[0].hand = [toEngineCard({ fullName: 'Soin', name: 'Soin', type: 'Action', cost: 1, fullText: 'Remove up to 2 damage from chosen character of yours.' })];
+    applyAction(s, legalActions(s).find(a => a.t === 'play' && a.target === ally.id) || legalActions(s).find(a => a.t === 'play'));
+    assert.equal(ally.damage, 0);
+    assert.equal(ally.exerted, false);
+    assert.equal(cant(ally, 'quest'), true);
+    assert.equal(cant(ally, 'challenge'), true);
 });
