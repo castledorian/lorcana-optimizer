@@ -523,6 +523,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'underToHand': if (self && self.under) { s.p[who].hand.push(...(self.underCards || [])); self.underCards = []; self.under = 0; } break;
+            case 'drawPerUnder': if (self && self.under) draw(s, who, self.under); break;
             case 'readySelf': if (self) { self.exerted = false; if (op.noQuest) { const cur = self.tmp || (self.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'selfToInk': {
                 const pl = s.p[who];
@@ -549,7 +551,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const targets = op.boost ? pl.play.filter(i => i.card.boost && (isCharacter(i) || isLocation(i))) : (self ? [self] : []);
                 if (!targets.length || !pl.deck.length) { lastOk = false; break; }
                 const t = targets.slice().sort((a, b) => (b.under || 0) - (a.under || 0))[0];
-                pl.deck.shift();
+                t.underCards = (t.underCards || []).concat([pl.deck.shift()]);
                 t.under = (t.under || 0) + 1;
                 fireEvent(s, who, 'putUnder', t);
                 break;
@@ -1072,7 +1074,7 @@ export function applyAction(s, a) {
             const inst = findInst(s, who, a.id);
             if (!inst || !pl.deck.length) break;
             payInk(pl, inst.card.boost);
-            pl.deck.shift();
+            inst.underCards = (inst.underCards || []).concat([pl.deck.shift()]);
             inst.under = (inst.under || 0) + 1;
             inst.boosted = true;
             fireEvent(s, who, 'putUnder', inst);
