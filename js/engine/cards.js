@@ -88,21 +88,51 @@ export function parseEffects(card) {
 
         // Capacités statiques simples
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
+        if ((m = s.match(/^If you have (\d+) or more cards in your hand, this character can't ready$/i))) { keywords.cantReadyHand = +m[1]; continue; }
+        if ((m = s.match(/^If this is your first turn and you're not the first player, you pay (\d+) less to play this character$/i))) { keywords.firstTurnDiscount = +m[1]; continue; }
         if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
 
         // Déclencheur
-        let trigger = null;
+        const triggers = [];
         let body = s;
-        if (card.type === 'Action') trigger = 'play';
-        if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { trigger = 'play'; body = m[1]; }
-        else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { trigger = 'quest'; body = m[1]; }
+        if (card.type === 'Action') triggers.push('play');
+        if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
+        else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
+        else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
+        else if ((m = s.match(/^At the start of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('startTurn'); body = m[1]; }
+        else if ((m = s.match(/^During your turn, whenever this character banishes another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengeBanish'); body = m[1]; }
         else if (card.type !== 'Action') { unparsed.push(raw); continue; }
 
+        // Condition « if … , … » puis choix facultatif « you may » (on suppose qu'un effet utile est toujours accepté)
+        let cond = null;
+        const cm = body.match(/^if (.+?),\s*(.*)$/i);
+        if (cm) {
+            cond = parseCond(cm[1]);
+            if (!cond) { unparsed.push(raw); continue; }
+            body = cm[2];
+        }
+        body = body.replace(/^you may\s+/i, '');
+
         const ops = parseOps(body);
-        if (ops) effects.push({ trigger, ops });
+        if (ops) for (const trigger of triggers) effects.push(cond ? { trigger, cond, ops } : { trigger, ops });
         else unparsed.push(raw);
     }
     return { effects, unparsed, keywords };
+}
+
+/** Condition d'un effet → objet évalué par le moteur, ou null si elle n'est pas comprise. */
+function parseCond(text) {
+    let m;
+    const t = text.trim().replace(/\.$/, '');
+    if ((m = t.match(/^you have (\d+) or more cards in your hand$/i))) return { handAtLeast: +m[1] };
+    if ((m = t.match(/^you have (\d+) or fewer cards in your hand$/i))) return { handAtMost: +m[1] };
+    if (/^you have no cards in your hand$/i.test(t)) return { handAtMost: 0 };
+    if ((m = t.match(/^you have (?:a|another) character named (.+?) in play$/i))) return { named: m[1] };
+    if (/^you played another character this turn$/i.test(t)) return { playedAnother: true };
+    if (/^an opponent has more cards in their hand than you$/i.test(t)) return { oppMoreCards: true };
+    if ((m = t.match(/^you have (\d+) or more characters in play$/i))) return { charsAtLeast: +m[1] };
+    return null;
 }
 
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
@@ -167,6 +197,8 @@ export function toEngineCard(raw) {
         reckless: !!keywords.reckless,
         vanish: !!keywords.vanish,
         alert: !!keywords.alert,
+        cantReadyHand: keywords.cantReadyHand || 0,
+        firstTurnDiscount: keywords.firstTurnDiscount || 0,
         support: !!keywords.support,
         resist: keywords.resist,
         challenger: keywords.challenger,

@@ -350,3 +350,45 @@ test('Alert : peut défier un personnage Evasive', () => {
     put(s, 1, toEngineCard({ fullName: 'Ev', name: 'Ev', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'Evasive' }), { exerted: true });
     assert.equal(acts(s, 'challenge').length, 1);
 });
+
+test('conditions : « si vous avez N cartes en main » et « si vous avez joué un autre personnage »', () => {
+    const hand3 = C('Pioche', { fullText: 'When you play this character, if you have 3 or more cards in your hand, gain 2 lore.' });
+    assert.equal(hand3.complete, true, JSON.stringify(hand3.unparsed));
+    const s = game();
+    ink(s, 0, 5);
+    s.p[0].hand = [hand3, C('x'), C('y'), C('z')];
+    applyAction(s, { t: 'play', h: 0, target: null });
+    assert.equal(s.p[0].lore, 2);
+    const s2 = game();
+    ink(s2, 0, 5);
+    s2.p[0].hand = [hand3];
+    applyAction(s2, { t: 'play', h: 0, target: null });
+    assert.equal(s2.p[0].lore, 0, 'condition non remplie : aucun effet');
+});
+
+test('déclencheur de fin de tour et de défi bannissant', () => {
+    const eot = C('Fin', { fullText: 'At the end of your turn, gain 1 lore.' });
+    assert.equal(eot.complete, true);
+    const s = game();
+    put(s, 0, eot);
+    applyAction(s, { t: 'end' });
+    assert.equal(s.p[0].lore, 1);
+});
+
+test('« ne peut pas se redresser avec 3 cartes en main » et remise du premier tour', () => {
+    const demona = C('Demona', { fullText: "If you have 3 or more cards in your hand, this character can't ready." });
+    assert.equal(demona.complete, true);
+    const s = game();
+    const inst = put(s, 0, demona, { exerted: true });
+    s.p[0].hand = [C('a'), C('b'), C('c')];
+    applyAction(s, { t: 'end' }); applyAction(s, { t: 'end' });
+    assert.equal(inst.exerted, true);
+    const cheap = C('Remise', { cost: 3, fullText: "If this is your first turn and you're not the first player, you pay 1 ⬡ less to play this character." });
+    assert.equal(cheap.complete, true);
+    const g = createGame(filler(), filler(), { rng: createRng(1), first: 0 });
+    g.p[1].inkwell = []; // second joueur, premier tour
+    applyAction(g, { t: 'end' });
+    g.p[1].hand = [cheap];
+    ink(g, 1, 2);
+    assert.equal(legalActions(g).filter(a => a.t === 'play').length, 1);
+});
