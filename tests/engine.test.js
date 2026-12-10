@@ -2136,3 +2136,12 @@ test('lot 105 : Club Door, Meilin Lee (Sing Together obligatoire)', () => {
     const att = put(s2, 1, C('Petit', { cost: 2 })); att.dry = true; s2.active = 1; refreshStatics(s2);
     assert.ok(!legalActions(s2).some(x => x.t === 'challenge' && x.target === loc.id));
 });
+
+test('lot 106 : Boo – Energetic Child (bannit le défendeur faible sans dégâts)', () => {
+    const b = C('Boo', { strength: 1, willpower: 2, fullText: 'Whenever this character challenges another character with 3 ¤ or less, banish that character.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s = game(); const i = put(s, 0, b); i.dry = true;
+    const e = put(s, 1, C('Faible', { strength: 3, willpower: 9 })); e.exerted = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === i.id));
+    assert.ok(!s.p[1].play.includes(e)); assert.equal(i.damage, 0);
+});
