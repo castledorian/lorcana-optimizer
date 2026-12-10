@@ -1163,3 +1163,21 @@ test('lot 33 : événements de lieu (quête / défi / déplacement ici)', () => 
     const l2 = C('Arène', { type: 'Location', fullText: 'Whenever a character here challenges another character, gain 1 lore.' });
     assert.equal(l2.complete, true, JSON.stringify(l2.unparsed));
 });
+
+test('lot 34 : choix de l\'adversaire, conditions de couleur, stats multiples', () => {
+    const a = C('Dinky', { fullText: 'When you play this character, each opponent chooses one of their characters and deals 1 damage to them.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 5);
+    const big = put(s, 1, C('Gros', { cost: 5, willpower: 5 })), small = put(s, 1, C('Petit', { cost: 1, willpower: 1 }));
+    s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(small.damage || 0, 0);
+    assert.equal(s.p[1].play.length, 2);
+    assert.equal(big.damage, 1, 'l\'adversaire fait encaisser le seul personnage qui survit');
+    const b = C('Mickey', { fullText: 'While this character has a card under him, he gets +3 ¤, +3 ⛉, and +3 ◊.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Amber', { color: 'Amber', fullText: 'While you have 2 or more other Amber characters in play, this character gets +1 ◊.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const d = C('Anna', { fullText: 'If you have another Hero character in play, this character gets +1 ◊.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});

@@ -220,7 +220,7 @@ function parseStatic(s) {
     rest = s;
     if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^During (?:each opponent's turn|opponents' turns), (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
-    else if ((m = s.match(/^While (.+?), (.*)$/i))) {
+    else if ((m = s.match(/^(?:While|If) (.+?), ((?:this character|he|she|it) (?:gets?|gains?) (?!.*(?:this turn|until)).*)$/i)) || (m = s.match(/^While (.+?), (.*)$/i))) {
         cond = parseCond(m[1]);
         if (!cond) return null;
         rest = m[2];
@@ -240,7 +240,7 @@ function parseStatic(s) {
     if (typeof staticTrait !== 'undefined') out.trait = staticTrait;
     if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
     let any = false;
-    for (const piece of rest.split(/\s+and\s+/i)) {
+    for (const piece of (/[“"]/.test(rest) ? rest.split(/\s+and\s+/i) : rest.split(/,?\s+and\s+|,\s+/i))) {
         let k;
         if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊|⛉)(?:,? and ([+-]\d+) (¤|◊|⛉))? for each card under (?:him|her|it|this character)$/i))) {
@@ -316,6 +316,7 @@ function parseCond(text) {
     if (/^you played another character this turn$/i.test(t)) return { playedAnother: true };
     if (/^an opponent has more cards in their hand than you$/i.test(t)) return { oppMoreCards: true };
     if ((m = t.match(/^you have (\d+) or more characters in play$/i))) return { charsAtLeast: +m[1] };
+    if ((m = t.match(/^you have (\d+) or more other (\w+) characters in play$/i))) return { otherTraitAtLeast: { n: +m[1], trait: m[2].toLowerCase() } };
     if ((m = t.match(/^you have another (\w+) character in play$/i))) return { otherTrait: m[1].toLowerCase() };
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
@@ -556,8 +557,10 @@ function parseOps(body) {
         else if (/^put this card into your inkwell facedown and exerted$/i.test(p)) ops.push({ op: 'selfToInk' });
         else if (/^ready all cards in your inkwell$/i.test(p)) ops.push({ op: 'inkReadyAll' });
         else if ((m = p.match(/^opponents can't play (actions|actions or items) until the start of your next turn$/i))) ops.push({ op: 'lockOpp', items: /items/.test(m[1]) });
-        else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
+        else if ((m = p.match(/^(?:each|chosen) opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
         else if ((m = p.match(/^(?:each|chosen) opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^each opponent chooses one of their characters and deals (\d+) damage to them$/i))) ops.push({ op: 'oppDamageOne', n: +m[1] });
+        else if (/^chosen opponent may put the top card of their deck into their inkwell facedown and exerted$/i.test(p)) ops.push({ op: 'oppRamp', n: 1 });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
         else if (/^return this (?:card|character|item) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
@@ -651,6 +654,7 @@ export function toEngineCard(raw) {
         name: raw.name || raw.fullName,
         type,
         cost: Number(raw.cost) || 0,
+        color: String(raw.color || '').toLowerCase(),
         inkable: raw.inkwell === true,
         lore: Number(raw.lore) || 0,
         strength: Number(raw.strength) || 0,
