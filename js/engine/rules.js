@@ -841,6 +841,9 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.side === 'opp' && subjSide === who) continue;
             if (f.trait && !(subject && hasTr(subject.card, f.trait))) continue;
             if (f.inChallenge && !s.inChallenge) continue;
+            if (f.maxPaid != null && !(s.paid != null && s.paid <= f.maxPaid)) continue;
+            if (f.paidKind === 'noncharacter' && s.paidType === 'Character') continue;
+            if (f.paidKind === 'character' && s.paidType !== 'Character') continue;
             if (f.minStr != null && !(subject && strengthOf(subject) >= f.minStr)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
@@ -1074,6 +1077,7 @@ export function applyAction(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
+            s.paid = a.t === 'play' ? costOf(s, who, c) : null; s.paidType = c.type;
             if (a.t === 'play') { payInk(pl, costOf(s, who, c)); if (discountFor(pl, c)) pl.discount = null; }
             else { const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
@@ -1088,6 +1092,8 @@ export function applyAction(s, a) {
                 triggerEffects(s, who, c, 'play', a.target, placed);
                 fireEvent(s, who, 'cardPlayed', placed);
             }
+            if (s.paid != null) fireEvent(s, who, 'paidPlay', null);
+            s.paid = null;
             s.payNow = false;
             break;
         }

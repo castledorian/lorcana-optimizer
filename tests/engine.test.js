@@ -1441,3 +1441,15 @@ test('lot 54 : coup d\'œil sur le deck adverse / dessus ou défausse, ≥ N aut
     put(s, 0, C('F1', { strength: 5 })); put(s, 0, C('F2', { strength: 6 })); refreshStatics(s);
     assert.equal(loreOf(i), 3);
 });
+
+test('lot 55 : « Whenever you pay N or less to play a card »', () => {
+    const a = C('Jessie', { fullText: 'Whenever you pay 2 ⬡ or less to play a card, chosen opposing character gets -1 ¤ until the start of your next turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Babyhead', { fullText: 'Whenever you pay 2 ⬡ or less to play a card, chosen character gets +2 ¤ this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s = game(); ink(s, 0, 4); put(s, 0, b); const me = put(s, 0, C('Moi', { strength: 1 }));
+    s.p[0].hand = [C('Pas cher', { cost: 1 }), C('Cher', { cost: 4 })];
+    const before = strengthOf(me);
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && s.p[0].hand[x.h].cost === 4));
+    assert.equal(strengthOf(me), before);
+});
