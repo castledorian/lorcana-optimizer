@@ -89,7 +89,7 @@ function stateKey(s) {
     const pl = s.p[s.active];
     const o = s.p[opp(s.active)];
     const hand = pl.hand.map(c => c.id).sort().join(',');
-    const board = x => x.play.map(i => `${i.card.id}:${i.damage}${i.exerted ? 'e' : ''}${i.dry ? 'd' : ''}${i.at ?? ''}:${i.tmp?.strength || 0}:${i.tmp?.lore || 0}:${i.ext?.strength || 0}:${i.ext?.lore || 0}:${Object.keys({ ...i.tmp?.kw, ...i.ext?.kw }).join('+')}`).sort().join(',');
+    const board = x => x.play.map(i => `${i.card.id}:${i.damage}${i.under ? 'u' + i.under : ''}${i.boosted ? 'b' : ''}${i.exerted ? 'e' : ''}${i.dry ? 'd' : ''}${i.at ?? ''}:${i.tmp?.strength || 0}:${i.tmp?.lore || 0}:${i.ext?.strength || 0}:${i.ext?.lore || 0}:${Object.keys({ ...i.tmp?.kw, ...i.ext?.kw }).join('+')}`).sort().join(',');
     return `${hand}|p${pl.played}|${pl.inkwell.length}.${readyInk(pl)}${pl.inked ? 'i' : ''}|${pl.lore}|${board(pl)}|${o.lore}|${board(o)}|${o.hand.length}`;
 }
 
@@ -101,6 +101,7 @@ function priority(a, s) {
         case 'shift': return 8;
         case 'play': case 'sing': return 5 + (s.p[s.active].hand[a.h]?.cost || 0) / 20;
         case 'move': return 3;
+        case 'boost': return 2;
         case 'ink': return 4;
         default: return 0;
     }
