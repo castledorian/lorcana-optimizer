@@ -266,6 +266,7 @@ function parseStatic(s) {
         rest = `${m[3]} ${m[4]}`; subject = 'filter'; var staticOther2 = !!m[1];
         var staticFilter = /locations/.test(m[2]) ? 'atLoc' : m[2].split(' ')[1].toLowerCase();
     }
+    else if ((m = rest.match(/^(?:Each|All) opposing (damaged )?characters? (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = m[1] ? 'oppDamaged' : 'oppAll'; }
     else if ((m = rest.match(/^Your locations (gains?|gets?) (.*)$/i))) { rest = `${m[1]} ${m[2]}`; subject = 'locations'; }
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
@@ -475,8 +476,9 @@ export function parseTarget(text) {
 function parseTargetedOp(p, ops) {
     p = p.replace(/\b(?:one|up to \d+) of your (?:other )?characters\b/i, 'chosen character of yours');
     let times = 1;
-    const multi = p.match(/\bup to (\d+) chosen (opposing |exerted |damaged )?characters\b/i);
-    if (multi) { times = +multi[1]; p = p.replace(multi[0], `chosen ${multi[2] || ''}character`).replace(/\bget\b/i, 'gets').replace(/\bgain\b/i, 'gains').replace(/\bcan't\b/i, "can't"); }
+    p = p.replace(/\bchosen characters and\/or locations\b/i, 'chosen characters or locations');
+    const multi = p.match(/\bup to (\d+) chosen (opposing |exerted |damaged )?characters( or locations)?\b/i);
+    if (multi) { times = +multi[1]; p = p.replace(multi[0], `chosen ${multi[2] || ''}character${multi[3] ? ' or location' : ''}`).replace(/\bget\b/i, 'gets').replace(/\bgain\b/i, 'gains').replace(/\bcan't\b/i, "can't"); }
     const before = ops.length;
     const another = /\banother chosen\b/i.test(p);
     if (another) p = p.replace(/\banother chosen\b/i, 'chosen');
@@ -489,7 +491,7 @@ function parseTargetedOp(p, ops) {
 function parseTargetedOpInner(p, ops) {
     let m, spec;
     const T = '(chosen .+?)';
-    const duration = txt => (/until the start of your next turn/i.test(txt) ? 'next' : 'turn');
+    const duration = txt => (/until the start of your next turn|during their next turn/i.test(txt) ? 'next' : 'turn');
     if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
     else if ((m = p.match(new RegExp(`^give ${T} ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
@@ -510,7 +512,7 @@ function parseTargetedOpInner(p, ops) {
     else if ((m = p.match(new RegExp(`^remove up to (\\d+) damage from ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'heal', n: +m[1], target: spec });
     else if ((m = p.match(new RegExp(`^${T} gets? ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
-    } else if ((m = p.match(new RegExp(`^${T} gains? (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+    } else if ((m = p.match(new RegExp(`^${T} gains? (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn| during their next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn| until the start of your next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: m[2].toLowerCase(), duration: 'next' });
@@ -761,7 +763,8 @@ function parseOps(body) {
         else if (/^each opponent chooses and exerts one of their ready characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'exert' });
         else if ((m = p.match(/^deal damage to (chosen .+?) equal to the number of characters you have in play$/i)) && parseTarget(m[1])) ops.push({ op: 'damage', nFrom: 'chars', n: 0, target: parseTarget(m[1]) });
         else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
-        else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)?(?: with (\d+) (⛉|¤) or more)? from your discard to your hand$/i))) ops.push({ op: 'recur', minStat: m[5] ? { stat: m[6] === '⛉' ? 'willpower' : 'strength', n: +m[5] } : null, kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
+        else if ((m = p.match(/^return up to (\d+) (character|item|action|song) cards?(?: with cost (\d+) or less)?(?: each)? from your discard to your hand$/i))) { for (let k = 0; k < +m[1]; k++) ops.push({ op: 'recur', minStat: null, kind: m[2].toLowerCase(), trait: null, named: null, maxCost: m[3] ? +m[3] : null }); }
+        else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)?(?: each)?(?: with (\d+) (⛉|¤) or more)? from your discard to your hand$/i))) ops.push({ op: 'recur', minStat: m[5] ? { stat: m[6] === '⛉' ? 'willpower' : 'strength', n: +m[5] } : null, kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^put the top card of your deck into your inkwell facedown and exerted$/i))) ops.push({ op: 'ramp', n: 1 });
         else return null;

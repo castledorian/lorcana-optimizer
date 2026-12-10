@@ -1524,3 +1524,17 @@ test('lot 59 : Duo / Combo / Temporary Shift', () => {
     assert.equal(base.card.name, 'Meilin Lee'); assert.notEqual(base.card, tmp); assert.equal(base.damage, 0);
     assert.ok(s3.p[0].hand.includes(tmp));
 });
+
+test('lot 60 : récupérer jusqu\'à N cartes, dégâts multi-cibles personnages ou lieux, statique sur adversaires blessés', () => {
+    const a = C('Chant', { type: 'Action', cost: 5, subtypes: ['Song'], fullText: 'Sing Together 5 Return up to 2 character cards with cost 2 or less each from your discard to your hand.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Mob', { type: 'Action', cost: 10, subtypes: ['Song'], fullText: 'Sing Together 10 Deal 3 damage to up to 3 chosen characters and/or locations.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Tuk', { fullText: 'Whenever this character quests, chosen opposing character gains Reckless during their next turn.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const d = C('Gardien', { fullText: 'While this character is exerted, each opposing damaged character gets -1 ◊.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const s = game(); const g = put(s, 0, d); g.exerted = true; const v = put(s, 1, C('Blessé', { lore: 2 })); v.damage = 1; const w = put(s, 1, C('Sain', { lore: 2 }));
+    refreshStatics(s);
+    assert.equal(loreOf(v), 1); assert.equal(loreOf(w), 2);
+});
