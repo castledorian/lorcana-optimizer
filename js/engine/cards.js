@@ -209,16 +209,16 @@ export function parseEffects(card) {
             body = cm[2];
         }
         body = body.replace(/^you may\s+/i, '');
-        let payCost = null;
+        let payCost = null, payAuto = false;
         const pm = body.match(/^pay (\d+) to (.*)$/i);
         if (pm) {
-            if (triggers.length !== 1 || triggers[0] !== 'play') { unparsed.push(raw); continue; }
             payCost = +pm[1];
             body = pm[2];
+            if (triggers.length !== 1 || triggers[0] !== 'play') payAuto = true;
         }
 
         let ops = parseOps(body);
-        if (ops && payCost != null) ops = [{ op: 'payThen', cost: payCost, ops }];
+        if (ops && payCost != null) ops = [{ op: payAuto ? 'payAuto' : 'payThen', cost: payCost, ops }];
         if (cond?.underAtLeast) keywords.usesUnder = true;
         if (ops) for (const trigger of triggers) effects.push({ trigger, ...(leaves ? { leaves: true } : {}), ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn } : {}), ops });
         else unparsed.push(raw);
