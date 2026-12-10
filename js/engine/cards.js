@@ -326,6 +326,7 @@ function parseEvent(s) {
     if ((ev = phrase.match(/^an? (?:(\w+) )?character is banished$/i)) && !/^(opposing|another)$/i.test(ev[1] || '')) return { trigger: 'charBanished', filter: { side: 'any', trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^one of your other (?:(\w+) )?characters is challenged and banished$/i))) return { trigger: 'allyChallengedBanished', filter: { other: true, trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if (/^an item is banished$/i.test(phrase)) return { trigger: 'itemBanished', filter: {}, once, myTurn, oppTurn, body };
+    if ((ev = phrase.match(/^you pay (\d+) or less to play (?:a card|an? (non-character|character))$/i))) return { trigger: 'paidPlay', filter: { maxPaid: +ev[1], ...(ev[2] ? { paidKind: ev[2].toLowerCase().replace('-', '') } : {}) }, once, myTurn, oppTurn, body };
     if (/^(?:a card is put into your inkwell|you put a card into your inkwell)$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
     if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character here challenges another character$/i.test(phrase)) return { trigger: 'allyChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
