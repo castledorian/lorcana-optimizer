@@ -15,11 +15,12 @@ const MIN_INKABLE = 44;
 const curveIndex = cost => Math.min(Math.max(Number(cost) || 0, 0), 7);
 
 /** Cartes jouables, légales en Core et dont les encres sont dans `inks`, une par nom complet. */
-export function candidatePool(cards, inks) {
+export function candidatePool(cards, inks, { onlyModelled = false } = {}) {
     const seen = new Set();
     const pool = [];
     for (const card of cards) {
         if (!isPlayable(card) || !isCoreLegal(card) || seen.has(card.fullName)) continue;
+        if (onlyModelled && !toEngineCard(card).complete) continue;
         const colors = cardColors(card);
         if (!colors.every(c => inks.includes(c))) continue;
         seen.add(card.fullName);
@@ -30,12 +31,13 @@ export function candidatePool(cards, inks) {
 
 /**
  * Construit un deck de 60 cartes pour une paire d'encres.
+ * `options.onlyModelled` : n'utilise que des cartes dont tout le texte est modélisé par le moteur (résultats fiables).
  * Glouton : les cartes les mieux notées d'abord, à 4 exemplaires, en respectant une courbe
  * proche de la courbe cible (avec une marge) et un minimum de cartes encrables.
  * @returns {{ inks: string[], entries: Array<{fullName: string, quantity: number}>, score: number } | null}
  */
-export function buildDeckForInks(cards, inks, getWinrate = null) {
-    const pool = candidatePool(cards, inks);
+export function buildDeckForInks(cards, inks, getWinrate = null, options = {}) {
+    const pool = candidatePool(cards, inks, options);
     if (pool.length < 15) return null;
     const rated = pool.map(card => ({ card, rating: cardRating(card, getWinrate) })).sort((a, b) => b.rating - a.rating);
 
@@ -82,8 +84,8 @@ export function buildDeckForInks(cards, inks, getWinrate = null) {
 }
 
 /** Un deck candidat par paire d'encres possible. */
-export function buildCandidateDecks(cards, getWinrate = null) {
-    return INK_PAIRS.map(inks => buildDeckForInks(cards, inks, getWinrate)).filter(Boolean);
+export function buildCandidateDecks(cards, getWinrate = null, options = {}) {
+    return INK_PAIRS.map(inks => buildDeckForInks(cards, inks, getWinrate, options)).filter(Boolean);
 }
 
 /** Cartes moteur (60) d'un deck candidat. */

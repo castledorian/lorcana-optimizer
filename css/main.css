@@ -1205,3 +1205,6 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor
 .meta-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .meta-table th, .meta-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); }
 .meta-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+
+.meta-option { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 0 0 12px; cursor: pointer; }
+.meta-option input { margin-top: 3px; }

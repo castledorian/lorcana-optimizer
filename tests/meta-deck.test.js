@@ -52,3 +52,15 @@ test('standings classe par taux de victoire', () => {
     assert.deepEqual(r.map(x => x.name), ['c', 'b', 'a']);
     assert.equal(r[0].winrate, 10 / 12);
 });
+
+test('mode « modélisées seulement » : aucune carte au texte non modélisé', async () => {
+    const { toEngineCard } = await import('../js/engine/cards.js');
+    const cards = pool();
+    cards.push(card('Texte exotique', { color: 'Amber', cost: 1, lore: 4, fullText: 'Whenever you feel like it, do something unusual.' }));
+    const names = candidatePool(cards, ['Amber', 'Steel'], { onlyModelled: true }).map(c => c.fullName);
+    assert.ok(!names.includes('Texte exotique'));
+    assert.ok(names.includes('A0'));
+    const all = candidatePool(cards, ['Amber', 'Steel']).map(c => c.fullName);
+    assert.ok(all.includes('Texte exotique'));
+    assert.equal(toEngineCard(cards.find(c => c.fullName === 'Texte exotique')).complete, false);
+});
