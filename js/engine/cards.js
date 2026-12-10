@@ -101,6 +101,7 @@ export function parseEffects(card) {
 
         // Capacités statiques simples
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
+        if ((m = s.match(/^This character enters play with (\d+) damage$/i))) { keywords.entersDamage = +m[1]; continue; }
         if ((m = s.match(/^If you have (\d+) or more cards in your hand, this character can't ready$/i))) { keywords.cantReadyHand = +m[1]; continue; }
         if ((m = s.match(/^If this is your first turn and you're not the first player, you pay (\d+) less to play this character$/i))) { keywords.firstTurnDiscount = +m[1]; continue; }
         if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
@@ -152,7 +153,8 @@ export function parseEffects(card) {
 /** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
-    if ((m = s.match(/^While (.+?), (.*)$/i))) {
+    if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
+    else if ((m = s.match(/^While (.+?), (.*)$/i))) {
         cond = parseCond(m[1]);
         if (!cond) return null;
         rest = m[2];
@@ -173,6 +175,9 @@ function parseStatic(s) {
         let k;
         if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each card under (?:him|her|it|this character)$/i))) { out[k[2] === '¤' ? 'strengthPerUnder' : 'lorePerUnder'] = +k[1]; any = true; }
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play)$/i))) {
+            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /hand/.test(k[3]) ? 'hand' : /location/.test(k[3]) ? 'location' : 'otherChars' }; any = true;
+        }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if ((k = piece.match(/^gains? Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
@@ -241,7 +246,7 @@ const KEYWORDS = ['rush', 'evasive', 'bodyguard', 'ward', 'reckless', 'support',
 
 /** « chosen opposing character with 2 ¤ or less » → { side, kind, filtres }, ou null. */
 export function parseTarget(text) {
-    const m = String(text).trim().match(/^chosen (?:(.+?) )?(character, item, or location|character or item|item or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
+    const m = String(text).trim().match(/^chosen (?:((?:(?!or\b|item\b|location\b|character\b)[\w'-]+)(?: (?!or\b|item\b|location\b|character\b)[\w'-]+)*) )?(character, item, or location|character or item|item or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
     if (!m) return null;
     const kindText = m[2].toLowerCase();
     const spec = { side: 'any', kind: kindText.includes(' or ') || kindText.includes(',') ? 'any' : kindText };
@@ -266,6 +271,7 @@ export function parseTarget(text) {
 function parseTargetedOp(p, ops) {
     let m, spec;
     const T = '(chosen .+?)';
+    p = p.replace(/\b(?:one|up to \d+) of your (?:other )?characters\b/i, 'chosen character of yours');
     const duration = txt => (/until the start of your next turn/i.test(txt) ? 'next' : 'turn');
     if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
     else if ((m = p.match(new RegExp(`^give ${T} ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
@@ -275,6 +281,11 @@ function parseTargetedOp(p, ops) {
         if (m[4]) num[m[4].toLowerCase()] = +m[5];
         ops.push({ op: 'buff', target: spec, ...num, duration: duration(p) });
     }
+    else if ((m = p.match(new RegExp(`^${T} gains? (Challenger|Resist) \\+(\\d+)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'buff', target: spec, [m[2].toLowerCase()]: +m[3], duration: duration(p) });
+    }
+    else if ((m = p.match(new RegExp(`^put ${T} into (?:their|its|your) player's inkwell facedown(?: and exerted)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'inkTarget', target: spec });
+    else if ((m = p.match(new RegExp(`^remove all damage from ${T}$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'heal', n: 99, target: spec });
     else if ((m = p.match(new RegExp(`^banish ${T}$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'banish', target: spec });
     else if ((m = p.match(new RegExp(`^return ${T} to (?:their|its|your|his|her) (?:player's )?hand$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'bounce', target: spec });
     else if ((m = p.match(new RegExp(`^exert ${T}$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'exert', target: spec });
@@ -349,6 +360,7 @@ function parseOps(body) {
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
         else if (/^return this (?:card|character) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
+        else if ((m = p.match(/^your characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', resist: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^this character gets ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffSelf', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if (/^put a card from your hand into your inkwell facedown(?: and exerted)?$/i.test(p)) ops.push({ op: 'inkFromHand' });
         else if ((m = p.match(/^each player draws (a|one|two|three|\d+) cards?(?: and gains (\d+) lore)?$/i))) { ops.push({ op: 'drawAll', n: num(m[1].toLowerCase()) }); if (m[2]) ops.push({ op: 'loreAll', n: +m[2] }); }
@@ -409,6 +421,7 @@ export function toEngineCard(raw) {
         resist: keywords.resist,
         challenger: keywords.challenger,
         entersExerted: !!keywords.entersExerted,
+        entersDamage: keywords.entersDamage || 0,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
         shift: keywords.shift,

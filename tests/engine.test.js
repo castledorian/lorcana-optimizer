@@ -711,3 +711,41 @@ test('redresser puis « ne peut pas quêter ni défier » ce tour-ci', () => {
     assert.equal(mine.exerted, false);
     assert.equal(legalActions(s).some(a => a.t === 'quest' && a.id === mine.id), false);
 });
+
+test('lot 10 : « pendant votre tour », bonus par carte en main, arrive blessé', () => {
+    const night = C('Voleur', { fullText: 'During your turn, this character gains Evasive.' });
+    assert.equal(night.complete, true, JSON.stringify(night.unparsed));
+    const s = game();
+    const inst = put(s, 0, night);
+    refreshStatics(s);
+    assert.ok(kw(inst, 'evasive'), 'actif : Evasive');
+    s.active = 1; refreshStatics(s);
+    assert.ok(!kw(inst, 'evasive'), 'pas son tour : pas Evasive');
+    const jafar = C('Mage', { fullText: 'This character gets +1 ¤ for each card in your hand.' });
+    assert.equal(jafar.complete, true);
+    const s2 = game();
+    const j = put(s2, 0, jafar);
+    s2.p[0].hand = [C('a'), C('b'), C('c')];
+    refreshStatics(s2);
+    assert.equal(strengthOf(j), 2 + 3);
+    const hurt = C('Blessé', { fullText: 'This character enters play with 2 damage.' });
+    assert.equal(hurt.complete, true);
+    const s3 = game(); ink(s3, 0, 3); s3.p[0].hand = [hurt];
+    applyAction(s3, { t: 'play', h: 0, target: null });
+    assert.equal(s3.p[0].play[0].damage, 2);
+});
+
+test('lot 10 : mettre un personnage dans l\'encrier, cibles multi-types', () => {
+    const c = C('Mage', { fullText: "When you play this character, put chosen opposing character into their player's inkwell facedown and exerted." });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [c];
+    const foe = put(s, 1, C('Cible'));
+    const act = legalActions(s).find(a => a.t === 'play' && a.target === foe.id);
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(s.p[1].play.includes(foe), false);
+    assert.equal(s.p[1].inkwell.length, 1);
+    assert.equal(s.p[1].inkwell[0].ready, false);
+    const bounce = C('Renvoi', { fullText: "When you play this character, you may return chosen character, item, or location with cost 2 or less to their player's hand." });
+    assert.equal(bounce.complete, true, JSON.stringify(bounce.unparsed));
+});
