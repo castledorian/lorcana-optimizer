@@ -222,7 +222,7 @@ export function createDeckAnalyzerView() {
         const mine = deck.cards.map(({ fullName, quantity }) => ({ fullName: db.translateFullName(fullName, db.language, 'en'), quantity }));
         if (mine.length === 0) return html + '<p style="color:var(--text-muted);">Ajoutez des cartes pour comparer votre deck aux decks méta.</p>';
         const close = closestMetaDecks(mine, metaStore.decks, 3);
-        const stats = d => [d.winrate != null ? `${d.winrate} % de victoires` : '', d.games ? `${d.games} parties` : ''].filter(Boolean).join(', ');
+        const stats = d => [d.winrate != null ? `${d.winrate} % de victoires` : (d.criteria || ''), d.games ? `${d.games} parties` : '', d.lists ? `${d.lists} listes` : ''].filter(Boolean).join(', ');
         html += '<ul style="list-style:none; padding:0;">' + close.map(c => {
             const index = metaStore.decks.indexOf(c.deck);
             return `<li style="margin-bottom:6px;"><strong>${escapeHtml(c.deck.archetype)}</strong>

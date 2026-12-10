@@ -7,9 +7,11 @@
 // L'en-tête donne le nom de l'archétype, puis (facultatif) le taux de victoire et le nombre de
 // parties, séparés par « | ». Les cartes passent par l'import de deck du site : un nom non
 // reconnu n'est jamais deviné, il est signalé.
-import { importDeckFromText } from './deck-io.js';
+import { importDeckFromText, parseDeckLines, normalizeName } from './deck-io.js';
 
 const HEADER = /^\s*={2,}\s*(.*?)\s*=*\s*$/;
+const ARCHETYPE = /^\s*arch[ée]types?\s*:?\s+(\S.*?)\s*$/i;
+const STAT_LINE = /^\s*[+\-−]?\s*\d[\d\s.,]*\s*%?\s*$/;
 const num = s => parseFloat(String(s).replace(',', '.'));
 
 /** Lit une ligne d'en-tête : nom, taux de victoire (%) et nombre de parties s'ils sont donnés. */
@@ -27,8 +29,19 @@ export function parseHeader(text) {
     return out;
 }
 
-/** Découpe le texte collé en blocs { archetype, winrate, games, text }. */
+/**
+ * Découpe le texte collé en blocs { archetype, winrate, games, text }.
+ * Avec des en-têtes « === », un bloc par en-tête ; sans en-tête, un deck par bloc séparé
+ * par une ligne vide (archetype vide : nommé ensuite d'après ses encres).
+ */
 export function splitMetaPaste(text) {
+    const lines = String(text ?? '').split(/\r?\n/);
+    if (lines.some(l => ARCHETYPE.test(l))) return splitStatsPage(lines);
+    if (!lines.some(l => HEADER.test(l) && l.match(HEADER)[1])) {
+        return String(text ?? '').split(/\r?\n\s*\r?\n/)
+            .filter(chunk => parseDeckLines(chunk).length > 0)
+            .map(chunk => ({ archetype: '', winrate: null, games: null, text: chunk.trim() + '\n' }));
+    }
     const blocks = [];
     let current = null;
     for (const line of String(text ?? '').split(/\r?\n/)) {
@@ -44,6 +57,34 @@ export function splitMetaPaste(text) {
 }
 
 /**
+ * Page de statistiques copiée en entier (Ctrl+A) : chaque bloc commence par « Archétype Amber/Steel »,
+ * puis des chiffres sur des lignes seules (« 186 » / « decks », « 2 867 » / « parties », « 60.0% »,
+ * variations « +5.1% »), puis la liste « 4 Nom - Version (2-3) ». Le reste de la page est ignoré.
+ * Le taux de victoire retenu est le premier pourcentage sans signe après « parties ».
+ */
+function splitStatsPage(lines) {
+    const blocks = [];
+    let cur = null;
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        const m = line.match(ARCHETYPE);
+        if (m) { cur = { archetype: m[1], winrate: null, games: null, decks: null, text: '', afterGames: false }; blocks.push(cur); continue; }
+        if (!cur || !line) continue;
+        const prev = (lines.slice(0, i).reverse().find(l => l.trim()) || '').trim();
+        if (/^(decks?|listes?)$/i.test(line) && STAT_LINE.test(prev)) { cur.decks = parseInt(prev.replace(/\D/g, ''), 10); continue; }
+        if (/^(parties|games|matchs?|matches)$/i.test(line) && STAT_LINE.test(prev)) { cur.games = parseInt(prev.replace(/\D/g, ''), 10); cur.afterGames = true; continue; }
+        if (STAT_LINE.test(line)) {
+            if (cur.afterGames && cur.winrate === null && /%/.test(line) && !/^[+\-−]/.test(line)) cur.winrate = num(line.replace('%', '').trim());
+            continue;
+        }
+        cur.text += line + '\n';
+    }
+    return blocks
+        .filter(b => parseDeckLines(b.text).length > 0)
+        .map(({ afterGames, ...b }) => b);
+}
+
+/**
  * Importe tous les decks collés. Les noms de cartes sont rendus en anglais (identifiants du moteur).
  * @returns {Promise<{ decks: Array, problems: Array<{archetype: string, kind: string, detail: string}> }>}
  */
@@ -51,8 +92,17 @@ export async function importMetaDecks(text, cardDB) {
     const decks = [];
     const problems = [];
     const en = await cardDB.fetchLanguage('en');
-    for (const block of splitMetaPaste(text)) {
-        const name = block.archetype;
+    const blocks = splitMetaPaste(text);
+    for (const [i, block] of blocks.entries()) {
+        const name = block.archetype || `Deck ${i + 1}`;
+        // Une référence « (extension-numéro) » doit désigner la carte nommée : sinon on le signale.
+        for (const item of parseDeckLines(block.text)) {
+            const printed = item.print && en.bySetNumber.get(item.print);
+            if (item.print && !printed) problems.push({ archetype: name, kind: 'inconnue', detail: `${item.line} (référence ${item.print.replace('#', '-')} introuvable)` });
+            else if (printed && normalizeName(printed.fullName) !== normalizeName(item.name) && cardDB.language === 'en') {
+                problems.push({ archetype: name, kind: 'ambiguë', detail: `${item.line} → la référence désigne ${printed.fullName}` });
+            }
+        }
         const r = await importDeckFromText(block.text, cardDB);
         r.unknown.forEach(l => problems.push({ archetype: name, kind: 'inconnue', detail: l }));
         r.ambiguous.forEach(a => problems.push({ archetype: name, kind: 'ambiguë', detail: `${a.line} → ${a.candidates.join(' ; ')}` }));
@@ -63,13 +113,40 @@ export async function importMetaDecks(text, cardDB) {
             quantity
         }));
         const colors = [...new Set(entries.flatMap(e => String(en.byName.get(e.fullName)?.color || '').split('-')).filter(Boolean))].sort();
-        decks.push({ archetype: name, colors, winrate: block.winrate, games: block.games, total: r.total, entries });
+        decks.push({ archetype: block.archetype, colors, winrate: block.winrate, games: block.games, ...(block.decks ? { lists: block.decks } : {}), total: r.total, entries });
     }
-    return { decks, problems };
+    return { decks: nameByInks(decks), problems };
 }
 
-/** Problèmes qui empêchent l'enregistrement (une carte corrigée est seulement signalée). */
-export const isBlocking = p => p.kind === 'inconnue' || p.kind === 'ambiguë' || /contient \d+ cartes/.test(p.detail);
+const INK_FR = { Amber: 'Ambre', Amethyst: 'Améthyste', Emerald: 'Émeraude', Ruby: 'Rubis', Sapphire: 'Saphir', Steel: 'Acier' };
+
+/**
+ * Nomme les decks sans nom d'après leurs encres : « Ambre / Acier », puis « Ambre / Acier 2 »…
+ * (seul renseignement fiable quand la liste collée n'a pas d'en-tête).
+ */
+export function nameByInks(decks) {
+    const base = d => d.colors.length ? d.colors.map(c => INK_FR[c] || c).join(' / ') : 'Deck';
+    const total = new Map(), seen = new Map();
+    decks.forEach(d => { if (!d.archetype) total.set(base(d), (total.get(base(d)) || 0) + 1); });
+    decks.forEach(d => { if (d.archetype) total.set(d.archetype, (total.get(d.archetype) || 0) + 1); });
+    return decks.map(d => {
+        if (d.archetype) {
+            if (total.get(d.archetype) < 2) return d;
+            const n = (seen.get(d.archetype) || 0) + 1;
+            seen.set(d.archetype, n);
+            return { ...d, archetype: `${d.archetype} ${n}` };
+        }
+        const b = base(d);
+        const n = (seen.get(b) || 0) + 1;
+        seen.set(b, n);
+        return { ...d, archetype: total.get(b) > 1 ? `${b} ${n}` : b };
+    });
+}
+
+/** Problèmes qui empêchent l'enregistrement (une carte corrigée, un deck de plus de 60 cartes sont seulement signalés). */
+// Un deck Lorcana compte au moins 60 cartes (61 est légal) : seul un deck trop court bloque.
+export const isBlocking = p => p.kind === 'inconnue' || p.kind === 'ambiguë'
+    || (p.kind === 'avertissement' && Number((p.detail.match(/contient (\d+) cartes/) || [])[1]) < 60);
 
 /** Part de cartes communes entre deux listes { fullName, quantity } (0 à 1, sur 60). */
 export function deckSimilarity(a, b) {

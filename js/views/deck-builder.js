@@ -220,14 +220,15 @@ export function createDeckBuilderView() {
             const decks = metaDecks.map(d => toEngineCards(d, store.cardDB));
             metaStatus.textContent = 'Tournoi en cours…';
             const { wins, games } = await runTournament(decks, {
-                gamesPerPair: 6,
+                // Même volume de parties qu'avec 15 decks (630), au moins 2 par paire (chacun commence une fois)
+                gamesPerPair: Math.max(2, 2 * Math.round(315 / (decks.length * (decks.length - 1) / 2))),
                 onProgress: ratio => { metaFill.style.width = `${Math.round(ratio * 100)}%`; }
             });
             const ranking = standings(names, wins, games);
             metaStatus.textContent = `${ranking[0].games} parties pour le meilleur deck. Écart de quelques points = simple hasard : seuls les grands écarts comptent.`;
             const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
             const hasReal = metaDecks.some(d => d.real);
-            const realWr = d => d.real && d.real.winrate != null ? `${d.real.winrate} %` : '';
+            const realWr = d => !d.real ? '' : d.real.winrate != null ? `${d.real.winrate} %` : esc(d.real.criteria || '');
             metaResults.innerHTML = `<table class="meta-table"><thead><tr><th>#</th><th>Deck</th><th>Victoires (simulées)</th>${hasReal ? '<th>Réel</th>' : ''}<th></th></tr></thead><tbody>${
                 ranking.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${Math.round(r.winrate * 100)} %</td>${hasReal ? `<td>${realWr(metaDecks[r.index])}</td>` : ''}<td><button type="button" class="clear-filters-btn" data-load="${r.index}">Charger</button></td></tr>`).join('')
             }</tbody></table>`;
