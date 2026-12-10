@@ -102,6 +102,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.songs = 0;
     pl.challenges = 0;
     pl.actions = 0;
+    pl.quests = 0;
     s.chBanished = [false, false];
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     pl.turns++;
@@ -265,7 +266,7 @@ function targetWorth(i) {
 function autoTarget(s, who, op) {
     const list = specCandidates(s, who, op.target);
     if (!list.length) return null;
-    const harmful = ['damage', 'banish', 'bounce', 'inkTarget', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
+    const harmful = ['damage', 'banish', 'bounce', 'inkTarget', 'bottomTarget', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
     const mine = list.filter(i => s.p[who].play.includes(i));
     const theirs = list.filter(i => !s.p[who].play.includes(i));
     const pool = harmful ? (theirs.length ? theirs : []) : (mine.length ? mine : []);
@@ -467,6 +468,41 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 }
                 break;
             }
+            case 'moveDamage': {
+                const all = s.p[0].play.concat(s.p[1].play).filter(isCharacter);
+                const src = all.filter(i => i.damage > 0).sort((a, b) => (s.p[who].play.includes(b) ? 1 : 0) - (s.p[who].play.includes(a) ? 1 : 0) || b.damage - a.damage)[0];
+                const targets = s.p[opp(who)].play.filter(isCharacter);
+                if (!src || !targets.length) { lastOk = false; break; }
+                const n = Math.min(op.n, src.damage);
+                const dst = targets.slice().sort((a, b) => ((willpowerOf(b) - b.damage <= n) - (willpowerOf(a) - a.damage <= n)) || targetWorth(b) - targetWorth(a))[0];
+                const side = s.p[who].play.includes(src) ? who : opp(who);
+                src.damage -= n;
+                damage(s, opp(who), dst, n);
+                break;
+            }
+            case 'banishAll': {
+                const sides = op.side === 'opp' ? [opp(who)] : [0, 1];
+                for (const sd of sides) for (const t of s.p[sd].play.slice()) {
+                    if (op.kind ? t.card.type.toLowerCase() !== op.kind : !isCharacter(t)) continue;
+                    if (op.damaged && !(t.damage > 0)) continue;
+                    banish(s, sd, t);
+                }
+                break;
+            }
+            case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) t.exerted = true; break;
+            case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
+            case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
+            case 'noop': break;
+            case 'discardThen': {
+                const pl = s.p[who];
+                const ok = c => !op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind);
+                const list = pl.hand.filter(ok);
+                if (!list.length) { lastOk = false; break; }
+                const worst = list.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0];
+                pl.hand.splice(pl.hand.indexOf(worst), 1); pl.discard.push(worst);
+                runOps(s, who, op.ops, targetId, self, lastIn);
+                break;
+            }
             case 'healAll': {
                 for (const t of s.p[who].play.filter(isCharacter)) t.damage = Math.max(0, t.damage - op.n);
                 break;
@@ -490,7 +526,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: false });
                 break;
             }
-            case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
+            case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'bottomTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
                 let found = null;
                 if (op.ref === 'last' && lastTarget) found = lastTarget;
                 else if (targetId != null) {
@@ -508,6 +544,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'banish') banish(s, side, t);
                 else if (op.op === 'bounce') { banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
                 else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
+                else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
                 else if (op.op === 'exert') t.exerted = true;
                 else if (op.op === 'ready') t.exerted = false;
                 else if (op.op === 'heal') t.damage = Math.max(0, t.damage - op.n);
@@ -532,6 +569,14 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.anyTraits) {
+        const sides = cond.anySide ? [pl, s.p[opp(who)]] : [pl];
+        if (!sides.some(side => side.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (i.card.traits || []).some(t => cond.anyTraits.includes(t))))) return false;
+    }
+    if (cond.oppExerted && !s.p[opp(who)].play.some(i => isCharacter(i) && i.exerted)) return false;
+    if (cond.itemsAtLeast != null && pl.play.filter(i => i.card.type === 'Item').length < cond.itemsAtLeast) return false;
+    if (cond.questedThisTurn && !(pl.quests > 0)) return false;
+    if (cond.oppMoreInk && !(s.p[opp(who)].inkwell.length > pl.inkwell.length)) return false;
     if (cond.inkAtLeast != null && pl.inkwell.length < cond.inkAtLeast) return false;
     if (cond.noDamage && !(inst && inst.damage === 0)) return false;
     if (cond.hasDamage && !(inst && inst.damage > 0)) return false;
@@ -873,6 +918,7 @@ export function applyAction(s, a) {
                 const mate = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => y.card.strength - x.card.strength)[0];
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
+            pl.quests = (pl.quests || 0) + 1;
             triggerEffects(s, who, inst.card, 'quest', null, inst);
             fireEvent(s, who, 'allyQuest', inst);
             break;

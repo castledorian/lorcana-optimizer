@@ -904,3 +904,24 @@ test('lot 16 : « choisissez un » (effet modal)', () => {
     applyAction(s, legalActions(s).find(a => a.t === 'play'));
     assert.equal(s.p[0].lore, 2, 'sans cible, on prend le lore');
 });
+
+test('lot 17 : déplacer des dégâts, tout bannir, défausser pour agir, conditions de classe', () => {
+    const mv = C('Mystique', { fullText: 'When you play this character, move up to 2 damage counters from chosen character to chosen opposing character.' });
+    assert.equal(mv.complete, true, JSON.stringify(mv.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [mv];
+    const mine = put(s, 0, C('Blessé', { willpower: 5 }), { damage: 2 });
+    const foe = put(s, 1, C('Cible', { willpower: 2 }));
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(mine.damage, 0);
+    assert.equal(s.p[1].play.includes(foe), false, 'la cible meurt');
+    const wipe = C('Purge', { fullText: 'When you play this character, banish all opposing damaged characters.' });
+    assert.equal(wipe.complete, true, JSON.stringify(wipe.unparsed));
+    const dt = C('Sacrifice', { fullText: 'When you play this character, you may choose and discard a card to deal 2 damage to chosen character.' });
+    assert.equal(dt.complete, true, JSON.stringify(dt.unparsed));
+    const cl = C('Fan', { fullText: 'When you play this character, if a Hero or Princess character is in play, gain 1 lore.' });
+    assert.equal(cl.complete, true, JSON.stringify(cl.unparsed));
+    const s2 = game(); ink(s2, 0, 3); s2.p[0].hand = [cl];
+    put(s2, 1, C('Heros', { subtypes: ['Hero'] }));
+    applyAction(s2, legalActions(s2).find(a => a.t === 'play'));
+    assert.equal(s2.p[0].lore, 1);
+});
