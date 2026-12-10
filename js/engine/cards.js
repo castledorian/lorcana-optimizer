@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -678,7 +678,7 @@ function parseOps(body) {
     if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];
     if ((rv = body.match(/^banish (chosen item or location|chosen item|chosen location) and all other items or locations with the same name\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'banishSame' }];
     if ((rv = body.match(/^draw a card\. then,? choose and discard a card unless you have a character named (.+?) in play\.?$/i))) return [{ op: 'draw', n: 1 }, { op: 'ifElse', cond: { named: rv[1] }, ops: [], else: [{ op: 'discardOwn', n: 1 }] }];
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
@@ -691,6 +691,7 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
+        if ((m = p.match(/^(whenever|the next time) (?:they|he|she) challenges? another character this turn, (?:you may )?(.+)$/i)) && ops.length && parseOps(m[2])) { ops.push({ op: 'tmpFx', trigger: 'challenge', once: /next time/i.test(m[1]), ops: parseOps(m[2]) }); continue; }
         if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way|unless their player pays/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
