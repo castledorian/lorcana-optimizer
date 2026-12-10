@@ -2558,3 +2558,15 @@ test('lot 131 : Tigger - Hunny Barbarian', () => {
     assert.equal(tig.complete, true);
     assert.ok(tig.effects.some(e => e.trigger === 'challenge'));
 });
+
+test('lot 132 : Powerline - Megastar (+1 ◊ par Singer) et « she gets » après Shift', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const pw = toEngineCard(en.cards.find(x => x.fullName === 'Powerline - Megastar'));
+    assert.equal(pw.complete, true);
+    const s = game();
+    const p = put(s, 0, pw);
+    const base = loreOf(p);
+    put(s, 0, C('Chanteur', { fullText: 'Singer 3' })).card.singer = 3;
+    refreshStatics(s);
+    assert.equal(loreOf(p), base + 1);
+});

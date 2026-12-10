@@ -349,8 +349,8 @@ function parseStatic(s) {
             const put = (n, sym) => { out[sym === '¤' ? 'strengthPerUnder' : sym === '◊' ? 'lorePerUnder' : 'willpowerPerUnder'] = +n; };
             put(k[1], k[2]); if (k[3]) put(k[3], k[4]); any = true;
         }
-        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here|different ink type of characters you have in play)$/i))) {
-            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /different ink type/.test(k[3]) ? 'inkTypes' : /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character with Singer you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here|different ink type of characters you have in play)$/i))) {
+            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /different ink type/.test(k[3]) ? 'inkTypes' : /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : /with Singer/.test(k[3]) ? 'otherSinger' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
         }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
@@ -771,7 +771,7 @@ function parseOps(body) {
     if ((rv = body.match(/^banish (chosen item or location|chosen item|chosen location) and all other items or locations with the same name\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'banishSame' }];
     if ((rv = body.match(/^draw a card\. then,? choose and discard a card unless you have a character named (.+?) in play\.?$/i))) return [{ op: 'draw', n: 1 }, { op: 'ifElse', cond: { named: rv[1] }, ops: [], else: [{ op: 'discardOwn', n: 1 }] }];
     body = body.replace(/[“"][^”"]*[”"]/g, q => q.replace(/,/g, '\u0003').replace(/ and /g, '\u0001and ').replace(/\. /g, '\u0002 '));   // le texte entre guillemets ne se découpe pas
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|get \d|get an? ink|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim().replace(/\u0001/g, ' ').replace(/\u0002/g, '.').replace(/\u0003/g, ',')).filter(Boolean);
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|get \d|get an? ink|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim().replace(/\u0001/g, ' ').replace(/\u0002/g, '.').replace(/\u0003/g, ',').replace(/^(?:she|he) (gets? [+-]\d+ [¤◊]|gains? (?:Challenger|Resist) \+\d+)/i, 'this character $1')).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
