@@ -1710,3 +1710,18 @@ test('lot 74 : « pay N and banish this item to … », Wreck-It Ralph', () => {
     applyAction(s, ch);
     assert.ok(!s.p[1].play.includes(small)); assert.ok(s.p[1].play.includes(big)); assert.ok(!s.p[0].play.includes(mine));
 });
+
+test('lot 75 : déplacements gratuits (Voyage, Touch the Sky, Moana)', () => {
+    const v = C('Voyage', { type: 'Action', cost: 2, fullText: 'Move up to 2 of your characters to the same location for free.' });
+    assert.equal(v.complete, true, JSON.stringify(v.unparsed));
+    const m = C('Moana', { fullText: 'When you play this character, you may move any number of your characters to the same location for free.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const t = C('Touch', { type: 'Action', fullText: 'Move a character of yours to a location for free.' });
+    assert.equal(t.complete, true, JSON.stringify(t.unparsed));
+    const s = game(); ink(s, 0, 5);
+    const loc = put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1 }));
+    const a = put(s, 0, C('A')); const b = put(s, 0, C('B')); const c = put(s, 0, C('C'));
+    s.p[0].hand = [v];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal([a, b, c].filter(i => i.at === loc.id).length, 2);
+});

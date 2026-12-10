@@ -780,6 +780,11 @@ function parseOps(body) {
         else if (/^move all damage(?: counters?)? from chosen character of yours to this character$/i.test(p)) ops.push({ op: 'moveDamageSelf', n: 99 });
         else if ((m = p.match(/^remove up to (\d+) damage from (?:him|her|this character|it)$/i))) ops.push({ op: 'healSelf', n: +m[1] });
         else if ((m = p.match(/^move up to (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i)) || (m = p.match(/^move (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i))) ops.push({ op: 'moveDamage', n: +m[1] });
+        else if (/^move (?:him|her|it|this character) to (?:a|another|one of your) locations?(?: of yours)? for free$/i.test(p)) ops.push({ op: 'moveFree', mover: 'self', n: 1 });
+        else if (/^move (?:him|her|it|this character) and (?:one|up to 1) of your other characters to the same location for free$/i.test(p)) ops.push({ op: 'moveFree', mover: 'selfAnd', n: 1 });
+        else if (/^move a character of yours to a location for free$/i.test(p)) ops.push({ op: 'moveFree', mover: 'chosen', n: 1 });
+        else if ((m = p.match(/^move up to (\d+) (?:of your )?characters(?: of yours)? to the same location for free$/i))) ops.push({ op: 'moveFree', mover: 'chosen', n: +m[1] });
+        else if (/^move any number of your characters to the same location for free$/i.test(p)) ops.push({ op: 'moveFree', mover: 'chosen', n: 99 });
         else if (/^banish all opposing damaged characters$/i.test(p)) ops.push({ op: 'banishAll', side: 'opp', damaged: true });
         else if (/^banish all characters with ¤ equal to or less than the ¤ (?:he|she|it) had in play$/i.test(p)) ops.push({ op: 'banishAll', side: 'both', kind: 'character', maxStr: 'self' });
         else if ((m = p.match(/^banish all (characters|items|locations)(?: with (\d+) ¤ or less)?$/i))) ops.push({ op: 'banishAll', side: 'both', kind: m[1].toLowerCase().replace(/s$/, ''), maxStr: m[2] ? +m[2] : null });
