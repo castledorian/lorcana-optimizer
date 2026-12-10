@@ -345,7 +345,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const pl = s.p[who];
                 const c = pl.deck.shift();
                 if (!c) break;
-                const ok = (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (op.maxCost == null || c.cost <= op.maxCost || (op.named && c.name === op.named)) && (!op.named || op.maxCost != null || c.name === op.named);
+                const ok = (!op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (op.maxCost == null || c.cost <= op.maxCost || (op.named && c.name === op.named)) && (!op.named || op.maxCost != null || c.name === op.named);
                 if (ok) pl.hand.push(c); else pl.deck.push(c);
                 lastOk = ok;
                 break;
@@ -517,6 +517,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'readySelf': if (self) { self.exerted = false; if (op.noQuest) { const cur = self.tmp || (self.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'selfToInk': {
                 const pl = s.p[who];
                 const idx = self ? pl.discard.lastIndexOf(self.card) : -1;
@@ -701,12 +702,12 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
-                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'location' ? pl.play.filter(isLocation).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
+                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += st.willpower || 0;
                     if (st.noDamage) cur.noDamage = true;
-                    cur.resist += st.resist || 0;
+                    cur.resist += (st.resist || 0) + per(st.resistPer);
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);
                 }

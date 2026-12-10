@@ -1069,3 +1069,15 @@ test('lot 25 : « à la place » (effet amélioré sous condition), lieux avec c
     const loc2 = C('Tour', { type: 'Location', fullText: 'Characters gain Challenger +1 and Resist +1 while here.' });
     assert.equal(loc2.complete, true, JSON.stringify(loc2.unparsed));
 });
+
+test('lot 26 : bonus par lieu, se redresser sans quêter, révélation par classe', () => {
+    const a = C('Pirate', { fullText: 'For each location you have in play, this character gains Resist +1 and gets +1 ◊.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const p = put(s, 0, a); put(s, 0, C('L1', { type: 'Location' })); put(s, 0, C('L2', { type: 'Location' })); refreshStatics(s);
+    assert.equal(loreOf(p), 3);
+    assert.equal(p.st.resist, 2);
+    const b = C('Fort', { fullText: "I GOT YOUR BACK 2 ⬡ — Ready this character. He can't quest for the rest of this turn." });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Ruche', { fullText: "INVOKE HUNNY ⟳, 2 ⬡ — Reveal the top card of your deck. If it's a Hunny card, put it into your hand. Otherwise, put it on the bottom of your deck." });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});

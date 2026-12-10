@@ -120,6 +120,10 @@ export function parseEffects(card) {
             const ops = parseOps(m[2].replace(/\.$/, ''));
             if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ops }); continue; }
         }
+        if ((m = s.match(/^For each location you have in play, this character gains Resist \+(\d+) and gets \+(\d+) ◊$/i))) {
+            statics.push({ cond: null, scope: 'self', kw: {}, resistPer: { n: +m[1], what: 'location' }, lorePer: { n: +m[2], what: 'location' } });
+            continue;
+        }
         if ((m = s.match(/^For each (.+?), you pay (\d+) less to play this (?:character|item|action|location|song)$/i))) {
             let dp = null, k;
             if (/^card in your inkwell$/i.test(m[1])) dp = { what: 'inkwell' };
@@ -206,14 +210,14 @@ function parseStatic(s) {
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
     if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
-    else if ((m = s.match(/^During opponents' turns, (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
+    else if ((m = s.match(/^During (?:each opponent's turn|opponents' turns), (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^While (.+?), (.*)$/i))) {
         cond = parseCond(m[1]);
         if (!cond) return null;
         rest = m[2];
     }
     let subject = 'self';
-    if ((m = rest.match(/^(?:This character|he|she|it|they) (.*)$/i))) rest = m[1];
+    if ((m = rest.match(/^(?:This character|This location|he|she|it|they) (.*)$/i))) rest = m[1];
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (?:other )?(\w+) characters (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[1])) { rest = `${m[2]} ${m[3]}`; subject = 'trait'; var staticTrait = m[1].toLowerCase(); }
@@ -231,8 +235,8 @@ function parseStatic(s) {
         let k;
         if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each card under (?:him|her|it|this character)$/i))) { out[k[2] === '¤' ? 'strengthPerUnder' : 'lorePerUnder'] = +k[1]; any = true; }
-        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play)$/i))) {
-            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /hand/.test(k[3]) ? 'hand' : /location/.test(k[3]) ? 'location' : 'otherChars' }; any = true;
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|card in opponents' hands|character here)$/i))) {
+            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : 'otherChars' }; any = true;
         }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
@@ -481,8 +485,8 @@ function parseOps(body) {
     const dig = parseDig(body);
     if (dig) return [dig];
     let rv;
-    if ((rv = body.match(/^reveal the top card of your deck\.?\s*if it's (?:an? )?(character|item|action|location|song) card(?: with cost (\d+) or less)?(?: named (.+?))?,? (?:you may )?put it into your hand\.?\s*otherwise,? put it on the bottom of your deck\.?$/i))) {
-        return [{ op: 'revealTop', kind: rv[1].toLowerCase(), maxCost: rv[2] ? +rv[2] : null, named: rv[3] || null }];
+    if ((rv = body.match(/^reveal the top card of your deck\.?\s*if it's (?:an? )?(?:(?!character\b|item\b|action\b|location\b|song\b)([\w' ]+?) )?(?:(character|item|action|location|song) )?card(?: with cost (\d+) or less)?(?: named (.+?))?,? (?:you may )?put it into your hand\.?\s*otherwise,? put it on the bottom of your deck\.?$/i))) {
+        return [{ op: 'revealTop', kind: rv[2] ? rv[2].toLowerCase() : null, trait: rv[1] ? rv[1].toLowerCase() : null, maxCost: rv[3] ? +rv[3] : null, named: rv[4] || null }];
     }
     if (/^look at the top card of your deck\.?\s*put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
@@ -549,6 +553,10 @@ function parseOps(body) {
         else if (/^discard your hand$/i.test(p)) ops.push({ op: 'discardHand' });
         else if (/^exert all cards in your inkwell$/i.test(p)) ops.push({ op: 'inkExertAll' });
         else if ((m = p.match(/^each player loses (\d+) lore$/i))) { ops.push({ op: 'loseLoreSelf', n: +m[1] }); ops.push({ op: 'oppLoseLore', n: +m[1] }); }
+        else if (/^ready this character$/i.test(p)) ops.push({ op: 'readySelf' });
+        else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
+        else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
+        else if (/^each player may draw a card$/i.test(p)) ops.push({ op: 'drawAll', n: 1 });
         else if (/^ready your other characters$/i.test(p)) ops.push({ op: 'readyOthers' });
         else if (/^they can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readyOthers') ops[ops.length - 1].noQuest = true;
         else if (/^banish this (?:item|character|location)$/i.test(p)) ops.push({ op: 'banishSelf' });
