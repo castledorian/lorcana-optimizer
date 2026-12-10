@@ -6,6 +6,18 @@ export function createFiltersBar({ onFilterChange }) {
     const container = document.createElement('div');
     container.className = 'header-filters';
 
+    // Sur mobile les filtres sont repliables pour laisser la place aux cartes
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'filters-toggle';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.innerHTML = '<span>Filtres</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    toggle.addEventListener('click', () => {
+        const open = container.classList.toggle('filters-open');
+        toggle.setAttribute('aria-expanded', String(open));
+    });
+    container.appendChild(toggle);
+
     // Extension
     const setGroup = document.createElement('div');
     setGroup.className = 'filter-group';
@@ -30,7 +42,7 @@ export function createFiltersBar({ onFilterChange }) {
     // Encrable
     const inkGroup = document.createElement('div');
     inkGroup.className = 'filter-group';
-    inkGroup.innerHTML = '<label>Encre</label><div class="icon-buttons" id="inkableButton"></div>';
+    inkGroup.innerHTML = '<label>Encrables</label><div class="icon-buttons" id="inkableButton"></div>';
     container.appendChild(inkGroup);
 
     // Nouveau groupe : Type de couleur
