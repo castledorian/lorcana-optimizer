@@ -848,6 +848,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.namedAll && !cond.namedAll.every(n => pl.play.some(i => isCharacter(i) && i.card.name === n))) return false;
     if (cond.anyDamaged && !pl.play.some(i => isCharacter(i) && i.damage > 0)) return false;
     if (cond.charStrAtLeast && !pl.play.some(i => isCharacter(i) && strengthOf(i) >= cond.charStrAtLeast)) return false;
+    if (cond.namedExerted && !pl.play.some(i => isCharacter(i) && i.exerted && i.card.name === cond.namedExerted)) return false;
     if (cond.named && !pl.play.some(i => isCharacter(i) && i.card.name === cond.named && i.card !== card)) return false;
     if (cond.playedAnother && pl.played < (trigger === 'play' ? 2 : 1)) return false;
     if (cond.oppMoreCards && s.p[opp(who)].hand.length <= pl.hand.length) return false;
@@ -1054,7 +1055,8 @@ export function legalActions(s) {
             for (const team of groups.values()) for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'sing', h, by: team[0].id, team: team.slice(1).map(i => i.id), target });
         }
         const locked = pl.lock && ((c.type === 'Action' && pl.lock.actions) || (c.type === 'Item' && pl.lock.items));
-        if (!locked && costOf(s, who, c) <= ink) {
+        const blocked = c.playUnless && !condOk(s, who, c.playUnless, c, 'hand');
+        if (!locked && !blocked && costOf(s, who, c) <= ink) {
             const payCost = c.effects.reduce((m, e) => (e.trigger === 'play' ? e.ops.reduce((x, o) => (o.op === 'payThen' ? o.cost : x), m) : m), null);
             for (const target of targetChoices(s, who, c, 'play')) {
                 actions.push({ t: 'play', h, target });

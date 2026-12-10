@@ -172,6 +172,7 @@ export function parseEffects(card) {
             else if ((k = m[1].match(/^(?:(\w+) )?(action|item|character|song) card in your discard$/i))) dp = { what: 'discard', kind: k[2].toLowerCase(), trait: k[1] ? k[1].toLowerCase() : null };
             if (dp) { keywords.discountPer = { ...dp, n: +m[2] }; continue; }
         }
+        if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
         if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
             const cond = parseCond(m[1]);
             if (cond) { (keywords.discountIfs ||= []).push({ cond, n: m[2] ? +m[2] : 99 }); continue; }
@@ -386,6 +387,8 @@ function parseCond(text) {
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
+    if ((m = t.match(/^you have an exerted character named (.+?) in play$/i))) return { namedExerted: m[1] };
+    if (/^you played another character this turn$/i.test(t) === false && /^you've played another character this turn$/i.test(t)) return { playedAnother: true };
     if (/^you have a character in play with damage$/i.test(t)) return { anyDamaged: true };
     if ((m = t.match(/^you have a character in play with (\d+) ¤ or more$/i))) return { charStrAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
@@ -855,6 +858,7 @@ export function toEngineCard(raw) {
         freeMove: keywords.freeMove || null,
         discountPer: keywords.discountPer || null,
         discountIfs: keywords.discountIfs || null,
+        playUnless: keywords.playUnless || null,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
         shift: keywords.shift,
