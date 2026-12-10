@@ -612,6 +612,19 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'shuffleSelfIn': if (self && s.p[who].play.includes(self)) { const pl = s.p[who]; pl.play.splice(pl.play.indexOf(self), 1); const d = pl.deck; d.splice(Math.floor(s.rng() * (d.length + 1)), 0, self.card); } break;
             case 'noChDamage': s.chNoDmg = true; break;
+            case 'gatherDamage': {
+                if (!lastTarget) break;
+                const dst = lastTarget.inst; let sum = 0;
+                for (const sd of [0, 1]) for (const i of s.p[sd].play) if (isCharacter(i) && i !== dst && i.damage > 0) { sum += i.damage; i.damage = 0; }
+                if (sum) { dst.damage += sum; if (dst.damage >= willpowerOf(dst)) banish(s, lastTarget.side, dst); }
+                break;
+            }
+            case 'banishSame': {
+                if (!lastTarget) break;
+                const nm = lastTarget.inst.card.name, ty = lastTarget.inst.card.type;
+                for (const sd of [0, 1]) for (const i of s.p[sd].play.slice()) if (i.card.name === nm && (i.card.type === 'Item' || i.card.type === 'Location') && i !== lastTarget.inst) banish(s, sd, i);
+                break;
+            }
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
