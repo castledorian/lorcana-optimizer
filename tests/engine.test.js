@@ -3586,3 +3586,40 @@ test('lot 184 : Game\'s Afoot, Jukebox, This Is Business, Anna, Minnie, Merlin\'
     applyAction(s5, legalActions(s5).find(x => x.t === 'play'));
     assert.equal(s5.p[0].inkwell.length, inkBefore + 1);
 });
+
+test('lot 185 : Omnidroid, Rapunzel Ready, Fairy Godmother, Jack-Jack, Black Cauldron', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    const names = ['Omnidroid - Ultimate Iteration', 'Rapunzel - Ready for Adventure', 'Fairy Godmother - Magical Benefactor', 'Jack-Jack Parr - Incredible Potential', 'The Black Cauldron'];
+    for (const n of names) assert.equal(card(n).complete, true, n);
+    // Rapunzel : la cible du Support évite les prochains dégâts
+    const s = game();
+    const r = put(s, 0, card(names[1])); r.dry = true;
+    const mate = put(s, 0, C('Alliée', { strength: 1 })); mate.card.willpower = 5;
+    applyAction(s, legalActions(s).find(a => a.t === 'quest'));
+    assert.equal(mate.ext && mate.ext.shieldOnce, true);
+    // Black Cauldron : un personnage de la défausse passe dessous, puis il est jouable
+    const s2 = game(); ink(s2, 0, 5);
+    const cd = put(s2, 0, card(names[4])); cd.dry = true;
+    s2.p[0].discard = [C('Ancien', { cost: 2 })];
+    applyAction(s2, legalActions(s2).filter(a => a.t === 'activate')[0]);
+    assert.equal(cd.underCards.length, 1);
+    s2.p[0].inkwell.forEach(i => { i.ready = true; }); cd.exerted = false;
+    applyAction(s2, legalActions(s2).filter(a => a.t === 'activate')[1]);
+    const pu = legalActions(s2).find(a => a.t === 'playUnder');
+    assert.ok(pu);
+    applyAction(s2, pu);
+    assert.ok(s2.p[0].play.some(i => i.card.name === 'Ancien'));
+    // Omnidroid : au Shift, les cartes dessous reviennent en main
+    const s3 = game(); ink(s3, 0, 9);
+    const base = put(s3, 0, C('Omnidroid', { cost: 2 })); base.underCards = [C('u1'), C('u2')]; base.under = 2;
+    s3.p[0].hand = [card(names[0])];
+    applyAction(s3, legalActions(s3).find(a => a.t === 'shift'));
+    assert.equal(s3.p[0].hand.length, 2); assert.equal(base.under, 0);
+    // Jack-Jack : une carte Personnage défaussée donne +2 ¤ ce tour
+    const s4 = game(); const jj = put(s4, 1, card(names[3]));
+    s4.p[1].deck = [C('Perso', { cost: 1 }), C('d2')];
+    const str0 = strengthOf(jj);
+    endTurn(s4);
+    assert.equal(strengthOf(jj), str0 + 2);
+});
