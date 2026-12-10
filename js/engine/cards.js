@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|for each 1 damage removed this way, you pay|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -444,6 +444,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
     if (/^you removed damage this way$/i.test(t)) return { removedSome: true };
     if (/^any of the cards that were under them are character cards$/i.test(t)) return { hadCharUnder: true };
+    if (/^an opposing character took damage this turn$/i.test(t)) return { oppDamagedThis: true };
     if (/^you have an ink drop$/i.test(t)) return { hasDrop: true };
     if (/^you got an ink drop this turn$/i.test(t)) return { gotDropTurn: true };
     if (/^you removed an ink drop to play (?:this action|this character|her|him|it)$/i.test(t)) return { removedDrop: true };
@@ -574,7 +575,8 @@ function parseTargetedOpInner(p, ops) {
     let m, spec;
     const T = '(chosen .+?)';
     const duration = txt => (/until the start of your next turn|during their next turn/i.test(txt) ? 'next' : 'turn');
-    if ((m = p.match(new RegExp(`^each opponent loses lore equal to the damage on ${T}(?:, to a maximum of (\\d+) lore each)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'byDamage', kind: 'oppLose', max: m[2] ? +m[2] : 99, target: spec });
+    if ((m = p.match(new RegExp(`^gain lore equal to ${T}'s ◊$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, gainLoreEqual: true, duration: 'turn' });
+    else if ((m = p.match(new RegExp(`^each opponent loses lore equal to the damage on ${T}(?:, to a maximum of (\\d+) lore each)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'byDamage', kind: 'oppLose', max: m[2] ? +m[2] : 99, target: spec });
     else if ((m = p.match(new RegExp(`^draw cards equal to the damage on ${T}, then banish (?:them|him|her|it)$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'byDamage', kind: 'drawBanish', target: spec });
     else if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
     else if ((m = p.match(new RegExp(`^give ${T} ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
@@ -725,7 +727,7 @@ function parseOps(body) {
     if ((rv = body.match(/^banish (chosen item or location|chosen item|chosen location) and all other items or locations with the same name\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'banishSame' }];
     if ((rv = body.match(/^draw a card\. then,? choose and discard a card unless you have a character named (.+?) in play\.?$/i))) return [{ op: 'draw', n: 1 }, { op: 'ifElse', cond: { named: rv[1] }, ops: [], else: [{ op: 'discardOwn', n: 1 }] }];
     body = body.replace(/[“"][^”"]*[”"]/g, q => q.replace(/,/g, '\u0003').replace(/ and /g, '\u0001and ').replace(/\. /g, '\u0002 '));   // le texte entre guillemets ne se découpe pas
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim().replace(/\u0001/g, ' ').replace(/\u0002/g, '.').replace(/\u0003/g, ',')).filter(Boolean);
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|get \d|get an? ink|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim().replace(/\u0001/g, ' ').replace(/\u0002/g, '.').replace(/\u0003/g, ',')).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;

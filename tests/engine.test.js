@@ -2303,3 +2303,22 @@ test('lot 116 : chosir un personnage lié (Magic Feather), chanté ou non (What 
     assert.equal(s2.p[0].hand.length, 1); assert.equal(s2.p[0].inkwell.length, inkBefore + 1);
     refreshStatics(s2); assert.ok(!kw(a, 'ward'));
 });
+
+test('lot 117 : Pocahontas (lore = ◊ d’un exercé), Marie (dégâts adverses ce tour), Arthur, Reuben', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Pocahontas - Following the Wind', 'Marie - Caught in the Act', 'Arthur - Jousting Knight', 'Reuben - Sandwich Expert']) assert.equal(get(n).complete, true, n);
+    const s = game(); const p = put(s, 0, get('Pocahontas - Following the Wind')); p.dry = true;
+    const ex = put(s, 1, C('Ex', { lore: 3 })); ex.exerted = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === p.id));
+    assert.equal(s.p[0].lore, loreOf(p) + 3);
+    // Marie : l'ink drop n'arrive que si un personnage adverse a subi des dégâts ce tour
+    const s2 = game(); const m = put(s2, 0, get('Marie - Caught in the Act')); m.dry = true;
+    const e2 = put(s2, 1, C('E2', { willpower: 9 }));
+    const c2 = cloneState(s2);
+    applyAction(s2, legalActions(s2).find(x => x.t === 'quest' && x.id === m.id));
+    assert.equal(s2.p[0].drops || 0, 0);
+    e2.damage = 0; c2.dmgTurn = [false, true];
+    applyAction(c2, legalActions(c2).find(x => x.t === 'quest'));
+    assert.equal(c2.p[0].drops, 1);
+});
