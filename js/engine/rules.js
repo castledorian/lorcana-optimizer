@@ -754,6 +754,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'chooserDiscard': { if (s.chooser != null) runOps(s, s.chooser, [{ op: 'discardOwn', n: 1 }], null, null); break; }   // Flynn Rider : le joueur qui a choisi défausse
+            case 'damageSelf': { if (self) damage(s, who, self, op.n, true); break; }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -1616,6 +1617,7 @@ function putIntoPlay(s, who, card, { exerted = false, shiftOn = null } = {}) {
     const inst = newInst(s, card, exerted || card.entersExerted);
     if (card.type === 'Item' || card.type === 'Location') inst.dry = true;
     if (card.entersDamage) inst.damage = card.entersDamage;
+    if (card.type === 'Character' && card.singer != null && s.p[opp(who)].play.some(i => i.card.oppSingerDamaged)) inst.damage = Math.max(inst.damage || 0, 1);   // Lady Tremaine
     pl.play.push(inst);
     return inst;
 }
