@@ -318,6 +318,7 @@ function parseStatic(s) {
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
+        else if ((k = piece.match(/^gains? the (\w+) classification$/i))) { out.grantTraits = [...(out.grantTraits || []), k[1].toLowerCase()]; any = true; }
         else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
         else if (/^can't be challenged$/i.test(piece)) { out.cant = { ...(out.cant || {}), challenged: true }; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
@@ -572,6 +573,7 @@ function parseTargetedOpInner(p, ops) {
         for (const piece of m[2].split(/,? and /i)) {
             let k;
             if ((k = piece.match(/^([+-]\d+) (¤|◊)$/))) sub.push({ op: 'buff', target: spec, [k[2] === '¤' ? 'strength' : 'lore']: +k[1], duration: duration(p) });
+            else if ((k = piece.match(/^(?:gains? )?the (\w+) classification$/i))) sub.push({ op: 'grant', target: spec, trait: k[1].toLowerCase(), duration: duration(p) });
             else if ((k = piece.match(/^(?:gains? )?(Challenger|Resist) \+(\d+)$/i))) sub.push({ op: 'buff', target: spec, [k[1].toLowerCase()]: +k[2], duration: duration(p) });
             else if ((k = piece.match(new RegExp(`^(?:gains? )?(${KEYWORDS.join('|')})$`, 'i')))) sub.push({ op: 'grant', target: spec, kw: k[1].toLowerCase(), duration: duration(p) });
             else return false;

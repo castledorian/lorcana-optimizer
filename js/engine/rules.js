@@ -156,7 +156,7 @@ function discountFor(pl, c) {
 /** Coût de déplacement : gratuit si le lieu l'autorise pour ce personnage (« can move here for free »). */
 function moveCostFor(inst, loc) {
     const f = loc.card.freeMove;
-    if (f && (!f.trait || hasTr(inst.card, f.trait)) && (!f.exerted || inst.exerted)) return 0;
+    if (f && (!f.trait || hasTrI(inst, f.trait)) && (!f.exerted || inst.exerted)) return 0;
     return loc.card.moveCost;
 }
 
@@ -199,6 +199,7 @@ export function kw(inst, name) {
 export const cant = (inst, what) => !!(inst.st?.cant?.[what] || inst.tmp?.cant?.[what] || inst.ext?.cant?.[what] || inst.card.cannot?.[what]);
 
 /** Valeur numérique d'un mot-clé (Resist, Challenger) : carte + statiques + effets. */
+const hasTrI = (i, w) => hasTr(i.card, w) || (i.st?.traits || []).includes(w) || (i.tmp?.traits || []).includes(w) || (i.ext?.traits || []).includes(w);
 const hasTr = (c, w) => (c.traits || []).includes(w) || (c.color || '').split('-').includes(w);
 export const willpowerOf = inst => inst.card.willpower + (inst.st?.willpower || 0) + (inst.tmp?.willpower || 0) + (inst.ext?.willpower || 0);
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
@@ -285,11 +286,11 @@ export function specCandidates(s, who, spec) {
             if (spec.minStrength != null && strengthOf(i) < spec.minStrength) continue;
             if (spec.maxCost != null && i.card.cost > spec.maxCost) continue;
             if (spec.named && i.card.name !== spec.named) continue;
-            if (spec.trait && !(i.card.traits || []).includes(spec.trait)) continue;
+            if (spec.trait && !hasTrI(i, spec.trait)) continue;
             if (spec.hasUnder && !(i.under > 0)) continue;
             if (spec.hasBoost && !i.card.boost) continue;
             if (spec.hasKw && !(spec.hasKw === 'singer' ? i.card.singer != null : kw(i, spec.hasKw))) continue;
-            if (spec.traitsAny && !spec.traitsAny.some(t => (i.card.traits || []).includes(t))) continue;
+            if (spec.traitsAny && !spec.traitsAny.some(t => hasTrI(i, t))) continue;
             out.push(i);
         }
     }
@@ -655,7 +656,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'discardHand': { const pl = s.p[who]; pl.discard.push(...pl.hand); pl.hand = []; break; }
             case 'inkExertAll': for (const i of s.p[who].inkwell) i.ready = false; break;
             case 'loseLoreSelf': s.p[who].lore = Math.max(0, s.p[who].lore - op.n); break;
-            case 'readyOthers': for (const i of s.p[who].play.filter(x => isCharacter(x) && x !== self && (!op.trait || hasTr(x.card, op.trait)))) { i.exerted = false; if (op.noQuest) { const cur = i.tmp || (i.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
+            case 'readyOthers': for (const i of s.p[who].play.filter(x => isCharacter(x) && x !== self && (!op.trait || hasTrI(x, op.trait)))) { i.exerted = false; if (op.noQuest) { const cur = i.tmp || (i.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'discardRandom': { const pl = s.p[who]; if (pl.hand.length) { const k = Math.floor(s.rng() * pl.hand.length); pl.discard.push(pl.hand.splice(k, 1)[0]); } break; }
             case 'sacrificeThen': {
                 const v = s.p[who].play.filter(i => isCharacter(i) && i !== self).sort((x, y) => targetWorth(x) - targetWorth(y))[0];
@@ -831,7 +832,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                         if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
                         if (op.resist) cur.resist = (cur.resist || 0) + op.resist;
                         if (op.challenger) cur.challenger = (cur.challenger || 0) + op.challenger;
-                    } else cur.kw = { ...(cur.kw || {}), [op.kw]: true };
+                    } else if (op.trait) cur.traits = [...(cur.traits || []), op.trait];
+                    else cur.kw = { ...(cur.kw || {}), [op.kw]: true };
                     t[slot] = cur;
                 }
                 break;
@@ -913,7 +915,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.removedSome && !(s.removed > 0)) return false;
     if (cond.beingChallenged && !(inst && s.beingChallenged === inst)) return false;
     if (cond.defStrMax != null && !(s.chDef && strengthOf(s.chDef) <= cond.defStrMax)) return false;
-    if (cond.defTrait && !(s.chDef && hasTr(s.chDef.card, cond.defTrait))) return false;
+    if (cond.defTrait && !(s.chDef && hasTrI(s.chDef, cond.defTrait))) return false;
     if (cond.not && condOk(s, who, cond.not, card, trigger, inst)) return false;
     if (cond.putUnderTurn && !(pl.putUnder > 0)) return false;
     if (cond.othersStatAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && (cond.othersStatAtLeast.stat === 'strength' ? strengthOf(i) : willpowerOf(i)) >= cond.othersStatAtLeast.min).length < cond.othersStatAtLeast.n) return false;
@@ -921,9 +923,9 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.oppSongInDiscard && !s.p[opp(who)].discard.some(c => c.isSong)) return false;
     if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
     if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
-    if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
-    if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTrait))) return false;
-    if (cond.trait && !pl.play.some(i => isCharacter(i) && hasTr(i.card, cond.trait))) return false;
+    if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
+    if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;
+    if (cond.trait && !pl.play.some(i => isCharacter(i) && hasTrI(i, cond.trait))) return false;
     if (cond.otherCharsAtLeast != null && pl.play.filter(i => isCharacter(i) && i.card !== card).length < cond.otherCharsAtLeast) return false;
     if (cond.hasLocation && !pl.play.some(isLocation)) return false;
     if (cond.namedLocation && !pl.play.some(i => isLocation(i) && i.card.name === cond.namedLocation)) return false;
@@ -946,12 +948,12 @@ export function refreshStatics(s) {
                     : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'oppDamaged' ? s.p[opp(who)].play.filter(i => isCharacter(i) && i.damage > 0)
-                    : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTr(i.card, tr))))
+                    : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTrI(i, tr))))
                     : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
-                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTr(i.card, st.trait) && !(st.other && i === src) && (!st.exerted || i.exerted) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
+                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTrI(i, st.trait) && !(st.other && i === src) && (!st.exerted || i.exerted) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
@@ -960,6 +962,7 @@ export function refreshStatics(s) {
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
+                    if (st.grantTraits) cur.traits = (cur.traits || []).concat(st.grantTraits);
                     cur.resist += (st.resist || 0) + per(st.resistPer);
                     if (st.cant) cur.cant = { ...(cur.cant || {}), ...st.cant };
                     if (st.singer) cur.singer = Math.max(cur.singer || 0, st.singer);
@@ -986,7 +989,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.self && subject !== src) continue;
             if (f.here && !(subject && subject.at === src.id)) continue;
             if (f.side === 'opp' && subjSide === who) continue;
-            if (f.trait && !(subject && hasTr(subject.card, f.trait))) continue;
+            if (f.trait && !(subject && hasTrI(subject, f.trait))) continue;
             if (f.inChallenge && !s.inChallenge) continue;
             if (f.maxPaid != null && !(s.paid != null && s.paid <= f.maxPaid)) continue;
             if (f.paidKind === 'noncharacter' && s.paidType === 'Character') continue;
@@ -1122,7 +1125,7 @@ export function legalActions(s) {
                 if (c.shiftKind === 'combo') for (const x of A.concat(B)) { const k = keyOf(x); if (!seen.has(k)) { seen.add(k); actions.push({ t: 'shift', h, on: x.id }); } }
             } else {
                 for (const base of pl.play) {
-                    if (!isCharacter(base) || (c.shiftTrait ? !hasTr(base.card, c.shiftTrait) : base.card.name !== c.name)) continue;
+                    if (!isCharacter(base) || (c.shiftTrait ? !hasTrI(base, c.shiftTrait) : base.card.name !== c.name)) continue;
                     const key = keyOf(base);
                     if (seenBase.has(key)) continue;
                     seenBase.add(key);
