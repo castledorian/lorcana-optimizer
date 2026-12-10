@@ -3124,3 +3124,17 @@ test('lot 168 : Buzz\'s Arm', () => {
     applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
     assert.equal(costOf(s2, 0, item), 1);
 });
+
+test('lot 169 : Powhatan\'s Staff', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const ps = toEngineCard(en.cards.find(x => x.fullName === 'Powhatan\'s Staff'));
+    assert.equal(ps.complete, true);
+    const s = game(); ink(s, 0, 5);
+    put(s, 0, ps);
+    s.p[0].hand = [C('Recrue', { cost: 1 })];
+    applyAction(s, legalActions(s).find(a => a.t === 'activate'));
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    const r = s.p[0].play.find(i => i.card.name === 'Recrue');
+    assert.equal(r.exerted, true);
+    assert.equal(kw(r, 'bodyguard'), true);
+});

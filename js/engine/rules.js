@@ -144,7 +144,7 @@ export function endTurn(s) {
     // Temporary Shift : en fin de tour, on retire tous les dégâts et seule la carte du dessus retourne en main
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     if (s.winner !== null) return;
-    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0;
+    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false;
     for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
     s.active = opp(s.active);
     startTurn(s, false);
@@ -402,6 +402,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
+            case 'nextCharBodyguard': s.p[who].nextChar = true; break;
             case 'discountShift': s.p[who].shiftNext = op.n; break;
             case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind, kinds: op.kinds || null, traits: op.traits || null, named: op.named || null }; break;
             case 'payAuto': {
@@ -1631,6 +1632,7 @@ function putIntoPlay(s, who, card, { exerted = false, shiftOn = null } = {}) {
     if (card.type === 'Item' || card.type === 'Location') inst.dry = true;
     if (card.entersDamage) inst.damage = card.entersDamage;
     if (card.type === 'Character' && card.singer != null && s.p[opp(who)].play.some(i => i.card.oppSingerDamaged)) inst.damage = Math.max(inst.damage || 0, 1);   // Lady Tremaine
+    if (card.type === 'Character' && pl.nextChar) { pl.nextChar = false; inst.exerted = true; inst.ext = { until: who, kw: { bodyguard: true } }; }   // Powhatan's Staff
     pl.play.push(inst);
     return inst;
 }
