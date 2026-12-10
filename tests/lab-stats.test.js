@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { wilson, scoreOf, matchupMatrix, overall, compareVersions, swapCard } from '../js/lab/stats.js';
+import { wilson, scoreOf, matchupMatrix, overall, compareVersions, swapCard, cardContributions } from '../js/lab/stats.js';
 
 test('wilson : encadre la proportion et se resserre avec n', () => {
     const a = wilson(50, 100), b = wilson(500, 1000);
@@ -38,4 +38,20 @@ test('swapCard', () => {
     assert.deepEqual(swapCard(e, 'A', 'B', 2).find(x => x.fullName === 'B').quantity, 3);
     assert.equal(swapCard(e, 'Z', 'A'), null);
     assert.equal(e[0].quantity, 4);
+});
+
+test('cardContributions classe les cartes par apport', async () => {
+    const entries = [{ fullName: 'Utile', quantity: 4 }, { fullName: 'Inutile', quantity: 4 }];
+    // le deck « gagne » plus quand il contient toute la quantité d'Utile
+    const build = es => es.flatMap(e => Array(e.quantity).fill(e.fullName));
+    const simulate = async (a, b, { games }) => {
+        const utile = a.filter(x => x === 'Utile').length;
+        return { games, wins: [Math.round(games * (0.4 + 0.05 * utile)), 0], draws: 0 };
+    };
+    const r = await cardContributions(entries, build, [{ name: 'O', deck: 'o' }], { games: 1000, simulate });
+    assert.equal(r.cards[0].fullName, 'Utile');
+    assert.ok(Math.abs(r.cards[0].delta - 0.05) < 1e-9);
+    assert.equal(r.cards[1].delta, 0);
+    assert.equal(r.cards[0].significant, true);
+    assert.equal(r.cards[1].significant, false);
 });
