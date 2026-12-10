@@ -1326,3 +1326,18 @@ test('lot 45 : « While X, whenever … » et « she challenges »', () => {
     const b = C('Shenzi', { fullText: 'While this character is at a location, whenever she challenges another character, you may draw a card.' });
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
 });
+
+test('lot 46 : Singer accordé, conditions défausse/encrier', () => {
+    const a = C('Amber', { cost: 2, color: 'Amber', fullText: 'While you have 2 or more other Amber characters in play, this character gains Singer 8.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const i = put(s, 0, a);
+    put(s, 0, C('A1', { color: 'Amber' })); put(s, 0, C('A2', { color: 'Amber' }));
+    refreshStatics(s);
+    const song = C('Gros chant', { type: 'Action', cost: 8, subtypes: ['Song'], fullText: 'Gain 1 lore.' });
+    s.p[0].hand = [song]; i.dry = true;
+    assert.ok(legalActions(s).some(x => x.t === 'sing'));
+    const b = C('Gadget', { fullText: 'While you have another character with Singer in play, this character gets +1 ◊.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Mickey', { fullText: 'While you have a song card in your discard, this character gets +1 ◊ and gains Singer 3.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});
