@@ -2942,3 +2942,24 @@ test('lot 157 : Never Too Far Apart, Héctor Rivera, Charles Muntz', () => {
     assert.equal(s2.p[0].hand.length, 1);
     assert.ok(s2.p[0].lore >= 3);
 });
+
+test('lot 158 : Containment Unit, Ariel - Collector of Oddities', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Containment Unit', 'Ariel - Collector of Oddities']) assert.equal(get(n).complete, true, n);
+    // Containment Unit : le plus fort personnage adverse ne peut plus défier ni quêter
+    const s = game(); ink(s, 0, 10);
+    const foe = put(s, 1, C('Fort', { strength: 6 }));
+    s.p[0].hand = [get('Containment Unit')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    refreshStatics(s);
+    assert.ok(foe.st.cant.quest && foe.st.cant.challenge);
+    // Ariel : +1 ◊ par objet de nom différent
+    const s2 = game();
+    const ariel = put(s2, 0, get('Ariel - Collector of Oddities'));
+    const item = n => toEngineCard({ fullName: n, name: n, type: 'Item', cost: 1, fullText: '' });
+    const base = loreOf(ariel);
+    put(s2, 0, item('A')); put(s2, 0, item('A')); put(s2, 0, item('B'));
+    refreshStatics(s2);
+    assert.equal(loreOf(ariel), base + 2);
+});

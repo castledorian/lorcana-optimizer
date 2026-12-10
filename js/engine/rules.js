@@ -732,6 +732,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 ch.at = dest.id; fireEvent(s, who, 'charMoved', ch);
                 break;
             }
+            case 'discardOrBanishSelf': {   // Containment Unit : défausse une carte si possible, sinon bannit l'objet
+                if (s.p[who].hand.length) runOps(s, who, [{ op: 'discardOwn', n: 1 }], null, null);
+                else if (self) banish(s, who, self);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -924,6 +929,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'chooseBound': {
                 const pl = s.p[who];
+                if (op.kind === 'anyChar') { const foe = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0]; if (foe && self) self.boundId = foe.id; else lastOk = false; break; }   // Containment Unit : le plus fort personnage adverse
                 const list = pl.play.filter(i => op.kind === 'location' ? isLocation(i) : isCharacter(i));
                 const best = list.slice().sort((x, y) => (op.kind === 'location' ? 0 : (y.card.lore + y.card.willpower / 4) - (x.card.lore + x.card.willpower / 4)))[0];
                 if (best && self) self.boundId = best.id; else lastOk = false;
@@ -1252,6 +1258,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
     if (cond.playedCostAtLeast && !((pl.maxCharCost || 0) >= cond.playedCostAtLeast)) return false;
     if (cond.highestCost) { const mine = Math.max(-1, ...pl.play.filter(isCharacter).map(i => i.card.cost)); const theirs = Math.max(-1, ...s.p[opp(who)].play.filter(isCharacter).map(i => i.card.cost)); if (!(mine >= 0 && mine >= theirs)) return false; }
+    if (cond.newItemName) { const sub = s.evSubject; if (!sub || pl.play.some(i => i !== sub && i.card.type === 'Item' && i.card.name === sub.card.name)) return false; }
     if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;
@@ -1287,6 +1294,7 @@ export function refreshStatics(s) {
                     : st.scope === 'everyone' ? s.p[0].play.concat(s.p[1].play).filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'bound' ? pl.play.filter(i => i.id === src.boundId)
+                    : st.scope === 'boundAny' ? s.p[0].play.concat(s.p[1].play).filter(i => i.id === src.boundId)
                     : st.scope === 'locationsTrait' ? pl.play.filter(i => isLocation(i) && hasTrI(i, st.trait))
                     : st.scope === 'items' ? pl.play.filter(i => i.card.type === 'Item')
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
@@ -1294,7 +1302,7 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
-                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'inkTypes' ? new Set(pl.play.filter(isCharacter).flatMap(i => (i.card.color || '').split('-').filter(Boolean))).size : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'otherLocation' ? pl.play.filter(i => isLocation(i) && i !== src).length : p.what === 'otherSinger' ? pl.play.filter(i => isCharacter(i) && i !== src && (i.card.singer != null || i.st?.singer)).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
+                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'inkTypes' ? new Set(pl.play.filter(isCharacter).flatMap(i => (i.card.color || '').split('-').filter(Boolean))).size : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'itemNames' ? new Set(pl.play.filter(i => i.card.type === 'Item').map(i => i.card.name)).size : p.what === 'otherLocation' ? pl.play.filter(i => isLocation(i) && i !== src).length : p.what === 'otherSinger' ? pl.play.filter(i => isCharacter(i) && i !== src && (i.card.singer != null || i.st?.singer)).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
@@ -1349,7 +1357,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.hasBoost && !(subject && subject.card.boost)) continue;
             if (f.exerted && !(subject && subject.exerted)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
-            if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
+            if (e.cond) { const prevEv = s.evSubject; s.evSubject = subject; const okc = condOk(s, who, e.cond, src.card, name, src); s.evSubject = prevEv; if (!okc) continue; }
             if (e.once) src.usedOnce = true;
             s.evSubject = subject;
             runOps(s, who, e.ops, null, src);
