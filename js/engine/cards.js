@@ -356,6 +356,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
+    if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
     if (/^you have a song card in your discard$/i.test(t)) return { songInDiscard: true };
     if (/^an opponent has a song card in their discard$/i.test(t)) return { oppSongInDiscard: true };
     if (/^you have more cards in your inkwell than each opposing player$/i.test(t)) return { moreInk: true };
@@ -585,7 +586,10 @@ function parseOps(body) {
     if ((rv = body.match(/^reveal the top card of your deck\.?\s*if it's (?:an? )?(?:(?!character\b|item\b|action\b|location\b|song\b)([\w' ]+?) )?(?:(character|item|action|location|song) )?card(?: with cost (\d+) or less)?(?: named (.+?))?,? (?:you may )?put it into your hand\.?\s*otherwise,? put it on the bottom of your deck\.?$/i))) {
         return [{ op: 'revealTop', kind: rv[2] ? rv[2].toLowerCase() : null, trait: rv[1] ? rv[1].toLowerCase() : null, maxCost: rv[3] ? +rv[3] : null, named: rv[4] || null }];
     }
-    if (/^look at the top card of your deck\.?\s*put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1 }];
+    if (/^(?:you may )?look at the top card of your deck\.?\s*put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1 }];
+    if (/^(?:you may )?look at the top card of your deck\.?\s*put it on either the top of your deck or into your discard\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1, rest: 'discard' }];
+    if (/^(?:you may )?look at the top card of chosen player's deck\.?\s*put it on either the top or the bottom of their deck\.?$/i.test(body)) return [{ op: 'scryOpp' }];
+
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
     const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);

@@ -1428,3 +1428,16 @@ test('lot 53 : remise sur le prochain personnage d\'un trait / nommé, redresser
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
     assert.equal(b.effects[0].ops[0].noQuest, true);
 });
+
+test('lot 54 : coup d\'œil sur le deck adverse / dessus ou défausse, ≥ N autres personnages forts', () => {
+    const a = C('Bruno', { fullText: 'When you play this character, you may look at the top card of chosen player\'s deck. Put it on either the top or the bottom of their deck.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Journal', { type: 'Item', fullText: 'When you play this item, you may look at the top card of your deck. Put it on either the top of your deck or into your discard.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Elisa', { fullText: 'While you have 2 or more other characters in play with 5 ¤ or more, this character gets +2 ◊.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); const i = put(s, 0, c); refreshStatics(s);
+    assert.equal(loreOf(i), 1);
+    put(s, 0, C('F1', { strength: 5 })); put(s, 0, C('F2', { strength: 6 })); refreshStatics(s);
+    assert.equal(loreOf(i), 3);
+});

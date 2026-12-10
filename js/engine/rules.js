@@ -382,7 +382,13 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const keep = top.slice(0, op.top).filter(c => op.n > 1 || val(c) >= 6); // une carte seule : on la garde si elle est bonne
                 const rest = top.filter(c => !keep.includes(c));
                 pl.deck.unshift(...keep);
-                pl.deck.push(...rest);
+                if (op.rest === 'discard') pl.discard.push(...rest); else pl.deck.push(...rest);
+                break;
+            }
+            case 'scryOpp': {
+                // On regarde la carte du dessus de l'adversaire : une bonne carte part au fond, une mauvaise reste
+                const o = s.p[opp(who)]; const c = o.deck[0];
+                if (c && (c.lore + c.strength + c.cost + (c.type === 'Character' ? 2 : 0)) >= 6) o.deck.push(o.deck.shift());
                 break;
             }
             case 'ifElse': {
@@ -768,6 +774,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.defTrait && !(s.chDef && hasTr(s.chDef.card, cond.defTrait))) return false;
     if (cond.not && condOk(s, who, cond.not, card, trigger, inst)) return false;
     if (cond.putUnderTurn && !(pl.putUnder > 0)) return false;
+    if (cond.othersStatAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && (cond.othersStatAtLeast.stat === 'strength' ? strengthOf(i) : willpowerOf(i)) >= cond.othersStatAtLeast.min).length < cond.othersStatAtLeast.n) return false;
     if (cond.songInDiscard && !pl.discard.some(c => c.isSong)) return false;
     if (cond.oppSongInDiscard && !s.p[opp(who)].discard.some(c => c.isSong)) return false;
     if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
