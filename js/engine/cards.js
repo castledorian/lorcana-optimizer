@@ -279,7 +279,7 @@ export function parseEffects(card) {
         if (ops && enterExerted) ops = [{ op: 'exertSelf' }, ...ops];
         if (ops && payCost != null) ops = [{ op: payAuto ? 'payAuto' : 'payThen', cost: payCost, ops }];
         if (cond?.underAtLeast) keywords.usesUnder = true;
-        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(leaves ? { leaves: true } : {}), ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn } : {}), ops });
+        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(leaves ? { leaves: true } : {}), ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn, ...(eventMeta.limit ? { limit: eventMeta.limit } : {}) } : {}), ops });
         else unparsed.push(raw);
     }
     return { effects, unparsed, keywords, statics, abilities };
@@ -387,6 +387,8 @@ function parseEvent(s) {
     let text = s, once = false, myTurn = false, m;
     if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; myTurn = true; text = m[1]; }
     if ((m = text.match(/^The first time (.+?) each turn,\s*(.*)$/i))) { once = true; text = `Whenever ${m[1]}, ${m[2]}`; }   // « première fois par tour » (une fois par tour)
+    let limit = 0;
+    if ((m = text.match(/^Twice during your turn,\s*(.*)$/i))) { limit = 2; myTurn = true; text = m[1]; }
     if ((m = text.match(/^During your turn,\s*(.*)$/i))) { myTurn = true; text = m[1]; }
     let oppTurn = false;
     if ((m = text.match(/^During (?:an opponent's|each opponent's|opponents') turns?,\s*(.*)$/i))) { oppTurn = true; text = m[1]; }
@@ -426,6 +428,8 @@ function parseEvent(s) {
     if (/^another character of yours enters play exerted$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: true, trait: null, kind: 'character', exerted: true }, once, myTurn, oppTurn, body };
     { const cb = phrase.match(/^a character with cost (\d+) or less is banished$/i); if (cb) return { trigger: 'charBanished', filter: { side: 'any', maxCost: +cb[1] }, once, myTurn, oppTurn, body }; }
     if (/^you put 1 or more cards into your discard from your deck$/i.test(phrase)) return { trigger: 'milled', filter: {}, once, myTurn, oppTurn, body };
+    if (/^an opponent chooses this character for an action or ability$/i.test(phrase)) return { trigger: 'chosen', filter: { self: true, byOpp: true }, once, myTurn, oppTurn, body };
+    if (/^this character is chosen for an action or an item's ability$/i.test(phrase)) return { trigger: 'chosen', filter: { self: true }, once, myTurn, oppTurn, body, ...(limit ? { limit } : {}) };
     if (/^a card leaves your discard$/i.test(phrase)) return { trigger: 'discardLeft', filter: {}, once, myTurn, oppTurn, body };
     if (/^an opposing character becomes exerted$/i.test(phrase)) return { trigger: 'oppExerted', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is challenged while here$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { here: true }, once, myTurn, oppTurn, body };
@@ -776,6 +780,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
     if ((rv = body.match(/^deal the same amount of damage to up to (\d+) other chosen characters\.?$/i))) return [{ op: 'chDmgSplash', mode: 'same', count: +rv[1] }];
     if (/^choose a character\.?$/i.test(body)) return [{ op: 'chooseBound', kind: 'anyChar' }];

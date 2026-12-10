@@ -3028,3 +3028,21 @@ test('lot 162 : Cruella De Vil - Style Icon, John Smith - Undaunted Protector', 
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(js.damage, 2); assert.equal(autre.damage, 0);
 });
+
+test('lot 163 : Flynn Rider - High-Climbing Rogue, Tod - Knows All the Tricks (« chosen for an action or ability »)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Flynn Rider - High-Climbing Rogue', 'Tod - Knows All the Tricks']) assert.equal(get(n).complete, true, n);
+    // Flynn : l'adversaire qui le vise avec une action défausse une carte
+    const s = game(); ink(s, 1, 5); s.active = 1;
+    const fl = put(s, 0, get('Flynn Rider - High-Climbing Rogue')); fl.card.willpower = 9;
+    s.p[1].hand = [toEngineCard({ fullName: 'Hit', name: 'Hit', type: 'Action', cost: 0, fullText: 'Deal 2 damage to chosen character.' }), C('Carte')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && s.p[1].hand[x.h].name === 'Hit'));
+    assert.equal(s.p[1].hand.length, 0);
+    // Tod : épuisé, il se redresse quand on le choisit (ici par mon propre effet)
+    const s2 = game(); ink(s2, 0, 5);
+    const tod = put(s2, 0, get('Tod - Knows All the Tricks')); tod.exerted = true;
+    s2.p[0].hand = [toEngineCard({ fullName: 'Soin', name: 'Soin', type: 'Action', cost: 0, fullText: 'Remove up to 2 damage from chosen character of yours.' })];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(tod.exerted, false);
+});
