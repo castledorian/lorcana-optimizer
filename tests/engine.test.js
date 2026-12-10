@@ -2064,3 +2064,13 @@ test('lot 100 : Hero Work, Mulan – Martial Arts Master, Wisdom of the Willow',
     applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === q.id));
     assert.equal(s.p[0].hand.length, 1);
 });
+
+test('lot 101 : Atlantica – Concert Hall (+2 pour chanter ici)', () => {
+    const at = toEngineCard({ fullName: 'Atlantica', name: 'Atlantica', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1, fullText: 'Characters count as having +2 cost to sing songs while here.' });
+    assert.equal(at.complete, true, JSON.stringify(at.unparsed));
+    const song = C('Chant', { type: 'Action', cost: 4, subtypes: ['Song'], fullText: 'Gain 1 lore.' });
+    const s = game(); const loc = put(s, 0, at); const c = put(s, 0, C('Petit', { cost: 2 })); c.dry = true; s.p[0].hand = [song];
+    assert.ok(!legalActions(s).some(x => x.t === 'sing'));
+    c.at = loc.id; refreshStatics(s);
+    assert.ok(legalActions(s).some(x => x.t === 'sing'));
+});

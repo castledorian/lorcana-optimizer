@@ -205,7 +205,7 @@ const hasTr = (c, w) => (c.traits || []).includes(w) || (c.color || '').split('-
 export const willpowerOf = inst => inst.card.willpower + (inst.st?.willpower || 0) + (inst.tmp?.willpower || 0) + (inst.ext?.willpower || 0);
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
 
-const singVal = i => i.card.singer ?? ((i.st?.singer || 0) > i.card.cost ? i.st.singer : i.card.cost);
+const singVal = i => (i.card.singer ?? ((i.st?.singer || 0) > i.card.cost ? i.st.singer : i.card.cost)) + (i.st?.singBonus || 0);
 export const isCharacter = i => i.card.type === 'Character';
 export const isLocation = i => i.card.type === 'Location';
 
@@ -979,6 +979,7 @@ export function refreshStatics(s) {
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
+                    if (st.singBonus) cur.singBonus = (cur.singBonus || 0) + st.singBonus;
                     if (st.grantTraits) cur.traits = (cur.traits || []).concat(st.grantTraits);
                     cur.resist += (st.resist || 0) + per(st.resistPer);
                     if (st.cant) cur.cant = { ...(cur.cant || {}), ...st.cant };
