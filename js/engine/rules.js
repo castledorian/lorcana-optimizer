@@ -104,6 +104,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.actions = 0;
     pl.charsPlayed = 0;
     pl.playedTraits = [];
+    pl.maxCharCost = 0;
     pl.songCards = [];
     pl.putUnder = 0;
     pl.dropsGot = 0;
@@ -1150,6 +1151,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.oppSongInDiscard && !s.p[opp(who)].discard.some(c => c.isSong)) return false;
     if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
     if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
+    if (cond.playedCostAtLeast && !((pl.maxCharCost || 0) >= cond.playedCostAtLeast)) return false;
     if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;
@@ -1198,6 +1200,7 @@ export function refreshStatics(s) {
                     if (st.noDamage) cur.noDamage = true;
                     if (st.noDmgUnlessCh) cur.noDmgUnlessCh = true;
                     if (st.noStone) cur.noStone = true;
+                    if (st.noChallengeDmg) cur.noChallengeDmg = true;
                     if (st.grantEffects) cur.effects = (cur.effects || []).concat(st.grantEffects);
                     if (st.grantAbilities) cur.abilities = (cur.abilities || []).concat(st.grantAbilities);
                     if (st.singBonus) cur.singBonus = (cur.singBonus || 0) + st.singBonus;
@@ -1513,7 +1516,7 @@ export function applyAction(s, a) {
                 pl.discard.push(c);
             } else {
                 const placed = putIntoPlay(s, who, c, { exerted: !!a.exerted });
-                if (c.type === 'Character') { pl.charsPlayed = (pl.charsPlayed || 0) + 1; pl.playedTraits = (pl.playedTraits || []).concat(c.traits || []); }
+                if (c.type === 'Character') { pl.maxCharCost = Math.max(pl.maxCharCost || 0, c.cost); pl.charsPlayed = (pl.charsPlayed || 0) + 1; pl.playedTraits = (pl.playedTraits || []).concat(c.traits || []); }
                 triggerEffects(s, who, c, 'play', a.target, placed);
                 fireEvent(s, who, 'cardPlayed', placed);
             }
@@ -1571,7 +1574,7 @@ export function applyAction(s, a) {
             triggerEffects(s, who, att.card, 'selfExert', null, att); fireEvent(s, opp(who), 'oppExerted', att);
             triggerEffects(s, who, att.card, 'challenge', null, att);
             s.chDef = null;
-            const toAttFinal = (s.chNoDmg || s.chNoDmgAll || att.tmp?.noChDmg) ? 0 : toAtt; const toDefFinal = s.chNoDmgAll ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;
+            const toAttFinal = (s.chNoDmg || s.chNoDmgAll || att.tmp?.noChDmg || att.st?.noChallengeDmg) ? 0 : toAtt; const toDefFinal = (s.chNoDmgAll || def.st?.noChallengeDmg) ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;
             fireEvent(s, who, 'allyChallenge', att);
             fireEvent(s, opp(who), 'oppChallenge', att, who);
             fireEvent(s, opp(who), 'allyChallenged', def);

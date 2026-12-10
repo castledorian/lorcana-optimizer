@@ -290,7 +290,7 @@ function parseStatic(s) {
     let here = false;
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
-    if ((m = s.match(/^During your turn, if (.+?), ((?:this character|he|she|it) (?:gets?|gains?) .*)$/i)) && parseCond(m[1])) { cond = { myTurn: true, ...parseCond(m[1]) }; rest = m[2]; }
+    if ((m = s.match(/^During your turn, if (.+?), ((?:this character|he|she|it) (?:gets?|gains?|takes no damage from challenges) ?.*)$/i)) && parseCond(m[1])) { cond = { myTurn: true, ...parseCond(m[1]) }; rest = m[2]; }
     else if (/^This character can't ⟳ to sing songs$/i.test(s)) { return { cond: null, scope: 'self', kw: {}, cant: { sing: true } }; }
     else if (/^Each turn, only one character can challenge$/i.test(s)) { return { cond: null, scope: 'anyTrait', traits: null, whenChallenged: true, kw: {}, cant: { challenge: true } }; }
     else if ((m = s.match(/^If you've played a song this turn, (this character gains \w+) this turn$/i))) { cond = { playedSong: true }; rest = m[1]; }
@@ -359,6 +359,7 @@ function parseStatic(s) {
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if ((k = piece.match(/^gains? the (\w+) classification$/i))) { out.grantTraits = [...(out.grantTraits || []), k[1].toLowerCase()]; any = true; }
         else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
+        else if (/^takes no damage from challenges$/i.test(piece)) { out.noChallengeDmg = true; any = true; }
         else if (/^can't be dealt damage unless (?:he|she|it|they)(?:'s|'re) being challenged$/i.test(piece)) { out.noDmgUnlessCh = true; any = true; }
         else if (/^can't be challenged$/i.test(piece)) { out.cant = { ...(out.cant || {}), challenged: true }; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
@@ -491,6 +492,7 @@ function parseCond(text) {
     if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
     if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
+    if ((m = t.match(/^you've played a character with cost (\d+) or more this turn$/i))) return { playedCostAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
     if (/^this character has no damage$/i.test(t)) return { noDamage: true };
     if (/^this character has damage$/i.test(t)) return { hasDamage: true };
