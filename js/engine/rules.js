@@ -651,6 +651,13 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 self.damage -= n; damage(s, opp(who), t, n, true);
                 break;
             }
+            case 'millDamageItems': {   // Quackerjack : met N cartes en défausse ; 1 dégât par objet milled sur le personnage adverse le plus fort
+                const pl = s.p[who]; let items = 0;
+                for (let k = 0; k < op.n && pl.deck.length; k++) { const c = pl.deck.shift(); if (c.type === 'Item') items++; pl.discard.push(c); }
+                const t = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (items && t) damage(s, opp(who), t, items * op.dmg);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
