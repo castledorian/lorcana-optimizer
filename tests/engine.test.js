@@ -2631,3 +2631,16 @@ test('lot 136 : Ursula - Voice Stealer, Syndrome - Out for Revenge', () => {
     assert.ok(foe.exerted);
     assert.ok(s.p[0].discard.includes(song));   // chanson de coût ≤ 4 jouée gratuitement
 });
+
+test('lot 137 : Angela - Night Warrior (Stone by Day perdu)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const ang = toEngineCard(en.cards.find(x => x.fullName === 'Angela - Night Warrior'));
+    assert.equal(ang.complete, true);
+    const s = game();
+    put(s, 0, ang);
+    const garg = put(s, 0, C('Gargouille', { fullText: 'STONE BY DAY If you have 3 or more cards in your hand, this character can\'t ready.' }));
+    garg.card.traits = ['gargoyle']; garg.exerted = true;
+    s.p[0].hand = [C('a'), C('b'), C('c'), C('d')];
+    refreshStatics(s);
+    assert.ok(garg.st.noStone);
+});
