@@ -181,8 +181,9 @@ export function parseEffects(card) {
         if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play (\w+) characters$/i)) && !/^other$/i.test(m[2])) { (keywords.staticDiscounts ||= []).push({ n: +m[1], trait: m[2].toLowerCase() }); continue; }
         if (/^During challenges, your characters deal damage with their ⛉ instead of their ¤$/i.test(s)) { keywords.dmgWillpower = true; continue; }
         if ((m = s.match(/^While (.+?), opponents can't play actions with cost (\d+) or more$/i)) && parseCond(m[1])) { keywords.oppActionLock = { cond: parseCond(m[1]), minCost: +m[2] }; continue; }
+        if (/^This character can't sing songs without Sing Together$/i.test(s)) { keywords.singTogetherOnly = true; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
-        if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
+        if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|(?:can|may) play) this (?:character|item|action|location|song|card)(?: for free)?$/i))) {
             const cond = parseCond(m[1]);
             if (cond) { (keywords.discountIfs ||= []).push({ cond, n: m[2] ? +m[2] : 99 }); continue; }
         }
@@ -297,6 +298,7 @@ function parseStatic(s) {
     }
     else if ((m = rest.match(/^(?:Each|All) opposing (damaged )?characters? (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = m[1] ? 'oppDamaged' : 'oppAll'; }
     else if ((m = rest.match(/^Opposing items can't ready at the start of their players' turns$/i))) { return { cond, scope: 'oppItems', kw: {}, cant: { ready: true } }; }
+    else if ((m = rest.match(/^Your locations can't be challenged by characters with cost (\d+) or less$/i))) { return { cond, scope: 'locations', kw: {}, cant: { challengedByCost: +m[1] } }; }
     else if ((m = rest.match(/^Your locations (gains?|gets?) (.*)$/i))) { rest = `${m[1]} ${m[2]}`; subject = 'locations'; }
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters not named (.+?) can't ready at the start of your turn$/i))) { return { cond, scope: 'allNotNamed', notNamed: m[1], kw: {}, cant: { ready: true } }; }
@@ -941,6 +943,7 @@ export function toEngineCard(raw) {
         discountPer: keywords.discountPer || null,
         discountIfs: keywords.discountIfs || null,
         playUnless: keywords.playUnless || null,
+        singTogetherOnly: !!keywords.singTogetherOnly,
         oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,
