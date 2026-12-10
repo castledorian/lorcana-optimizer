@@ -1980,3 +1980,17 @@ test('lot 93 : Port Authority (ink drop et lore pour chaque joueur)', () => {
     assert.equal(s.p[0].lore, 1); assert.equal(s.p[1].lore, 1);
     assert.equal(s.p[0].drops, 1); assert.equal(s.p[1].drops, 1);
 });
+
+test('lot 94 : Demona (piocher jusqu\'à 3), DunBroch Tapestry, Pizza Planet', () => {
+    const d = C('Demona', { fullText: 'When you play this character, exert all opposing characters. Then, each player with fewer than 3 cards in their hand draws until they have 3.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const pp = toEngineCard({ fullName: 'Pizza', name: 'Pizza', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1, fullText: 'Whenever a character is challenged while here, each opponent loses 1 lore.' });
+    assert.equal(pp.complete, true, JSON.stringify(pp.unparsed));
+    const t = toEngineCard({ fullName: 'Tap', name: 'Tap', type: 'Item', cost: 2, fullText: 'MEND THE BOND ⟳, Banish this item — Each player shuffles all character cards from their discard into their deck.' });
+    assert.equal(t.complete, true, JSON.stringify(t.unparsed));
+    const s = game(); ink(s, 0, 7);
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('a' + k)); s.p[1].deck = Array.from({ length: 10 }, (_, k) => C('b' + k));
+    s.p[0].hand = [d]; s.p[1].hand = [C('x')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(s.p[0].hand.length, 3); assert.equal(s.p[1].hand.length, 3);
+});
