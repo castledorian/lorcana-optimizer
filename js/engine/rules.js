@@ -265,24 +265,29 @@ function autoTarget(s, who, op) {
 /* Effets                                                               */
 /* ------------------------------------------------------------------ */
 
-function runOps(s, who, ops, targetId, self = null) {
-    let lastTarget = null;
+function runOps(s, who, ops, targetId, self = null, lastIn = null) {
+    let lastTarget = lastIn;
+    let lastOk = true;
     for (const op of ops) {
         if (s.winner !== null) return;
+        if (op.op !== 'ifDone') lastOk = true;
         switch (op.op) {
             case 'draw': draw(s, who, op.n); break;
             case 'inkFromHand': {
                 const pl = s.p[who];
                 const cand = pl.hand.filter(c => c.inkable).sort((a, b) => b.cost - a.cost)[0];
+                lastOk = !!cand;
                 if (cand) { pl.hand.splice(pl.hand.indexOf(cand), 1); pl.inkwell.push({ card: cand, ready: false }); }
                 break;
             }
+            case 'oppGainLore': addLore(s, opp(who), op.n); break;
             case 'drawAll': draw(s, 0, op.n); draw(s, 1, op.n); break;
             case 'loreAll': addLore(s, 0, op.n); addLore(s, 1, op.n); break;
             case 'oppDiscardKind': {
                 const o = s.p[opp(who)];
                 const ok = c => (op.kind === 'non-character' ? c.type !== 'Character' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind);
                 const list = o.hand.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
+                lastOk = list.length > 0;
                 if (list.length) { const c = op.mine ? list[0] : list[list.length - 1]; o.hand.splice(o.hand.indexOf(c), 1); o.discard.push(c); }
                 break;
             }
@@ -340,14 +345,17 @@ function runOps(s, who, ops, targetId, self = null) {
                     const cands = top.filter(ok).sort((a, b) => worth(b) - worth(a)).slice(0, t.max);
                     picked.push(...cands);
                 }
+                lastOk = picked.length > 0;
                 for (const c of picked) { top.splice(top.indexOf(c), 1); pl.hand.push(c); }
                 if (op.rest === 'discard') pl.discard.push(...top);
                 else if (op.rest === 'inkwell') { for (const c of top) pl.inkwell.push({ card: c, ready: false }); }
                 else pl.deck.push(...top);
                 break;
             }
+            case 'ifDone': if (lastOk) runOps(s, who, op.ops, targetId, self, lastTarget); break;
             case 'discardOwn': {
                 const pl = s.p[who];
+                lastOk = pl.hand.length > 0;
                 for (let k = 0; k < op.n && pl.hand.length; k++) {
                     const score = c => (c.inkable ? 10 : 0) + (c.type === 'Character' ? c.lore * 2 + c.strength : 3) - c.cost * 0.3;
                     const worst = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a));
@@ -360,6 +368,7 @@ function runOps(s, who, ops, targetId, self = null) {
                 const pl = s.p[who];
                 const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (op.maxCost == null || c.cost <= op.maxCost);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
+                lastOk = cands.length > 0;
                 if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
                 break;
             }
@@ -409,7 +418,7 @@ function runOps(s, who, ops, targetId, self = null) {
                     const auto = autoTarget(s, who, op);
                     if (auto) found = { inst: auto, side: s.p[0].play.includes(auto) ? 0 : 1 };
                 }
-                if (!found) break;
+                if (!found) { lastOk = false; break; }
                 lastTarget = found;
                 const { inst: t, side } = found;
                 if (op.op === 'damage') damage(s, side, t, op.n);

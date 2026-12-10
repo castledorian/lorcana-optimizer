@@ -681,3 +681,33 @@ test('noms de capacités en majuscules (même avec un mot d\'une lettre) et « c
     applyAction(s, act);
     assert.equal(hurt.damage, 1, 'soigne 2 dégâts, avec une cible automatique');
 });
+
+test('« si vous le faites » : la suite ne s\'applique que si la première partie a eu lieu', () => {
+    const c = C('Aide', { fullText: 'When you play this character, you may return a character card from your discard to your hand. If you do, gain 2 lore.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game();
+    ink(s, 0, 3);
+    s.p[0].hand = [c];
+    applyAction(s, { t: 'play', h: 0, target: null });
+    assert.equal(s.p[0].lore, 0, 'rien à récupérer : pas de lore');
+    const s2 = game();
+    ink(s2, 0, 3);
+    s2.p[0].discard = [C('Vieux')];
+    s2.p[0].hand = [c];
+    applyAction(s2, { t: 'play', h: 0, target: null });
+    assert.equal(s2.p[0].lore, 2);
+});
+
+test('redresser puis « ne peut pas quêter ni défier » ce tour-ci', () => {
+    const c = C('Dormeur', { fullText: "When you play this character, you may ready chosen character with cost 2 or less. If you do, they can't quest or challenge for the rest of this turn." });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game();
+    ink(s, 0, 4);
+    const mine = put(s, 0, C('Petit', { cost: 2 }), { exerted: true });
+    s.p[0].hand = [c];
+    const act = legalActions(s).find(a => a.t === 'play' && a.target === mine.id);
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(mine.exerted, false);
+    assert.equal(legalActions(s).some(a => a.t === 'quest' && a.id === mine.id), false);
+});
