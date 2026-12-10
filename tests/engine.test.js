@@ -2534,3 +2534,27 @@ test('lot 129 : Hercules - Mighty Leader', () => {
     applyAction(s, ch);
     assert.equal(h.damage, 2);
 });
+
+test('lot 130 : Buzz Grounded, Morph, Incrediboy', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Buzz Lightyear - Grounded', 'Morph - Little Imitator', 'Incrediboy - Buddy Pine']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 6);
+    const inc = put(s, 0, get('Incrediboy - Buddy Pine')); inc.dry = true;
+    s.p[0].hand = [C('Syndrome', { cost: 5, fullText: 'Shift 2 ⬡' })];
+    assert.ok(legalActions(s).some(x => x.t === 'shift' && x.on === inc.id), 'Incrediboy compte comme Syndrome');
+    const s2 = game(); ink(s2, 0, 6);
+    const morph = put(s2, 0, get('Morph - Little Imitator')); morph.dry = true;
+    s2.p[0].hand = [C('Quelconque', { cost: 5, fullText: 'Shift 2 ⬡' })];
+    assert.ok(legalActions(s2).some(x => x.t === 'shift' && x.on === morph.id), 'Morph accepte tout Shift');
+    const s3 = game(); const buzz = put(s3, 0, get('Buzz Lightyear - Grounded'));
+    buzz.tmp = { kw: { evasive: true } };
+    assert.ok(!kw(buzz, 'evasive'));
+});
+
+test('lot 131 : Tigger - Hunny Barbarian', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const tig = toEngineCard(en.cards.find(x => x.fullName === 'Tigger - Hunny Barbarian'));
+    assert.equal(tig.complete, true);
+    assert.ok(tig.effects.some(e => e.trigger === 'challenge'));
+});

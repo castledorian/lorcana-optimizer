@@ -195,6 +195,7 @@ function payInk(pl, n) {
 
 /** Mot-clé effectif : imprimé sur la carte ou donné par un effet (ce tour / jusqu'au prochain tour). */
 export function kw(inst, name) {
+    if (name === 'evasive' && inst.card.noEvasiveGain) return inst.card.evasive || false;   // Buzz Lightyear - Grounded
     return inst.card[name] || inst.tmp?.kw?.[name] || inst.ext?.kw?.[name] || inst.st?.kw?.[name] || false;
 }
 
@@ -1317,7 +1318,7 @@ export function legalActions(s) {
                 if (c.shiftKind === 'combo') for (const x of A.concat(B)) { const k = keyOf(x); if (!seen.has(k)) { seen.add(k); actions.push({ t: 'shift', h, on: x.id }); } }
             } else {
                 for (const base of pl.play) {
-                    if (!isCharacter(base) || (c.shiftTrait ? !hasTrI(base, c.shiftTrait) : base.card.name !== c.name)) continue;
+                    if (!isCharacter(base) || (c.shiftTrait ? !hasTrI(base, c.shiftTrait) : base.card.name !== c.name && !base.card.anyShiftOnto && !(base.card.altNames || []).includes(c.name))) continue;
                     if (c.shift - (base.card.shiftDisc || 0) > ink) continue;
                     const key = keyOf(base);
                     if (seenBase.has(key)) continue;
