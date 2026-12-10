@@ -246,7 +246,8 @@ function banish(s, who, inst) {
     if (isLocation(inst)) pl.play.forEach(c => { if (c.at === inst.id) c.at = null; });
 }
 
-function damage(s, who, inst, n) {
+function damage(s, who, inst, n, reduced = false) {
+    if (!reduced) n -= numKw(inst, 'resist');   // Resist réduit aussi les dégâts d'effets (sauf « can't be reduced by Resist »)
     if (n <= 0 || inst.st?.noDamage) return;
     inst.damage += n;
     if (inst.damage >= willpowerOf(inst)) banish(s, who, inst);
@@ -575,7 +576,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const dst = targets.slice().sort((a, b) => ((willpowerOf(b) - b.damage <= n) - (willpowerOf(a) - a.damage <= n)) || targetWorth(b) - targetWorth(a))[0];
                 const side = s.p[who].play.includes(src) ? who : opp(who);
                 src.damage -= n;
-                damage(s, opp(who), dst, n);
+                damage(s, opp(who), dst, n, true);
                 break;
             }
             case 'banishAll': {
@@ -756,7 +757,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'damageAll': {
-                for (const t of s.p[opp(who)].play.filter(isCharacter)) if (!op.damagedOnly || t.damage > 0) damage(s, opp(who), t, op.n);
+                for (const t of s.p[opp(who)].play.filter(isCharacter)) if (!op.damagedOnly || t.damage > 0) damage(s, opp(who), t, op.n, !!op.pierce);
                 break;
             }
             case 'ramp': {
@@ -790,7 +791,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (!found) { lastOk = false; break; }
                 lastTarget = found;
                 const { inst: t, side } = found;
-                if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : op.n);
+                if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : op.n, !!op.pierce);
                 else if (op.op === 'byDamage') {
                     const d = t.damage;
                     if (op.kind === 'oppLose') { const o = s.p[opp(who)]; o.lore = Math.max(0, o.lore - Math.min(d, op.max)); }
@@ -1290,8 +1291,8 @@ export function applyAction(s, a) {
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;
             s.challengeDefender = def; s.challengeAttacker = att;
-            damage(s, opp(who), def, toDef);
-            damage(s, who, att, toAtt);
+            damage(s, opp(who), def, toDef, true);
+            damage(s, who, att, toAtt, true);
             s.inChallenge = false;
             s.challengeDefender = null; s.challengeAttacker = null;
             if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) { triggerEffects(s, who, att.card, 'challengeBanish', null, att); fireEvent(s, who, 'allyBanishChallenge', att); }
@@ -1306,7 +1307,7 @@ export function applyAction(s, a) {
             payInk(pl, ab.cost);
             if (ab.discard && pl.hand.length) { const w = pl.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
             if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
-            if (ab.selfDamage) damage(s, who, inst, ab.selfDamage);
+            if (ab.selfDamage) damage(s, who, inst, ab.selfDamage, true);
             if (ab.banishSelf) banish(s, who, inst);
             runOps(s, who, ab.ops, a.target, inst);
             break;

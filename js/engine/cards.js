@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(this damage can't be reduced|put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -771,6 +771,7 @@ function parseOps(body) {
         else if (/^put (?:it|that action card) on the bottom of your deck instead of into your discard$/i.test(p) && ops.length && ops[ops.length - 1].op === 'playFree') ops[ops.length - 1].thenBottom = true;
         else if (/^put the top card of your deck into your inkwell facedown$/i.test(p)) ops.push({ op: 'ramp', n: 1, ready: true });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
+        else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
         else if (/^each player may draw a card$/i.test(p)) ops.push({ op: 'drawAll', n: 1 });
