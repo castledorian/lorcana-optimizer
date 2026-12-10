@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -182,6 +182,8 @@ export function parseEffects(card) {
         if (/^During challenges, your characters deal damage with their ⛉ instead of their ¤$/i.test(s)) { keywords.dmgWillpower = true; continue; }
         if ((m = s.match(/^While (.+?), opponents can't play actions with cost (\d+) or more$/i)) && parseCond(m[1])) { keywords.oppActionLock = { cond: parseCond(m[1]), minCost: +m[2] }; continue; }
         if (/^Each opponent plays with the top card of their deck faceup$/i.test(s)) continue; // information seule : sans effet sur les règles
+        if ((m = s.match(/^This character can't quest or challenge unless you pay (\d+)(?: ⬡)?$/i))) { keywords.actCost = +m[1]; continue; }
+        if (/^While this character is exerted, cards enter opponents' inkwells exerted$/i.test(s)) { keywords.oppInkExerted = true; continue; }
         if (/^All cards in your hand count as having ◉$/i.test(s)) { keywords.allInkable = true; continue; }
         if (/^This character can't sing songs without Sing Together$/i.test(s)) { keywords.singTogetherOnly = true; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
@@ -706,6 +708,9 @@ function parseOps(body) {
     if ((rv = body.match(/^return (chosen character of yours) to your hand\.? if you returned a (\w+) character this way, draw (\d+) cards?\.?$/i)) && parseTarget(rv[1])) return [{ op: 'bounce', target: parseTarget(rv[1]) }, { op: 'drawIfLastTrait', trait: rv[2].toLowerCase(), n: +rv[3] }];
     if ((rv = body.match(/^⟳ (chosen ready character of yours) to draw cards equal to that character's ◊\.?$/i)) && parseTarget(rv[1])) return [{ op: 'exert', target: parseTarget(rv[1]), needReady: true }, { op: 'drawLastLore' }];
     if ((rv = body.match(/^put (chosen opposing character) into their player's inkwell facedown\.? that player puts the top card of their deck into their inkwell facedown\.?$/i)) && parseTarget(rv[1])) return [{ op: 'inkTarget', target: parseTarget(rv[1]) }, { op: 'rampLastOwner' }];
+    if ((rv = body.match(/^remove up to (\d+) damage from (chosen character)\.? if there's a card under that character, they gain resist \+(\d+) until the start of your next turn\.?$/i)) && parseTarget(rv[2])) return [{ op: 'heal', n: +rv[1], target: parseTarget(rv[2]) }, { op: 'buffLastIfUnder', resist: +rv[3], duration: 'next' }];
+    if ((rv = body.match(/^return a character card from your discard to your hand\.? if that character is named (\w+), you may play (?:him|her|them) for free\.?$/i))) return [{ op: 'recur', kind: 'character' }, { op: 'playRecurredIfNamed', named: rv[1] }];
+    if ((rv = body.match(/^banish (chosen character of yours) to draw (\d+) cards?\.? if that character had a card under them, draw (\d+) cards? instead\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'drawBanishedUnder', n: +rv[2], nUnder: +rv[3] }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
     if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];
@@ -969,6 +974,8 @@ export function toEngineCard(raw) {
         playUnless: keywords.playUnless || null,
         singTogetherOnly: !!keywords.singTogetherOnly,
         allInkable: !!keywords.allInkable,
+        actCost: keywords.actCost || 0,
+        oppInkExerted: !!keywords.oppInkExerted,
         oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,

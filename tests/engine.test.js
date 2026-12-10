@@ -2258,3 +2258,27 @@ test('lot 114 : un personnage adverse s’épuise (Grimorum), défi d’un perso
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.ok(e.exerted); assert.equal(s.p[0].lore, 1);
 });
+
+test('lot 115 : RC (coût pour agir), Daisy (encre adverse épuisée), Widow Tweed, Time to Go, Hana’s Inkcaster', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['RC - Remote-Controlled Car', 'Daisy Duck - Paranormal Investigator', 'Widow Tweed - Kindly Soul', 'Time to Go!', "Hana's Inkcaster"]) assert.equal(get(n).complete, true, n);
+    // RC : ne peut ni quêter ni défier sans payer 1
+    const s = game(); const rc = put(s, 0, get('RC - Remote-Controlled Car')); rc.dry = true;
+    assert.ok(!legalActions(s).some(x => x.t === 'quest'));
+    ink(s, 0, 1);
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === rc.id));
+    assert.equal(readyInk(s.p[0]), 0);
+    // Daisy exercée : l'adversaire encre des cartes épuisées
+    const s2 = game(); const d = put(s2, 0, get('Daisy Duck - Paranormal Investigator')); d.exerted = true;
+    s2.active = 1; s2.p[1].inked = false; s2.p[1].hand = [C('K', { inkable: true })];
+    const before = s2.p[1].inkwell.length;
+    applyAction(s2, legalActions(s2).find(x => x.t === 'ink'));
+    assert.equal(s2.p[1].inkwell[before].ready, false);
+    // Time to Go : 3 cartes si une carte dessous
+    const s3 = game(); ink(s3, 0, 5);
+    const v = put(s3, 0, C('V')); v.under = 1;
+    s3.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k)); s3.p[0].hand = [get('Time to Go!')];
+    applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
+    assert.equal(s3.p[0].hand.length, 3);
+});
