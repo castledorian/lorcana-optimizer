@@ -339,7 +339,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'buffAll': case 'buffSelf': {
-                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => isCharacter(i) && !(op.other && i === self) && (!op.trait || hasTr(i.card, op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
+                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => isCharacter(i) && !(op.other && i === self) && (!op.damaged || i.damage > 0) && (!op.trait || hasTr(i.card, op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
                 const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
@@ -624,6 +624,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const best = o.discard.reduce((a, b) => ((b.cost + b.lore) > (a.cost + a.lore) ? b : a));
                     o.discard.splice(o.discard.indexOf(best), 1); o.deck.push(best);
                 }
+                break;
+            }
+            case 'bottomAll': {
+                const o = opp(who);
+                for (const t of s.p[o].play.filter(i => isCharacter(i) && strengthOf(i) <= op.maxStr)) { banish(s, o, t); const d = s.p[o].discard; d.splice(d.length - t.stack.length, t.stack.length); s.p[o].deck.push(t.card); }
+                break;
+            }
+            case 'inkAll': {
+                for (const sd of [0, 1]) for (const t of s.p[sd].play.filter(i => isCharacter(i) && i.card.cost <= op.maxCost)) { banish(s, sd, t); const d = s.p[sd].discard; d.splice(d.length - t.stack.length, t.stack.length); s.p[sd].inkwell.push({ card: t.card, ready: false }); }
                 break;
             }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;

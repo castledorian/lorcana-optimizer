@@ -629,6 +629,21 @@ function parseOps(body) {
             if (ok) ops.push(op);
             return ok;
         })()) { /* ok */ }
+        else if ((m = p.match(/^(?:each|all) opposing (damaged )?characters? (?:gets?|gains?) (.+?)( this turn| until the start of your next turn)$/i)) && (() => {
+            const op = { op: 'buffAll', side: 'opp', damaged: !!m[1], duration: /next/.test(m[3]) ? 'next' : 'turn' };
+            let ok = true;
+            for (let piece of m[2].split(/\s+and\s+/i)) {
+                let k; piece = piece.replace(/^(?:gets?|gains?)\s+/i, '');
+                if ((k = piece.match(/^([+-]\d+) ¤$/))) op.strength = (op.strength || 0) + +k[1];
+                else if ((k = piece.match(/^([+-]\d+) ◊$/))) op.lore = (op.lore || 0) + +k[1];
+                else if ((k = piece.match(/^(rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) (op.kw || (op.kw = {}))[k[1].toLowerCase()] = true;
+                else ok = false;
+            }
+            if (ok) ops.push(op);
+            return ok;
+        })()) { /* ok */ }
+        else if ((m = p.match(/^put all opposing characters with (\d+) ¤ or less on the bottom of their players' decks(?: in any order)?$/i))) ops.push({ op: 'bottomAll', maxStr: +m[1] });
+        else if ((m = p.match(/^put all characters with cost (\d+) or less into their players' inkwells facedown and exerted$/i))) ops.push({ op: 'inkAll', maxCost: +m[1] });
         else if ((m = p.match(/^your other (\w+) characters get ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', other: true, trait: m[1].toLowerCase(), [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: 'turn' });
         else if ((m = p.match(/^your (other )?characters with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) get ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', other: !!m[1], withKw: m[2].toLowerCase(), [m[4] === '¤' ? 'strength' : 'lore']: +m[3], duration: 'turn' });
         else if ((m = p.match(/^your (other )?characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', other: !!m[1], resist: +m[2], duration: /next/.test(m[3]) ? 'next' : 'turn' });
