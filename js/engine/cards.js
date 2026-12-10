@@ -105,6 +105,19 @@ export function parseEffects(card) {
             else inner = parseOps(m[2]);
             if (cond && inner) { last.ops = [{ op: 'ifElse', cond, ops: inner, else: last.ops }]; continue; }
         }
+        {   // Duo / Combo / Temporary Shift (texte de rappel imprimé sur les cartes)
+            let sm = s.match(/^(Duo|Combo) Shift (\d+)\s*(.*)$/), restS = null;
+            if (sm) { keywords.shift = +sm[2]; keywords.shiftKind = sm[1].toLowerCase(); restS = sm[3]; }
+            else if ((sm = s.match(/^Temporary (?:([A-Z][\w']*(?: [A-Z][\w']*)*) )?Shift (\d+)\s*(.*)$/))) { keywords.shift = +sm[2]; keywords.temporary = true; if (sm[1]) keywords.shiftTrait = sm[1].toLowerCase(); restS = sm[3]; }
+            if (restS !== null) {
+                let rest = restS.trim();
+                const pm3 = rest.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
+                if (pm3) rest = rest.slice(pm3[1].length).trim();
+                if (!rest) continue;
+                s = rest.replace(/\.$/, ''); low = s.toLowerCase();
+            }
+        }
+        if (/^If this character would be banished, put them into your inkwell facedown and exerted instead$/i.test(s)) { keywords.banishToInk = true; continue; }
         if ((m = s.match(/^(?!Universal|Temporary|Combo|Duo)([A-Z][\w']*(?: [A-Z][\w']*)*?) Shift (\d+)\s*(.*)$/))) {
             keywords.shift = +m[2]; keywords.shiftTrait = m[1].toLowerCase();
             let rest = m[3].trim();
@@ -360,6 +373,7 @@ function parseCond(text) {
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
     if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
     if (/^you removed damage this way$/i.test(t)) return { removedSome: true };
+    if (/^any of the cards that were under them are character cards$/i.test(t)) return { hadCharUnder: true };
     if (/^you have an ink drop$/i.test(t)) return { hasDrop: true };
     if (/^you got an ink drop this turn$/i.test(t)) return { gotDropTurn: true };
     if (/^you removed an ink drop to play this action$/i.test(t)) return { removedDrop: true };
@@ -707,6 +721,7 @@ function parseOps(body) {
         else if ((m = p.match(/^put (?:up to )?(a|one|two|three|\d+) (?:\w+ )?cards? from chosen player's discard on the bottom of their deck(?: in any order)?$/i)) || (m = p.match(/^shuffle (a) card from chosen player's discard into their deck$/i))) ops.push({ op: 'oppDiscardBottom', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:you )?(?:get|gets) (a|an|one|two|three|\d+) ink drops?$/i))) ops.push({ op: 'drops', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^each player gets (a|an|one|two|three|\d+) ink drops?$/i)) || (m = p.match(/^you and (?:another )?chosen player each get (a|an|one|two|three|\d+) ink drops?$/i))) ops.push({ op: 'drops', n: num(m[1].toLowerCase()), both: true });
+        else if (/^play those characters from your discard for free$/i.test(p)) ops.push({ op: 'playUnderChars' });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
@@ -799,6 +814,9 @@ export function toEngineCard(raw) {
         cannot: keywords.cannot || null,
         singTogether: keywords.singTogether || 0,
         shiftTrait: keywords.shiftTrait || null,
+        shiftKind: keywords.shiftKind || null,
+        temporary: !!keywords.temporary,
+        banishToInk: !!keywords.banishToInk,
         questNow: !!keywords.questNow,
         canChallengeReady: keywords.canChallengeReady || null,
         freeMove: keywords.freeMove || null,

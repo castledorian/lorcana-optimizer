@@ -131,6 +131,8 @@ export function startTurn(s, isFirstTurnOfGame = false) {
 export function endTurn(s) {
     if (s.winner !== null) return;
     for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null, i);
+    // Temporary Shift : en fin de tour, on retire tous les dégâts et seule la carte du dessus retourne en main
+    for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     if (s.winner !== null) return;
     s.p[s.active].discount = null;
     for (const side of s.p) side.play.forEach(i => { i.tmp = null; });
@@ -221,6 +223,12 @@ function banish(s, who, inst) {
     const pl = s.p[who];
     const idx = pl.play.indexOf(inst);
     if (idx < 0) return;
+    if (inst.card.banishToInk && isCharacter(inst) && !inst.bouncing) {   // « would be banished → encrier à la place » (remplacement)
+        pl.play.splice(idx, 1);
+        pl.discard.push(...inst.stack.slice(0, -1));
+        pl.inkwell.push({ card: inst.card, ready: false });
+        return;
+    }
     pl.play.splice(idx, 1);
     pl.discard.push(...inst.stack);
     if (inst.card.type === 'Item') { fireEvent(s, 0, 'itemBanished', inst, who); fireEvent(s, 1, 'itemBanished', inst, who); }
@@ -645,6 +653,18 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const sd of [0, 1]) for (const t of s.p[sd].play.filter(i => isCharacter(i) && i.card.cost <= op.maxCost)) { banish(s, sd, t); const d = s.p[sd].discard; d.splice(d.length - t.stack.length, t.stack.length); s.p[sd].inkwell.push({ card: t.card, ready: false }); }
                 break;
             }
+            case 'playUnderChars': {
+                const pl = s.p[who];
+                for (const c of (self ? self.stack.slice(0, -1) : []).filter(c => c.type === 'Character')) {
+                    const i = pl.discard.lastIndexOf(c);
+                    if (i < 0) continue;
+                    pl.discard.splice(i, 1);
+                    const placed = putIntoPlay(s, who, c, {});
+                    triggerEffects(s, who, c, 'play', null, placed);
+                    fireEvent(s, who, 'cardPlayed', placed);
+                }
+                break;
+            }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
@@ -796,6 +816,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.hadCharUnder && !(inst && inst.stack.slice(0, -1).some(c => c.type === 'Character'))) return false;
     if (cond.hasDrop && !(pl.drops > 0)) return false;
     if (cond.gotDropTurn && !(pl.dropsGot > 0)) return false;
     if (cond.removedDrop && !s.dropRemoved) return false;
@@ -990,15 +1011,24 @@ export function legalActions(s) {
             }
             if (c.type === 'Character' && c.bodyguard) actions.push({ t: 'play', h, target: null, exerted: true });
         }
-        // Shift : sur un de vos personnages portant le même nom
+        // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
         if (c.type === 'Character' && c.shift != null && c.shift <= ink) {
             const seenBase = new Set();
-            for (const base of pl.play) {
-                if (!isCharacter(base) || (c.shiftTrait ? !(base.card.traits || []).includes(c.shiftTrait) : base.card.name !== c.name)) continue;
-                const key = `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`;
-                if (seenBase.has(key)) continue;
-                seenBase.add(key);
-                actions.push({ t: 'shift', h, on: base.id });
+            const keyOf = base => `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`;
+            if (c.shiftKind) {
+                const [n1, n2] = String(c.name).split(' & ');
+                const A = pl.play.filter(i => isCharacter(i) && i.card.name === n1), B = pl.play.filter(i => isCharacter(i) && i.card.name === n2);
+                const seen = new Set();
+                for (const a of A) for (const b of B) { const k = keyOf(a) + '+' + keyOf(b); if (!seen.has(k)) { seen.add(k); actions.push({ t: 'shift', h, on: a.id, on2: b.id }); } }
+                if (c.shiftKind === 'combo') for (const x of A.concat(B)) { const k = keyOf(x); if (!seen.has(k)) { seen.add(k); actions.push({ t: 'shift', h, on: x.id }); } }
+            } else {
+                for (const base of pl.play) {
+                    if (!isCharacter(base) || (c.shiftTrait ? !hasTr(base.card, c.shiftTrait) : base.card.name !== c.name)) continue;
+                    const key = keyOf(base);
+                    if (seenBase.has(key)) continue;
+                    seenBase.add(key);
+                    actions.push({ t: 'shift', h, on: base.id });
+                }
             }
         }
     });
@@ -1134,6 +1164,11 @@ export function applyAction(s, a) {
             pl.played++;
             payInk(pl, c.shift);
             const base = findInst(s, who, a.on);
+            if (base) {
+                const base2 = a.on2 != null ? findInst(s, who, a.on2) : null;
+                if (base2) { pl.play.splice(pl.play.indexOf(base2), 1); base.stack.unshift(...base2.stack); }   // Duo / Combo : les deux passent dessous
+                if (c.temporary) base.tempShift = true;
+            }
             if (base) { putIntoPlay(s, who, c, { shiftOn: base }); base.shiftedNow = true; triggerEffects(s, who, c, 'play', null, base); base.shiftedNow = false; fireEvent(s, who, 'cardPlayed', base); }
             break;
         }

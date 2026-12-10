@@ -1499,3 +1499,28 @@ test('lot 58 : ink drops (jetons d\'encre) — gagner, payer 1 ⬡, conditions',
     const b = C('Jousting', { type: 'Action', cost: 2, fullText: 'Deal 2 damage to chosen character. If you removed an ink drop to play this action, deal 5 damage instead.' });
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
 });
+
+test('lot 59 : Duo / Combo / Temporary Shift', () => {
+    const duo = C('Mickey Mouse & Minnie Mouse', { cost: 7, fullText: 'Duo Shift 0 ⬡ (You may pay 0 ⬡ to play this on top of two of your characters, one named Mickey Mouse and one named Minnie Mouse.)\nTHINKING OF YOU If this character would be banished, put them into your inkwell facedown and exerted instead.' });
+    assert.equal(duo.complete, true, JSON.stringify(duo.unparsed));
+    const s = game(); const m = put(s, 0, C('Mickey Mouse')), n = put(s, 0, C('Minnie Mouse')); s.p[0].hand = [duo];
+    const act = legalActions(s).find(x => x.t === 'shift' && x.on2 != null);
+    assert.ok(act, 'shift Duo proposé sur Mickey + Minnie');
+    applyAction(s, act);
+    assert.equal(s.p[0].play.filter(i => i.card.type === 'Character').length, 1);
+    const d = s.p[0].play[0];
+    assert.equal(d.card.banishToInk, true);
+    assert.equal(d.stack.length, 3, 'Mickey et Minnie sont dessous');
+    const combo = C('Sulley & Boo', { cost: 6, fullText: 'Combo Shift 4 ⬡\nTHE POWER OF FRIENDSHIP When this character is banished, if any of the cards that were under them are character cards, you may play those characters from your discard for free.' });
+    assert.equal(combo.complete, true, JSON.stringify(combo.unparsed));
+    const s2 = game(); put(s2, 0, C('Sulley')); ink(s2, 0, 4); s2.p[0].hand = [combo];
+    assert.ok(legalActions(s2).some(x => x.t === 'shift' && x.on2 == null), 'Combo Shift sur un seul personnage');
+    const tmp = C('Meilin Lee', { cost: 6, fullText: 'Temporary Shift 3 ⬡ (You may pay 3 ⬡ to play this on top of one of your characters named Meilin Lee.)' });
+    assert.equal(tmp.complete, true, JSON.stringify(tmp.unparsed));
+    const s3 = game(); const base = put(s3, 0, C('Meilin Lee', { cost: 3 })); base.damage = 1; ink(s3, 0, 3); s3.p[0].hand = [tmp];
+    applyAction(s3, legalActions(s3).find(x => x.t === 'shift'));
+    assert.equal(base.card, tmp);
+    applyAction(s3, legalActions(s3).find(x => x.t === 'end'));
+    assert.equal(base.card.name, 'Meilin Lee'); assert.notEqual(base.card, tmp); assert.equal(base.damage, 0);
+    assert.ok(s3.p[0].hand.includes(tmp));
+});
