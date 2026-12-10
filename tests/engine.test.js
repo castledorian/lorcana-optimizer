@@ -1875,3 +1875,14 @@ test('lot 85 : statiques de lieu (Andy\'s Room), personnages au même lieu, Goph
     const c = put(s2, 0, carl); const d = put(s2, 0, C('D')); c.at = l2.id; d.at = l2.id; refreshStatics(s2);
     assert.ok(d.st.kw.evasive); assert.equal(d.st.lore, 1);
 });
+
+test('lot 86 : « Whenever a character quests while here » (Casa Madrigal, Sleepy Hollow)', () => {
+    const casa = toEngineCard({ fullName: 'Casa', name: 'Casa', type: 'Location', cost: 2, willpower: 6, lore: 1, moveCost: 1, fullText: 'Whenever a character quests while here, you may remove up to 2 damage from them. Then, you may remove up to 2 damage from this location.' });
+    assert.equal(casa.complete, true, JSON.stringify(casa.unparsed));
+    const sh = toEngineCard({ fullName: 'Hollow', name: 'Hollow', type: 'Location', cost: 2, willpower: 6, lore: 1, moveCost: 1, fullText: 'Whenever a character quests while here, you may banish this location to gain 2 lore and give them Evasive until the start of your next turn.' });
+    assert.equal(sh.complete, true, JSON.stringify(sh.unparsed));
+    const s = game(); const loc = put(s, 0, casa); loc.damage = 3;
+    const c = put(s, 0, C('Quêteur', { willpower: 6 })); c.damage = 3; c.dry = true; c.at = loc.id;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === c.id));
+    assert.equal(c.damage, 1); assert.equal(loc.damage, 1);
+});
