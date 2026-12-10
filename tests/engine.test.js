@@ -1844,3 +1844,17 @@ test('lot 83 : Narrow Escape (jusqu\'à 2 cibles variées), Scream Canister', ()
     const sc = toEngineCard({ fullName: 'Canister', name: 'Canister', type: 'Item', cost: 2, fullText: 'ERRATIC SCREAMS ⟳, 2 ⬡ — Exert all cards in your inkwell. Exert chosen opposing character with 2 ¤ or less.' });
     assert.equal(sc.complete, true, JSON.stringify(sc.unparsed));
 });
+
+test('lot 84 : classifications accordées (Chief Bogo, Thunderquack)', () => {
+    const bogo = C('Bogo', { fullText: "During your turn, this character can't be dealt damage.\nYour other characters gain the Detective classification." });
+    assert.equal(bogo.complete, true, JSON.stringify(bogo.unparsed));
+    const tq = C('Thunderquack', { type: 'Item', fullText: 'All opposing characters gain the Villain classification.' });
+    assert.equal(tq.complete, true, JSON.stringify(tq.unparsed));
+    const s = game(); put(s, 0, bogo); const a = put(s, 0, C('A')); const e = put(s, 1, C('E'));
+    put(s, 0, tq);
+    refreshStatics(s);
+    assert.ok(a.st.traits.includes('detective')); assert.ok(e.st.traits.includes('villain'));
+    // la condition « Detective » du joueur voit la classification accordée
+    const cond = C('Fan', { fullText: 'Whenever this character quests, if you have another Detective character in play, gain 1 lore.' });
+    assert.equal(cond.complete, true, JSON.stringify(cond.unparsed));
+});
