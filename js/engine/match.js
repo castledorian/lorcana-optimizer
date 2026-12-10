@@ -6,16 +6,16 @@ import { planTurn, chooseMulligan } from './ai.js';
 /**
  * @param {Object[]} deckA - 60 cartes moteur
  * @param {Object[]} deckB
- * @param {Object} [opts] { seed, budget, maxTurns, first }
+ * @param {Object} [opts] { seed, budget, maxTurns, first, players: [optsJ0, optsJ1] } — options de planTurn par joueur (lookahead, policy: 'search' | 'greedy' | 'random')
  * @returns {{ winner: 0|1|null, reason: string, turns: number, lore: [number, number], truncatedTurns: number }}
  */
-export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 60, first } = {}) {
+export function playMatch(deckA, deckB, { seed, rng, budget = 2500, maxTurns = 60, first, players } = {}) {
     const r = rng ?? (seed !== undefined ? createRng(seed) : Math.random);
     const s = createGame(deckA, deckB, { rng: r, first, mulligan: chooseMulligan });
     let truncatedTurns = 0;
     let guard = 0;
     while (s.winner === null && s.turn <= maxTurns && guard++ < maxTurns * 60) {
-        const plan = planTurn(s, { budget });
+        const plan = planTurn(s, { budget, ...(players?.[s.active] || {}) });
         if (plan.truncated) truncatedTurns++;
         for (const a of plan.actions) {
             applyAction(s, a);
