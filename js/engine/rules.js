@@ -119,7 +119,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
         i.dry = true; i.tmp = null; i.fx = null; i.boosted = false; i.usedOnce = false; i.usedAb = null;
-        if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand) && !cant(i, 'ready')) i.exerted = false;
+        if (!(i.card.cantReadyHand && !i.st?.noStone && pl.hand.length >= i.card.cantReadyHand) && !cant(i, 'ready')) i.exerted = false;
     });
     // Lore des lieux
     pl.play.forEach(i => { if (i.card.type === 'Location') addLore(s, who, i.card.lore); });
@@ -1171,6 +1171,7 @@ export function refreshStatics(s) {
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
                     if (st.noDmgUnlessCh) cur.noDmgUnlessCh = true;
+                    if (st.noStone) cur.noStone = true;
                     if (st.grantEffects) cur.effects = (cur.effects || []).concat(st.grantEffects);
                     if (st.grantAbilities) cur.abilities = (cur.abilities || []).concat(st.grantAbilities);
                     if (st.singBonus) cur.singBonus = (cur.singBonus || 0) + st.singBonus;
