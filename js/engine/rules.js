@@ -691,6 +691,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.putUnder = (pl.putUnder || 0) + 1; fireEvent(s, who, 'putUnder', dest);
                 break;
             }
+            case 'inkSubj': {   // Motunui : le personnage banni (dans le lieu) est encré exercé par son contrôleur
+                const sub = s.evSubject; if (!sub) break;
+                for (const side of [0, 1]) { const d = s.p[side].discard; const k = d.lastIndexOf(sub.card); if (k >= 0) { d.splice(k, 1); s.p[who].inkwell.push({ card: sub.card, ready: false }); break; } }
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);

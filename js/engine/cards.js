@@ -38,7 +38,7 @@ function sentences(text) {
         pieces.forEach(piece => {
             // Retire le nom d'une capacité en majuscules : « STONE BY DAY If you… »
             let clean = piece.trim();
-            const pm = clean.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
+            const pm = clean.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.&]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
             if (pm && pm[1].split(/\s+/).some(w => w.replace(/[^A-ZÀ-Ý0-9]/g, '').length >= 2)) clean = clean.slice(pm[1].length).trim();
             if (clean && /[A-ZÀ-Ý]{2}/.test(clean) && !/[a-zà-ÿ]/.test(clean) && !/[⟳]|—/.test(clean)) clean = '';   // nom de capacité isolé (« SNAP! »)
             if (clean) out.push(clean);
@@ -402,6 +402,10 @@ function parseEvent(s) {
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
         return { trigger: 'cardPlayed', filter: { other: /^another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase(), ...(pl[4] ? { minStr: +pl[4] } : {}) }, once, myTurn, oppTurn, body };
     }
+    const hq = phrase.match(/^an? (\w+) character quests while here$/i);
+    if (hq && !/^a$/i.test(hq[1])) return { trigger: 'allyQuest', filter: { here: true, trait: hq[1].toLowerCase() }, once, myTurn, oppTurn, body };
+    if (/^a character is banished while here$/i.test(phrase)) return { trigger: 'charBanished', filter: { here: true, side: 'any' }, once, myTurn, oppTurn, body };
+    if (/^a character banishes another character in a challenge while here$/i.test(phrase)) return { trigger: 'allyBanishChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
     if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
     let ev;
     if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
@@ -748,6 +752,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^(?:you may )?put that card into your inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'inkSubj' }];
     if (/^put this character facedown under one of your characters or locations with boost\.?$/i.test(body)) return [{ op: 'selfUnderBoost' }];
     if (/^reveal a number of cards from the top of your deck equal to the number of cards under (?:him|her|it|this character)\.? put all revealed character cards into your hand\.? put the rest on the bottom of your deck in any order\.?$/i.test(body)) return [{ op: 'dig', n: 0, nFromUnder: true, take: [{ kind: 'character', max: 99 }], rest: 'bottom' }];
     if (/^(?:you may )?draw a card for each card that was under them\.?$/i.test(body)) return [{ op: 'drawSubjUnder' }];

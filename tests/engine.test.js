@@ -2838,3 +2838,17 @@ test('lot 150 : Roo - Little Helper', () => {
     assert.ok(!s.p[0].play.includes(r));
     assert.equal(b.under, 1);
 });
+
+test('lot 151 : Motunui, Institute of Technology, Island of Nomanisan', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Motunui - Island Paradise', "Institute of Technology - Honey Lemon's Lab", "The Island of Nomanisan - Syndrome's Headquarters"]) assert.equal(get(n).complete, true, n);
+    // Motunui : un personnage banni dans le lieu est encré (exercé)
+    const s = game(); ink(s, 0, 10);
+    const loc = put(s, 0, get('Motunui - Island Paradise'));
+    const ch = put(s, 0, C('Victime')); ch.at = loc.id;
+    s.p[0].hand = [toEngineCard({ fullName: 'Zap', name: 'Zap', type: 'Action', cost: 0, fullText: 'Banish chosen character of yours.' })];
+    const before = s.p[0].inkwell.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].inkwell.length, before + 1);
+});
