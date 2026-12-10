@@ -252,6 +252,7 @@ export function specCandidates(s, who, spec) {
             if (spec.maxCost != null && i.card.cost > spec.maxCost) continue;
             if (spec.named && i.card.name !== spec.named) continue;
             if (spec.trait && !(i.card.traits || []).includes(spec.trait)) continue;
+            if (spec.traitsAny && !spec.traitsAny.some(t => (i.card.traits || []).includes(t))) continue;
             out.push(i);
         }
     }
@@ -422,7 +423,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'recur': {
                 const pl = s.p[who];
-                const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (op.maxCost == null || c.cost <= op.maxCost);
+                const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
@@ -458,7 +459,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'playFree': {
                 const pl = s.p[who];
                 const zone = op.from === 'discard' ? pl.discard : pl.hand;
-                const ok = c => c.type.toLowerCase() === op.kind && c.cost <= op.maxCost;
+                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost;
                 const cand = zone.filter(ok).sort((a, b) => b.cost - a.cost)[0];
                 lastOk = !!cand;
                 if (cand) {
@@ -494,6 +495,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'loreSelfStrength': if (self) addLore(s, who, Math.min(op.max, strengthOf(self))); break;
+            case 'moveSelf': {
+                const locs = s.p[who].play.filter(i => isLocation(i) && i.id !== self?.at).sort((a, b) => b.card.lore - a.card.lore);
+                if (self && locs.length) self.at = locs[0].id; else lastOk = false;
+                break;
+            }
             case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {

@@ -942,3 +942,18 @@ test('lot 18 : tours adverses, cartes défaussées ce tour, malus de masse, mett
     const sac = C('Sac', { type: 'Item', fullText: 'At the end of your turn, you may banish this item to draw a card.' });
     assert.equal(sac.complete, true, JSON.stringify(sac.unparsed));
 });
+
+test('lot 19 : plusieurs classes, rappel par nom, gain de lore selon la force, déplacement gratuit', () => {
+    const t = C('Chasseur', { fullText: 'When you play this character, you may deal 2 damage to chosen opposing Robot or Villain character.' });
+    assert.equal(t.complete, true, JSON.stringify(t.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [t];
+    const robot = put(s, 1, C('Robo', { subtypes: ['Robot'], willpower: 2 }));
+    const other = put(s, 1, C('Autre', { subtypes: ['Hero'], willpower: 2 }));
+    applyAction(s, legalActions(s).find(a => a.t === 'play' && a.target === robot.id));
+    assert.equal(s.p[1].play.includes(robot), false);
+    assert.equal(other.damage, 0);
+    const q = C('Cogneuse', { fullText: 'Whenever this character quests, gain lore equal to her ¤, to a maximum of 6 lore.' });
+    assert.equal(q.complete, true, JSON.stringify(q.unparsed));
+    const rc = C('Archer', { fullText: 'When you play this character, you may return an action card named Fire from your discard to your hand.' });
+    assert.equal(rc.complete, true, JSON.stringify(rc.unparsed));
+});
