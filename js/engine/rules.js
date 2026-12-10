@@ -650,9 +650,10 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (targetId != null) {
                     found = findAny(s, targetId);
                     if (found && !specCandidates(s, who, op.target).includes(found.inst)) found = null;
+                    if (found && op.exclSelf && found.inst === self) found = null;
                 }
                 if (!found && op.ref !== 'last') {
-                    const auto = autoTarget(s, who, op);
+                    const auto = autoTarget(s, who, op.exclSelf && self ? { ...op, exclude: new Set([self]) } : op);
                     if (auto) found = { inst: auto, side: s.p[0].play.includes(auto) ? 0 : 1 };
                 }
                 if (!found) { lastOk = false; break; }

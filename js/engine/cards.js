@@ -308,11 +308,12 @@ function parseEvent(s) {
         if (extra === 'minStr') return { trigger, filter: { other: !!k[1], trait, minStr: +k[3] }, once, myTurn, oppTurn, body };
         return { trigger, filter: { other: !!k[1], trait, ...(extra || {}) }, once, myTurn, oppTurn, body };
     }
-    const pl = phrase.match(/^you play (this or another |another |an? )(?:(\w+) )?(character|item|location)$/i);
+    const pl = phrase.match(/^you play (this or another |another |an? )(?:(\w+) )?(character|item|location)(?: with (\d+) ¤ or more)?$/i);
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
-        return { trigger: 'cardPlayed', filter: { other: /^another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, oppTurn, body };
+        return { trigger: 'cardPlayed', filter: { other: /^another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase(), ...(pl[4] ? { minStr: +pl[4] } : {}) }, once, myTurn, oppTurn, body };
     }
     let ev;
+    if ((ev = phrase.match(/^another (?:(\w+) )?character is banished( in a challenge)?$/i))) return { trigger: 'charBanished', filter: { side: 'any', other: true, trait: ev[1] ? ev[1].toLowerCase() : null, ...(ev[2] ? { inChallenge: true } : {}) }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an opposing (?:(\w+) )?character is banished$/i))) return { trigger: 'charBanished', filter: { side: 'opp', trait: ev[1] && !/^(a|an)$/i.test(ev[1]) ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an? (?:(\w+) )?character is banished$/i)) && !/^(opposing|another)$/i.test(ev[1] || '')) return { trigger: 'charBanished', filter: { side: 'any', trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if (/^an item is banished$/i.test(phrase)) return { trigger: 'itemBanished', filter: {}, once, myTurn, oppTurn, body };
@@ -365,6 +366,7 @@ function parseCond(text) {
     if (/^you have a character or location in play with a card under them$/i.test(t)) return { anyUnder: true };
     if ((m = t.match(/^you have (\d+) or more ([A-Z][\w']*(?: [A-Z][\w']*)*) character cards in your discard$/))) return { discardTraitAtLeast: { trait: m[2].toLowerCase(), n: +m[1] } };
     if ((m = t.match(/^you have a character card named (.+?) in your discard$/i))) return { discardNamed: m[1] };
+    if (/^you played a character this turn$/i.test(t)) return { charsPlayedAtLeast: 1 };
     if ((m = t.match(/^you played (\d+) or more characters this turn$/i))) return { charsPlayedAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more exerted characters in play$/i))) return { exertedAtLeast: +m[1] };
     if (/^an opponent has an exerted character in play$/i.test(t)) return { oppExerted: true };
@@ -444,7 +446,10 @@ function parseTargetedOp(p, ops) {
     const multi = p.match(/\bup to (\d+) chosen (opposing |exerted |damaged )?characters\b/i);
     if (multi) { times = +multi[1]; p = p.replace(multi[0], `chosen ${multi[2] || ''}character`).replace(/\bget\b/i, 'gets').replace(/\bgain\b/i, 'gains').replace(/\bcan't\b/i, "can't"); }
     const before = ops.length;
+    const another = /\banother chosen\b/i.test(p);
+    if (another) p = p.replace(/\banother chosen\b/i, 'chosen');
     const ok = parseTargetedOpInner(p, ops);
+    if (ok && another) for (let k = before; k < ops.length; k++) ops[k].exclSelf = true;
     if (ok && times > 1) for (let k = before; k < ops.length; k++) ops[k].times = times;
     return ok;
 }

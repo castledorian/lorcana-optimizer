@@ -1353,3 +1353,12 @@ test('lot 47 : « ne peut pas défier et doit quêter », bonus ¤ selon ⛉ / c
     const c = C('Medley', { type: 'Action', cost: 1, fullText: 'Chosen character gets +1 ¤ this turn for each song card in your discard.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 48 : « another chosen », autre personnage banni en défi, jouer un personnage fort', () => {
+    const a = C('Daisy', { fullText: 'Whenever this character quests, if you played a character this turn, you may ready another chosen character. If you do, they can\'t quest for the rest of this turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Rama', { fullText: 'Whenever you play another character with 5 ¤ or more, you may ready this character. If you do, he can\'t quest for the rest of this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Mrs', { fullText: 'During your turn, whenever another character is banished in a challenge, you may ready chosen Super character. If you do, they can\'t quest for the rest of this turn.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});
