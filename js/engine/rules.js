@@ -27,7 +27,7 @@ export function createRng(seed) {
 }
 
 function newPlayer(deck) {
-    return { deck, hand: [], inkwell: [], play: [], discard: [], lore: 0, inked: false, played: 0, turns: 0 };
+    return { deck, hand: [], inkwell: [], play: [], discard: [], lore: 0, inked: false, played: 0, turns: 0, songs: 0, challenges: 0 };
 }
 
 /**
@@ -99,6 +99,8 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     s.turn++;
     pl.inked = false;
     pl.played = 0;
+    pl.songs = 0;
+    pl.challenges = 0;
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
@@ -284,6 +286,15 @@ function runOps(s, who, ops, targetId, self = null) {
                 if (list.length) { const c = op.mine ? list[0] : list[list.length - 1]; o.hand.splice(o.hand.indexOf(c), 1); o.discard.push(c); }
                 break;
             }
+            case 'buffAll': case 'buffSelf': {
+                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[who].play.filter(isCharacter);
+                for (const t of list) {
+                    const cur = t.tmp || (t.tmp = {});
+                    if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
+                    if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
+                }
+                break;
+            }
             case 'healSelf': if (self) self.damage = Math.max(0, self.damage - op.n); break;
             case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind }; break;
             case 'payThen': {
@@ -436,6 +447,8 @@ function condOk(s, who, cond, card, trigger, inst = null) {
         const self = inst || pl.play.find(i => i.card === card);
         if (!self || !(self.under >= cond.underAtLeast)) return false;
     }
+    if (cond.playedSong && !(pl.songs > 0)) return false;
+    if (cond.challengedThisTurn && !(pl.challenges > 0)) return false;
     if (cond.usedShift && !(inst && inst.shiftedNow)) return false;
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
@@ -465,8 +478,8 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, resist: 0, challenger: 0, kw: {} });
-                    cur.strength += st.strength || 0;
-                    cur.lore += st.lore || 0;
+                    cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0);
+                    cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0);
                     cur.resist += st.resist || 0;
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);
@@ -488,6 +501,7 @@ function fireEvent(s, who, name, subject = null) {
             const f = e.filter || {};
             if (f.other && subject === src) continue;
             if (f.trait && !(subject?.card.traits || []).includes(f.trait)) continue;
+            if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
             if (e.once) src.usedOnce = true;
             runOps(s, who, e.ops, null, src);
@@ -697,13 +711,14 @@ export function applyAction(s, a) {
             else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
-                if (c.isSong) fireEvent(s, who, 'songPlayed', null);
+                if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); }
                 fireEvent(s, who, 'actionPlayed', null);
                 triggerEffects(s, who, c, 'play', a.target);
                 pl.discard.push(c);
             } else {
                 const placed = putIntoPlay(s, who, c, { exerted: !!a.exerted });
                 triggerEffects(s, who, c, 'play', a.target, placed);
+                fireEvent(s, who, 'cardPlayed', placed);
             }
             s.payNow = false;
             break;
@@ -713,7 +728,7 @@ export function applyAction(s, a) {
             pl.played++;
             payInk(pl, c.shift);
             const base = findInst(s, who, a.on);
-            if (base) { putIntoPlay(s, who, c, { shiftOn: base }); base.shiftedNow = true; triggerEffects(s, who, c, 'play', null, base); base.shiftedNow = false; }
+            if (base) { putIntoPlay(s, who, c, { shiftOn: base }); base.shiftedNow = true; triggerEffects(s, who, c, 'play', null, base); base.shiftedNow = false; fireEvent(s, who, 'cardPlayed', base); }
             break;
         }
         case 'quest': {
@@ -739,6 +754,7 @@ export function applyAction(s, a) {
             // Dégâts simultanés (Resist réduit les dégâts subis)
             const toDef = Math.max(0, attStr - numKw(def, 'resist'));
             const toAtt = Math.max(0, defStr - numKw(att, 'resist'));
+            pl.challenges++;
             fireEvent(s, who, 'allyChallenge', att);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;

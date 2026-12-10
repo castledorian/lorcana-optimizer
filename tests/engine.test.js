@@ -666,3 +666,18 @@ test('« Shift » : condition « si vous avez utilisé Shift pour la jouer »', 
     applyAction(s2, { t: 'play', h: 0, target: null });
     assert.equal(s2.p[0].lore, 0);
 });
+
+test('noms de capacités en majuscules (même avec un mot d\'une lettre) et « chaque fois que vous jouez un personnage »', () => {
+    const m = C('Mickey', { fullText: 'GET A CLUE When you play this character, you may put the top card of your deck into your inkwell facedown and exerted.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const basket = C('Panier', { fullText: 'CONSIDER THE COCONUT Whenever you play a character, you may remove up to 2 damage from chosen character.' });
+    assert.equal(basket.complete, true, JSON.stringify(basket.unparsed));
+    const s = game();
+    put(s, 0, basket);
+    const hurt = put(s, 0, C('Blessé', { willpower: 5 }), { damage: 3 });
+    ink(s, 0, 3);
+    s.p[0].hand = [C('Nouveau')];
+    const act = legalActions(s).find(a => a.t === 'play');
+    applyAction(s, act);
+    assert.equal(hurt.damage, 1, 'soigne 2 dégâts, avec une cible automatique');
+});
