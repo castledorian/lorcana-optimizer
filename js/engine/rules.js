@@ -589,6 +589,26 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 }
                 break;
             }
+            case 'moveFree': {
+                const pl = s.p[who];
+                const locs = pl.play.filter(isLocation).sort((x, y) => (y.card.lore || 0) - (x.card.lore || 0) || (y.card.willpower || 0) - (x.card.willpower || 0));
+                if (!locs.length) break;
+                const chars = pl.play.filter(isCharacter);
+                const pool = op.mover === 'self' ? (self && isCharacter(self) ? [self] : [])
+                    : op.mover === 'selfAnd' ? (self ? [self] : []).concat(chars.filter(i => i !== self).sort((x, y) => loreOf(y) - loreOf(x)).slice(0, op.n))
+                    : chars.slice().sort((x, y) => loreOf(y) - loreOf(x));
+                const loc = locs.find(l => pool.some(i => i.at !== l.id));
+                if (!loc) break;
+                let moved = 0;
+                for (const i of pool) {
+                    if (i.at === loc.id) continue;
+                    if (op.mover === 'chosen' && moved >= op.n) break;
+                    i.at = loc.id; moved++;
+                    triggerEffects(s, who, i.card, 'selfMoved', null, i);
+                    triggerEffects(s, who, loc.card, 'moveHere', null, loc);
+                }
+                break;
+            }
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) if (op.maxStr == null || strengthOf(t) <= op.maxStr) t.exerted = true; break;
             case 'oppDamageOne': {
