@@ -589,6 +589,24 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 shuffle(pl.deck, s.rng);
                 break;
             }
+            case 'discardToInk': {   // Kida : chaque joueur encre jusqu'à N cartes de sa défausse (exercées)
+                for (const side of [who, opp(who)]) {
+                    const pl = s.p[side];
+                    for (let k = 0; k < op.n && pl.discard.length; k++) pl.inkwell.push({ card: pl.discard.shift(), ready: false });
+                }
+                break;
+            }
+            case 'rampOwnerOfLast': {   // Clarabelle : le propriétaire de la carte bannie encre la carte du dessus de son deck
+                if (!lastTarget) break;
+                const pl = s.p[lastTarget.side];
+                if (pl.deck.length) pl.inkwell.push({ card: pl.deck.shift(), ready: false });
+                break;
+            }
+            case 'oppReadyLimit': {   // Marshmallow : l'adversaire ne peut redresser qu'un seul personnage (le plus fort, par hypothèse)
+                const chars = s.p[opp(who)].play.filter(isCharacter).sort((a, b) => strengthOf(b) - strengthOf(a));
+                for (const t of chars.slice(1)) { const cur = t.ext || { until: who }; cur.cant = { ...(cur.cant || {}), ready: true }; t.ext = cur; }
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);

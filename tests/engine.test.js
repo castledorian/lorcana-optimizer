@@ -2597,3 +2597,23 @@ test('lot 134 : Don\'t Be Nervous, Christopher Robin - Hunny Sage', () => {
     assert.ok(s.p[0].hand.includes(pr));
     assert.equal(s.p[0].deck.length, 2);
 });
+
+test('lot 135 : Kida, Clarabelle, Marshmallow', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Kida - Crystal Scion', 'Clarabelle - Out for a Stroll', 'Marshmallow - Cranky Climber']) assert.equal(get(n).complete, true, n);
+    // Kida : chaque joueur encre jusqu'à 5 cartes de sa défausse
+    const s = game(); ink(s, 0, 10);
+    s.p[0].discard = Array.from({ length: 6 }, (_, k) => C('x' + k)); s.p[1].discard = [C('y')];
+    s.p[0].hand = [get('Kida - Crystal Scion')];
+    const i0 = s.p[0].inkwell.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].inkwell.length - i0, 5); assert.equal(s.p[1].inkwell.length, 1);
+    // Clarabelle : l'objet adverse banni → son propriétaire encre une carte
+    const s2 = game(); ink(s2, 0, 10);
+    put(s2, 1, toEngineCard({ fullName: 'Obj', name: 'Obj', type: 'Item', cost: 1, fullText: '' }));
+    s2.p[1].deck = [C('d1'), C('d2')];
+    s2.p[0].hand = [get('Clarabelle - Out for a Stroll')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[1].inkwell.length, 1);
+});
