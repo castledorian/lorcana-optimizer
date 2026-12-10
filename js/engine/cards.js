@@ -155,7 +155,7 @@ export function parseEffects(card) {
         // Capacités statiques simples
         if (/^This (?:character|item|location) may enter play exerted$/i.test(s)) { continue; } // facultatif sans effet : un joueur rationnel ne le choisit jamais
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
-        if ((m = s.match(/^This character can't (challenge|quest)$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
+        if ((m = s.match(/^This character can't (challenge|quest)$/i)) || (m = s.match(/^This character can't (move) to locations$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
         if (/^This character can't ready at the start of your turn$/i.test(s)) { (keywords.cannot ||= {}).ready = true; continue; }
         if (/^This character can quest the turn (?:he|she|it|they)(?:'s| is) played$/i.test(s)) { keywords.questNow = true; continue; }
         if ((m = s.match(/^This character can challenge ready (?:(\w+) )?characters$/i))) { keywords.canChallengeReady = { trait: m[1] && !/^other$/i.test(m[1]) ? m[1].toLowerCase() : null }; continue; }
@@ -233,6 +233,7 @@ function parseStatic(s) {
         rest = `${m[3]} ${m[4]}`; subject = 'filter'; var staticOther2 = !!m[1];
         var staticFilter = /locations/.test(m[2]) ? 'atLoc' : m[2].split(' ')[1].toLowerCase();
     }
+    else if ((m = rest.match(/^Your locations (gains?|gets?) (.*)$/i))) { rest = `${m[1]} ${m[2]}`; subject = 'locations'; }
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[2])) { rest = `${m[4]} ${m[5]}`; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[3] ? +m[3] : null; }
@@ -455,7 +456,7 @@ function parseTargetedOpInner(p, ops) {
         ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^${T} gains? (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
-    } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
+    } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn| until the start of your next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: m[2].toLowerCase(), duration: 'next' });
     }
     else if ((m = p.match(new RegExp(`^${T} can't be challenged(?: until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {

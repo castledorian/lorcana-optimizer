@@ -1265,3 +1265,12 @@ test('lot 39 : quête → bannir / remettre sur le deck, quête d\'un personnage
     applyAction(s3, legalActions(s3).find(x => x.t === 'quest' && x.id === big.id));
     assert.equal(s3.p[0].lore, l0 + 1 + 1);
 });
+
+test('lot 40 : lieux avec Résistance, ne peut pas se déplacer, restriction jusqu\'au prochain tour', () => {
+    const a = C('Fat Cat', { fullText: 'Your locations gain Resist +1.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Max', { fullText: 'This character can\'t move to locations.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Strange', { type: 'Action', cost: 1, fullText: 'Up to 2 chosen characters can\'t quest until the start of your next turn.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});
