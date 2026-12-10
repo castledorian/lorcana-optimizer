@@ -1109,3 +1109,12 @@ test('lot 28 : sacrifice puis effet, retour en main puis gain, personnage joué 
     applyAction(s, legalActions(s).find(x => x.t === 'activate'));
     assert.equal(s.p[0].hand.length, 1);
 });
+
+test('lot 29 : « un personnage a été banni ce tour »', () => {
+    const a = C('Charognard', { type: 'Action', fullText: 'If a character was banished this turn, draw 2 cards.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [a]; s.p[0].deck = [C('X'), C('Y'), C('Z')];
+    s.bThis = [[], [['toy']]];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].hand.length, 2);
+});
