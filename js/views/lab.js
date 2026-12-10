@@ -3,6 +3,7 @@
 import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { replayMatch, keyMoments } from '../lab/replay.js';
 import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
 import { matchupMatrix, overall, compareVersions, swapCard, cardContributions } from '../lab/stats.js';
 
@@ -31,6 +32,7 @@ export function createLabView() {
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
+        { id: 'replay', label: 'Rejouer une partie', render: renderReplay },
         { id: 'contrib', label: 'Contribution des cartes', render: renderContrib },
         { id: 'hands', label: 'Main de départ & pioche', render: renderHands }
     ];
@@ -148,6 +150,39 @@ export function createLabView() {
                     <p style="font-size:18px;"><strong style="color:var(--accent-gold);">${d >= 0 ? '+' : ''}${d.toFixed(1)} points</strong>
                     <span style="color:var(--text-muted); font-size:13px;">(${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}, ${r.a.games} parties par version)</span></p><p>${verdict}</p>`;
             } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+            busy = false; btn.disabled = false;
+        });
+    }
+
+    // ---------- Rejouer une partie ----------
+    function renderReplay(deck) {
+        const sorted = metaStore.decks.slice();
+        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Rejouer une partie simulée</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Une partie complète, tour par tour, entre votre deck (joueur 1) et un deck méta (joueur 2). Utile pour voir pourquoi un matchup se perd : mains lentes, manque d’encre, défis perdus…</p>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <label style="font-size:13px; color:var(--text-muted);">Adversaire <select id="rp-opp" style="margin:0 12px 0 6px; max-width:240px;">${sorted.map((d, i) => `<option value="${i}">${esc(d.archetype)}</option>`).join('')}</select></label>
+                <label style="font-size:13px; color:var(--text-muted);">Je joue <select id="rp-first" style="margin:0 12px 0 6px;"><option value="0">en premier</option><option value="1">en second</option></select></label>
+                <button id="rp-run" type="button" ${BTN}>▶ Jouer une partie</button></div>
+            <div id="lab-out" style="margin-top:16px;"></div>`;
+        const out = body.querySelector('#lab-out'), btn = body.querySelector('#rp-run');
+        btn.addEventListener('click', async () => {
+            busy = true; btn.disabled = true; out.innerHTML = '<p style="color:var(--text-muted);">Partie en cours…</p>';
+            await new Promise(r => setTimeout(r, 30));
+            try {
+                const db = store.cardDB; await db.ensureEnglish();
+                const meta = sorted[Number(body.querySelector('#rp-opp').value)];
+                const mine = toEngineDeck(deck.cards, db);
+                const theirs = toEngineDeck(meta.entries.map(e => ({ fullName: db.translateFullName(e.fullName, 'en', db.language), quantity: e.quantity })), db);
+                const { result, log } = replayMatch(mine, theirs, { seed: Math.floor(Math.random() * 1e6), budget: 1200, first: Number(body.querySelector('#rp-first').value) });
+                const byTurn = new Map();
+                log.forEach(e => { const k = `${e.turn}|${e.who}`; (byTurn.get(k) || byTurn.set(k, []).get(k)).push(e); });
+                const who = w => w === 0 ? 'Vous' : esc(meta.archetype);
+                const verdict = result.winner === 0 ? '🏆 Vous gagnez' : result.winner === 1 ? '💀 Vous perdez' : 'Match nul';
+                const moments = keyMoments(log).slice(0, 8);
+                out.innerHTML = `<p style="font-size:16px;"><strong>${verdict}</strong> ${result.lore[0]} – ${result.lore[1]} de lore en ${result.turns} tours (${esc(result.reason)})</p>
+                    ${moments.length ? `<p style="font-size:13px; color:var(--text-muted);">Moments clés : ${moments.map(m => `tour ${m.entry.turn} ${esc(m.text)}`).join(' · ')}</p>` : ''}
+                    ${[...byTurn.values()].map(es => { const last = es[es.length - 1]; return `<details style="margin-bottom:4px;"><summary style="cursor:pointer;"><strong>Tour ${es[0].turn}</strong> — ${who(es[0].who)} <span style="color:var(--text-muted); font-size:13px;">(lore ${last.lore[0]} – ${last.lore[1]})</span></summary><ul style="margin:6px 0 6px 20px; font-size:14px;">${es.map(e => `<li>${esc(e.text)}${e.snap ? ` <span style="color:var(--text-muted); font-size:12px;">· ${e.snap[e.who].board.length} cartes en jeu, ${e.snap[e.who].ink} encre</span>` : ''}</li>`).join('')}</ul></details>`; }).join('')}`;
+            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la partie.</p>'; }
             busy = false; btn.disabled = false;
         });
     }
