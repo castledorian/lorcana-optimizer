@@ -174,7 +174,7 @@ export function costOf(s, who, c) {
             : pl.discard.filter(x => (dp.kind === 'song' ? x.isSong : x.type.toLowerCase() === dp.kind) && (!dp.trait || (x.traits || []).includes(dp.trait))).length;
         per += dp.n * n;
     }
-    if (c.discountIf && condOk(s, who, c.discountIf.cond, c, 'hand')) per += c.discountIf.n;
+    for (const di of c.discountIfs || []) if (condOk(s, who, di.cond, c, 'hand')) per += di.n;
     return Math.max(0, c.cost - off - d - per);
 }
 
@@ -846,6 +846,8 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.handAtLeast != null && pl.hand.length < cond.handAtLeast) return false;
     if (cond.handAtMost != null && pl.hand.length > cond.handAtMost) return false;
     if (cond.namedAll && !cond.namedAll.every(n => pl.play.some(i => isCharacter(i) && i.card.name === n))) return false;
+    if (cond.anyDamaged && !pl.play.some(i => isCharacter(i) && i.damage > 0)) return false;
+    if (cond.charStrAtLeast && !pl.play.some(i => isCharacter(i) && strengthOf(i) >= cond.charStrAtLeast)) return false;
     if (cond.named && !pl.play.some(i => isCharacter(i) && i.card.name === cond.named && i.card !== card)) return false;
     if (cond.playedAnother && pl.played < (trigger === 'play' ? 2 : 1)) return false;
     if (cond.oppMoreCards && s.p[opp(who)].hand.length <= pl.hand.length) return false;
