@@ -624,7 +624,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const pl = s.p[who];
                 const zone = op.from === 'discard' ? pl.discard : pl.hand;
                 const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.sameAsLast || (lastTarget && lastTarget.inst.card.name === c.name));
-                const cand = zone.filter(ok).sort((a, b) => b.cost - a.cost)[0];
+                const maxC = op.maxCostFromLast ? (lastTarget ? lastTarget.inst.card.cost : -1) : op.maxCost;
+                const cand = zone.filter(c => ok(c) && c.cost <= maxC).sort((a, b) => b.cost - a.cost)[0];
                 lastOk = !!cand;
                 if (cand) {
                     zone.splice(zone.indexOf(cand), 1);

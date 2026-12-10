@@ -2617,3 +2617,17 @@ test('lot 135 : Kida, Clarabelle, Marshmallow', () => {
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(s2.p[1].inkwell.length, 1);
 });
+
+test('lot 136 : Ursula - Voice Stealer, Syndrome - Out for Revenge', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Ursula - Voice Stealer', 'Syndrome - Out for Revenge']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 10);
+    const foe = put(s, 1, C('Cible', { cost: 4 }));
+    const song = C('Chant', { type: 'Action', cost: 3, subtypes: ['Song'], fullText: 'Draw a card.' }); song.isSong = true;
+    s.p[0].deck = Array.from({ length: 5 }, (_, k) => C('d' + k));
+    s.p[0].hand = [get('Ursula - Voice Stealer'), song];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && s.p[0].hand[x.h].name.startsWith('Ursula')));
+    assert.ok(foe.exerted);
+    assert.ok(s.p[0].discard.includes(song));   // chanson de coût ≤ 4 jouée gratuitement
+});
