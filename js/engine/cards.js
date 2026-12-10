@@ -180,6 +180,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play characters named (.+)$/i))) { (keywords.staticDiscounts ||= []).push({ n: +m[1], named: m[2] }); continue; }
         if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play (\w+) characters$/i)) && !/^other$/i.test(m[2])) { (keywords.staticDiscounts ||= []).push({ n: +m[1], trait: m[2].toLowerCase() }); continue; }
         if (/^During challenges, your characters deal damage with their ⛉ instead of their ¤$/i.test(s)) { keywords.dmgWillpower = true; continue; }
+        if ((m = s.match(/^While (.+?), opponents can't play actions with cost (\d+) or more$/i)) && parseCond(m[1])) { keywords.oppActionLock = { cond: parseCond(m[1]), minCost: +m[2] }; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
         if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
             const cond = parseCond(m[1]);
@@ -295,6 +296,7 @@ function parseStatic(s) {
         var staticFilter = /locations/.test(m[2]) ? 'atLoc' : m[2].split(' ')[1].toLowerCase();
     }
     else if ((m = rest.match(/^(?:Each|All) opposing (damaged )?characters? (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = m[1] ? 'oppDamaged' : 'oppAll'; }
+    else if ((m = rest.match(/^Opposing items can't ready at the start of their players' turns$/i))) { return { cond, scope: 'oppItems', kw: {}, cant: { ready: true } }; }
     else if ((m = rest.match(/^Your locations (gains?|gets?) (.*)$/i))) { rest = `${m[1]} ${m[2]}`; subject = 'locations'; }
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters not named (.+?) can't ready at the start of your turn$/i))) { return { cond, scope: 'allNotNamed', notNamed: m[1], kw: {}, cant: { ready: true } }; }
@@ -330,8 +332,8 @@ function parseStatic(s) {
             const put = (n, sym) => { out[sym === '¤' ? 'strengthPerUnder' : sym === '◊' ? 'lorePerUnder' : 'willpowerPerUnder'] = +n; };
             put(k[1], k[2]); if (k[3]) put(k[3], k[4]); any = true;
         }
-        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|card in opponents' hands|character here)$/i))) {
-            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : 'otherChars' }; any = true;
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here)$/i))) {
+            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
         }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
@@ -414,7 +416,7 @@ function parseCond(text) {
     if (/^you have no cards in your hand$/i.test(t)) return { handAtMost: 0 };
     if ((m = t.match(/^you have (?:a|another) character named (.+?) in play$/i))) return { named: m[1] };
     if (/^you played another character this turn$/i.test(t)) return { playedAnother: true };
-    if (/^an opponent has more cards in their hand than you$/i.test(t)) return { oppMoreCards: true };
+    if (/^(?:an|chosen) opponent has more cards in their hand than you$/i.test(t)) return { oppMoreCards: true };
     if ((m = t.match(/^you have (\d+) or more characters in play$/i))) return { charsAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more other (\w+) characters in play$/i))) return { otherTraitAtLeast: { n: +m[1], trait: m[2].toLowerCase() } };
     if ((m = t.match(/^you have another (\w+) character in play$/i))) return { otherTrait: m[1].toLowerCase() };
@@ -876,6 +878,8 @@ function parseOps(body) {
         else if ((m = p.match(/^return (?:a|an|another) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)?(?: each)?(?: with (\d+) (⛉|¤) or more)? from your discard to your hand$/i))) ops.push({ op: 'recur', minStat: m[5] ? { stat: m[6] === '⛉' ? 'willpower' : 'strength', n: +m[5] } : null, kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
         else if (/^return a card from your discard to your hand$/i.test(p)) ops.push({ op: 'recur', kind: 'card', minStat: null, trait: null, named: null, maxCost: null });
         else if (/^(?:its|their|that character's) player draws a card$/i.test(p)) ops.push({ op: 'drawOwner', n: 1 });
+        else if ((m = p.match(/^you and (?:another )?chosen player each draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) }, { op: 'oppDraw', n: num(m[1].toLowerCase()) });
+        else if (/^draw cards until you have the same number$/i.test(p)) ops.push({ op: 'drawToMatch' });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^put the top card of your deck into your inkwell facedown and exerted$/i))) ops.push({ op: 'ramp', n: 1 });
         else return null;
@@ -937,6 +941,7 @@ export function toEngineCard(raw) {
         discountPer: keywords.discountPer || null,
         discountIfs: keywords.discountIfs || null,
         playUnless: keywords.playUnless || null,
+        oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,
         inkFromDiscard: !!keywords.inkFromDiscard,
