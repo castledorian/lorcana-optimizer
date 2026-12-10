@@ -109,7 +109,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
-        i.dry = true; i.tmp = null; i.boosted = false; i.usedOnce = false;
+        i.dry = true; i.tmp = null; i.boosted = false; i.usedOnce = false; i.usedAb = null;
         if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand) && !cant(i, 'ready')) i.exerted = false;
     });
     // Lore des lieux
@@ -203,6 +203,7 @@ function banish(s, who, inst) {
     pl.play.splice(idx, 1);
     pl.discard.push(...inst.stack);
     if (inst.card.type === 'Item') { fireEvent(s, 0, 'itemBanished', inst, who); fireEvent(s, 1, 'itemBanished', inst, who); }
+    if (!isCharacter(inst) && !inst.leaving) { inst.leaving = true; triggerEffects(s, who, inst.card, 'banished', null, inst); }
     if (isCharacter(inst) && !inst.leaving) {
         inst.leaving = true;
         triggerEffects(s, who, inst.card, 'banished', null, inst);
@@ -216,7 +217,7 @@ function banish(s, who, inst) {
 }
 
 function damage(s, who, inst, n) {
-    if (n <= 0) return;
+    if (n <= 0 || inst.st?.noDamage) return;
     inst.damage += n;
     if (inst.damage >= willpowerOf(inst)) banish(s, who, inst);
 }
@@ -668,6 +669,7 @@ export function refreshStatics(s) {
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += st.willpower || 0;
+                    if (st.noDamage) cur.noDamage = true;
                     cur.resist += st.resist || 0;
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);
@@ -851,6 +853,7 @@ export function legalActions(s) {
         list.forEach((ab, k) => {
             if (ab.cost > ink) return;
             if (ab.exert !== false && (inst.exerted || (isCharacter(inst) && !inst.dry))) return;
+            if (ab.oncePerTurn && inst.usedAb && inst.usedAb[k]) return;
             const op = ab.ops.find(o => o.target && typeof o.target === 'object');
             if (!op) { actions.push({ t: 'activate', id: inst.id, k, target: null }); return; }
             const seenT = new Set();
@@ -985,6 +988,7 @@ export function applyAction(s, a) {
             const ab = inst?.card.abilities?.[a.k];
             if (!inst || !ab) break;
             if (ab.exert !== false) inst.exerted = true;
+            if (ab.oncePerTurn) inst.usedAb = { ...(inst.usedAb || {}), [a.k]: true };
             payInk(pl, ab.cost);
             if (ab.banishSelf) banish(s, who, inst);
             runOps(s, who, ab.ops, a.target, inst);

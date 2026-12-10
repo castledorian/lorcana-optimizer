@@ -988,3 +988,21 @@ test('lot 21 : événements (personnage adverse banni, objet banni, encre, soin,
     const d = C('Lieu', { type: 'Location', moveCost: 1, fullText: 'Once during your turn, whenever a character moves here, gain 1 lore.' });
     assert.equal(d.complete, true, JSON.stringify(d.unparsed));
 });
+
+test('lot 22 : capacité une fois par tour, intouchable pendant son tour, bannit un adversaire en défi', () => {
+    const c = C('Marchand', { fullText: 'Once during your turn, you may pay 1 ⬡ to draw a card, then choose and discard a card.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); ink(s, 0, 3); put(s, 0, c); s.p[0].deck = [C('X'), C('Y')]; s.p[0].hand = [C('Z')];
+    const act = legalActions(s).find(a => a.t === 'activate');
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(legalActions(s).some(a => a.t === 'activate'), false, 'une seule fois');
+    const god = C('Dieu', { fullText: "During your turn, this character can't be dealt damage." });
+    assert.equal(god.complete, true, JSON.stringify(god.unparsed));
+    const s2 = game(); const g = put(s2, 0, god); refreshStatics(s2);
+    s2.p[0].hand = [C('Flèche', { type: 'Action', fullText: 'Deal 2 damage to chosen character.' })]; ink(s2, 0, 3);
+    applyAction(s2, legalActions(s2).find(a => a.t === 'play' && a.target === g.id) || { t: 'end' });
+    assert.equal(g.damage, 0);
+    const win = C('Victorieux', { fullText: 'During your turn, whenever this character banishes another character in a challenge, gain 2 lore.' });
+    assert.equal(win.complete, true, JSON.stringify(win.unparsed));
+});

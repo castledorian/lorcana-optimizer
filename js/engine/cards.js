@@ -102,6 +102,10 @@ export function parseEffects(card) {
             else unparsed.push(raw);
             continue;
         }
+        if ((m = s.match(/^Once (?:during your turn|per turn), you may (?:pay (\d+) to )?(?!whenever)(.+)$/i)) && !/^(?:move|play)\b/i.test(m[2])) {
+            const ops = parseOps(m[2].replace(/\.$/, ''));
+            if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ops }); continue; }
+        }
         if ((m = s.match(/^For each (.+?), you pay (\d+) less to play this (?:character|item|action|location|song)$/i))) {
             let dp = null, k;
             if (/^card in your inkwell$/i.test(m[1])) dp = { what: 'inkwell' };
@@ -145,11 +149,11 @@ export function parseEffects(card) {
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
-        else if ((m = s.match(/^When this character is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
+        else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
         else if ((m = s.match(/^At the start of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('startTurn'); body = m[1]; }
-        else if ((m = s.match(/^During your turn, whenever this character banishes another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengeBanish'); body = m[1]; }
+        else if ((m = s.match(/^(?:During your turn, )?whenever this character banishes another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengeBanish'); body = m[1]; }
         else if (card.type !== 'Action') { unparsed.push(raw); continue; }
 
         // Condition « if … , … » puis choix facultatif « you may » (on suppose qu'un effet utile est toujours accepté)
@@ -201,6 +205,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
     if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
+    if (/^can't be dealt damage$/i.test(rest) && !cond) return null;
     const out = { cond, scope: subject, kw: {} };
     if (typeof staticName !== 'undefined') out.named = staticName;
     if (typeof staticTrait !== 'undefined') out.trait = staticTrait;
@@ -215,6 +220,7 @@ function parseStatic(s) {
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
+        else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
         else if ((k = piece.match(/^gains? Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
         else if ((k = piece.match(/^gains? Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }
         else return null;
