@@ -104,6 +104,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.actions = 0;
     pl.charsPlayed = 0;
     pl.playedTraits = [];
+    pl.putUnder = 0;
     pl.healed = 0;
     pl.quests = 0;
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
@@ -180,7 +181,7 @@ export function kw(inst, name) {
 }
 
 /** Restriction temporaire : « ne peut pas quêter / défier / se redresser ». */
-export const cant = (inst, what) => !!(inst.tmp?.cant?.[what] || inst.ext?.cant?.[what] || inst.card.cannot?.[what]);
+export const cant = (inst, what) => !!(inst.st?.cant?.[what] || inst.tmp?.cant?.[what] || inst.ext?.cant?.[what] || inst.card.cannot?.[what]);
 
 /** Valeur numérique d'un mot-clé (Resist, Challenger) : carte + statiques + effets. */
 const hasTr = (c, w) => (c.traits || []).includes(w) || (c.color || '').split('-').includes(w);
@@ -589,6 +590,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const t = targets.slice().sort((a, b) => (b.under || 0) - (a.under || 0))[0];
                 t.underCards = (t.underCards || []).concat([pl.deck.shift()]);
                 t.under = (t.under || 0) + 1;
+                pl.putUnder = (pl.putUnder || 0) + 1;
                 fireEvent(s, who, 'putUnder', t);
                 break;
             }
@@ -748,6 +750,8 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.not && condOk(s, who, cond.not, card, trigger, inst)) return false;
+    if (cond.putUnderTurn && !(pl.putUnder > 0)) return false;
     if (cond.songInDiscard && !pl.discard.some(c => c.isSong)) return false;
     if (cond.oppSongInDiscard && !s.p[opp(who)].discard.some(c => c.isSong)) return false;
     if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
@@ -787,6 +791,7 @@ export function refreshStatics(s) {
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
                     cur.resist += (st.resist || 0) + per(st.resistPer);
+                    if (st.cant) cur.cant = { ...(cur.cant || {}), ...st.cant };
                     if (st.singer) cur.singer = Math.max(cur.singer || 0, st.singer);
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);
@@ -1129,6 +1134,7 @@ export function applyAction(s, a) {
             inst.underCards = (inst.underCards || []).concat([pl.deck.shift()]);
             inst.under = (inst.under || 0) + 1;
             inst.boosted = true;
+            pl.putUnder = (pl.putUnder || 0) + 1;
             fireEvent(s, who, 'putUnder', inst);
             break;
         }

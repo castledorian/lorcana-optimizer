@@ -160,6 +160,10 @@ export function parseEffects(card) {
         }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
+        if ((m = s.match(/^This character can't (quest|challenge|quest or challenge) unless (.+)$/i))) {
+            const c2 = parseCond(m[2]);
+            if (c2) { const cant = {}; for (const w of m[1].toLowerCase().split(' or ')) cant[w] = true; statics.push({ cond: { not: c2 }, scope: 'self', kw: {}, cant }); continue; }
+        }
         const st = parseStatic(s);
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
@@ -367,6 +371,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more ([A-Z][\w']*(?: [A-Z][\w']*)*) character cards in your discard$/))) return { discardTraitAtLeast: { trait: m[2].toLowerCase(), n: +m[1] } };
     if ((m = t.match(/^you have a character card named (.+?) in your discard$/i))) return { discardNamed: m[1] };
     if (/^you played a character this turn$/i.test(t)) return { charsPlayedAtLeast: 1 };
+    if (/^(?:you've put|you put) a card under (?:him|her|them|it|one of your characters or locations) this turn$/i.test(t)) return { putUnderTurn: true };
     if ((m = t.match(/^you played (\d+) or more characters this turn$/i))) return { charsPlayedAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more exerted characters in play$/i))) return { exertedAtLeast: +m[1] };
     if (/^an opponent has an exerted character in play$/i.test(t)) return { oppExerted: true };

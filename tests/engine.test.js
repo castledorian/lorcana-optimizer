@@ -1362,3 +1362,14 @@ test('lot 48 : « another chosen », autre personnage banni en défi, jouer un p
     const c = C('Mrs', { fullText: 'During your turn, whenever another character is banished in a challenge, you may ready chosen Super character. If you do, they can\'t quest for the rest of this turn.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 49 : « ne peut pas quêter à moins que … »', () => {
+    const a = C('Gardien', { fullText: 'This character can\'t quest unless you have a character with 4 ⛉ or more in play.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const i = put(s, 0, a); refreshStatics(s);
+    assert.ok(!legalActions(s).some(x => x.t === 'quest' && x.id === i.id));
+    put(s, 0, C('Costaud', { willpower: 4 })); refreshStatics(s);
+    assert.ok(legalActions(s).some(x => x.t === 'quest' && x.id === i.id));
+    const b = C('Willie', { fullText: 'This character can\'t quest or challenge unless you put a card under him this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+});
