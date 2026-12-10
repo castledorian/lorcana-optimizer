@@ -1604,3 +1604,13 @@ test('lot 66 : choix modal à options multi-phrases, « other cards », encrier 
     const c = C('Kashekim', { fullText: 'At the end of your turn, if 2 or more cards were put into your discard this turn, you may put the top card of your deck into your inkwell facedown.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 67 : Adventurous, « During your turn, if … », statiques sur personnages épuisés', () => {
+    const a = C('Mickey', { fullText: "Adventurous HOT DOG! This character can't challenge." });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    assert.ok(a.keywords.cannot && a.keywords.cannot.challenge);
+    const b = C('Rival', { fullText: 'During your turn, if 2 or more cards were put into your discard this turn, this character gets +1 ◊.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Chef', { fullText: 'Your other exerted Floodborn characters gain Bodyguard.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});

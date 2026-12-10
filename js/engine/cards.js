@@ -121,6 +121,7 @@ export function parseEffects(card) {
                 s = rest.replace(/\.$/, ''); low = s.toLowerCase();
             }
         }
+        if ((m = s.match(/^Adventurous\b\s*(.*)$/))) { (keywords.cannot ||= {}).challenge = true; s = m[1].trim().replace(/^(?:[A-ZÀ-Ý0-9'’!?\-,.]+\s*)+(?=[A-ZÀ-Ý][a-zà-ÿ]|$)/, '').trim(); low = s.toLowerCase(); if (!s) continue; }
         if (/^If this character would be banished, put them into your inkwell facedown and exerted instead$/i.test(s)) { keywords.banishToInk = true; continue; }
         if ((m = s.match(/^(?!Universal|Temporary|Combo|Duo)([A-Z][\w']*(?: [A-Z][\w']*)*?) Shift (\d+)\s*(.*)$/))) {
             keywords.shift = +m[2]; keywords.shiftTrait = m[1].toLowerCase();
@@ -256,7 +257,8 @@ function parseStatic(s) {
     let here = false;
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
-    if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
+    if ((m = s.match(/^During your turn, if (.+?), ((?:this character|he|she|it) (?:gets?|gains?) .*)$/i)) && parseCond(m[1])) { cond = { myTurn: true, ...parseCond(m[1]) }; rest = m[2]; }
+    else if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^During (?:each opponent's turn|opponents' turns), (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^While being challenged, (.*)$/i))) { cond = { beingChallenged: true }; rest = m[1]; }
     else if ((m = s.match(/^(?:While|If) (.+?), ((?:this character|he|she|it) (?:gets?|gains?) (?!.*(?:this turn|until)).*)$/i)) || (m = s.match(/^While (.+?), (.*)$/i))) {
@@ -275,7 +277,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
-    else if ((m = rest.match(/^Your (other )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[2])) { rest = `${m[4]} ${m[5]}`; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[3] ? +m[3] : null; }
+    else if ((m = rest.match(/^Your (other )?(exerted )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[3])) { rest = `${m[5]} ${m[6]}`; subject = 'trait'; var staticTrait = m[3].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[4] ? +m[4] : null; var staticExerted = !!m[2]; }
     else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
@@ -284,7 +286,7 @@ function parseStatic(s) {
     const out = { cond, scope: subject, kw: {} };
     if (typeof staticName !== 'undefined') out.named = staticName;
     if (typeof staticFilter !== 'undefined') { out.filter = staticFilter; if (staticOther2) out.other = true; }
-    if (typeof staticTrait !== 'undefined') { out.trait = staticTrait; if (staticOther) out.other = true; if (staticMinStr != null) out.minStr = staticMinStr; }
+    if (typeof staticTrait !== 'undefined') { out.trait = staticTrait; if (staticOther) out.other = true; if (staticMinStr != null) out.minStr = staticMinStr; if (typeof staticExerted !== 'undefined' && staticExerted) out.exerted = true; }
     if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
     let any = false;
     for (const piece of (/ for each card under /.test(rest) ? [rest] : /[“"]/.test(rest) ? rest.split(/\s+and\s+/i) : rest.split(/,?\s+and\s+|,\s+/i))) {
