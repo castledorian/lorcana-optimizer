@@ -899,7 +899,7 @@ export function refreshStatics(s) {
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
-                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTr(i.card, st.trait) && !(st.other && i === src) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
+                    : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTr(i.card, st.trait) && !(st.other && i === src) && (!st.exerted || i.exerted) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
