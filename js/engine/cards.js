@@ -239,6 +239,7 @@ export function parseEffects(card) {
         }
         body = body.replace(/^you may\s+/i, '');
         let payCost = null, payAuto = false;
+        body = body.replace(/^pay (\d+)(?: ⬡)? and banish this (item|location|character) to /i, 'pay $1 to banish this $2 to ');
         const pm = body.match(/^pay (\d+) to (.*)$/i);
         if (pm) {
             payCost = +pm[1];
@@ -780,6 +781,7 @@ function parseOps(body) {
         else if ((m = p.match(/^remove up to (\d+) damage from (?:him|her|this character|it)$/i))) ops.push({ op: 'healSelf', n: +m[1] });
         else if ((m = p.match(/^move up to (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i)) || (m = p.match(/^move (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i))) ops.push({ op: 'moveDamage', n: +m[1] });
         else if (/^banish all opposing damaged characters$/i.test(p)) ops.push({ op: 'banishAll', side: 'opp', damaged: true });
+        else if (/^banish all characters with ¤ equal to or less than the ¤ (?:he|she|it) had in play$/i.test(p)) ops.push({ op: 'banishAll', side: 'both', kind: 'character', maxStr: 'self' });
         else if ((m = p.match(/^banish all (characters|items|locations)(?: with (\d+) ¤ or less)?$/i))) ops.push({ op: 'banishAll', side: 'both', kind: m[1].toLowerCase().replace(/s$/, ''), maxStr: m[2] ? +m[2] : null });
         else if ((m = p.match(/^exert all opposing characters(?: with (\d+) ¤ or less)?$/i))) ops.push({ op: 'exertAll', side: 'opp', maxStr: m[1] ? +m[1] : null });
         else if ((m = p.match(/^deal (\d+) damage to each of your other characters$/i))) ops.push({ op: 'damageOwn', n: +m[1] });

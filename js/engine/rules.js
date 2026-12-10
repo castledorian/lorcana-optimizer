@@ -583,7 +583,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const sd of sides) for (const t of s.p[sd].play.slice()) {
                     if (op.kind ? t.card.type.toLowerCase() !== op.kind : !isCharacter(t)) continue;
                     if (op.damaged && !(t.damage > 0)) continue;
-                    if (op.maxStr != null && strengthOf(t) > op.maxStr) continue;
+                    if (op.maxStr != null && strengthOf(t) > (op.maxStr === 'self' ? (self ? strengthOf(self) : 0) : op.maxStr)) continue;
+                    if (op.maxStr === 'self' && t === self) continue;
                     banish(s, sd, t);
                 }
                 break;
