@@ -257,8 +257,38 @@ function parseTargetedOp(p, ops) {
         ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^${T} gains? (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
+    } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'restrict', target: spec, what: m[2].toLowerCase(), duration: 'next' });
     } else return false;
     return true;
+}
+
+const KINDS = 'character|item|action|location|song';
+
+/** « Look at the top N cards of your deck. You may reveal … and put it into your hand. Put the rest … » → op 'dig', ou null. */
+function parseDig(body) {
+    const m = body.match(/^look at the top (\d+|a|one|two|three|four|five|six|seven) cards? of your deck\.?\s*(.*)$/i);
+    if (!m) return null;
+    const n = num(m[1].toLowerCase()) || 1;
+    let tail = m[2].trim().replace(/\.$/, '');
+    let rest = 'bottom', take = [];
+    // Le reste : fond du deck, défausse, encrier
+    if (/\s*put the rest on the bottom of your deck in any order$/i.test(tail)) tail = tail.replace(/\.?\s*put the rest on the bottom of your deck in any order$/i, '');
+    else if (/\s*put the rest into your discard$/i.test(tail)) { rest = 'discard'; tail = tail.replace(/\.?\s*put the rest into your discard$/i, ''); }
+    else if (/^put one into your hand and the other on the bottom of the deck$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
+    else if (/^put one into your hand and the other into your inkwell facedown and exerted$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'inkwell', must: true };
+    else if (tail === '') return null;
+    else return null;
+    // « You may reveal [up to] K <genre> card(s) [and up to K' …] and put it/them into your hand »
+    const r = tail.match(/^you may reveal (.+?) cards? and put (?:it|them) into your hand$/i) || tail.match(/^you may reveal (.+?) cards? and up to .+$/i);
+    if (!r) return null;
+    for (const piece of tail.replace(/^you may reveal /i, '').replace(/ and put (?:it|them) into your hand$/i, '').split(/ and (?=up to|an?\b|\d)/i)) {
+        const k = piece.match(new RegExp(`^(?:up to )?(a|an|one|two|\\d+)\\s+(?:(\\w+) )?(${KINDS})(?: cards?)?(?: with cost (\\d+) or less)?(?: cards?)?$`, 'i'));
+        if (!k) return null;
+        const trait = k[2] && !/^(a|an|up|to)$/i.test(k[2]) ? k[2].toLowerCase() : null;
+        take.push({ kind: k[3].toLowerCase(), trait, max: num(k[1].toLowerCase()) || 1, maxCost: k[4] ? +k[4] : null });
+    }
+    return take.length ? { op: 'dig', n, take, rest } : null;
 }
 
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
@@ -269,12 +299,14 @@ function parseOps(body) {
     const loot = body.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i);
     if (loot) return [{ op: 'loot', n: num(loot[1].toLowerCase()) }];
     if (look) return [{ op: 'search', n: num(look[1].toLowerCase()) || 1, kind: (look[2] || '').toLowerCase() || null }];
+    const dig = parseDig(body);
+    if (dig) return [dig];
     const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw|gain|deal)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
         const p = part.replace(/^you may\s+/i, m => m); // « may » = choix : on l'exécute si utile
-        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen/i.test(p)) return null;
+        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
@@ -282,6 +314,9 @@ function parseOps(body) {
         else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
         else if (/^return this (?:card|character) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
+        else if ((m = p.match(/^choose and discard (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^(?:they|he|she) can't (quest|challenge) for the rest of this turn$/i))) ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
+        else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: with cost (\d+) or less)? from your discard to your hand$/i))) ops.push({ op: 'recur', kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, maxCost: m[3] ? +m[3] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
         else return null;
