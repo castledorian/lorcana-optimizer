@@ -1969,3 +1969,14 @@ test('lot 92 : événements Boost (Scrooge Cavern Prospector, Donald Fred Honeyw
     const inst = s.p[0].play.find(i => i.card === b);
     assert.equal(inst.under, 1);
 });
+
+test('lot 93 : Port Authority (ink drop et lore pour chaque joueur)', () => {
+    const pa = toEngineCard({ fullName: 'Port', name: 'Port', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1, fullText: 'Once during your turn, whenever a character moves here, each player gets 1 ink drop and gains 1 lore.' });
+    assert.equal(pa.complete, true, JSON.stringify(pa.unparsed));
+    const s = game(); const loc = put(s, 0, pa); const c = put(s, 0, C('C')); ink(s, 0, 2);
+    const mv = legalActions(s).find(x => x.t === 'move' && x.id === c.id);
+    assert.ok(mv);
+    applyAction(s, mv);
+    assert.equal(s.p[0].lore, 1); assert.equal(s.p[1].lore, 1);
+    assert.equal(s.p[0].drops, 1); assert.equal(s.p[1].drops, 1);
+});

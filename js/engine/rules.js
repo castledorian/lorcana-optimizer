@@ -635,6 +635,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'loreUnlessPay': { const o = s.p[opp(who)]; if (readyInk(o) >= op.cost) payInk(o, op.cost); else addLore(s, who, op.n); break; }   // l'adversaire paie s'il le peut
             case 'buffMoved': { const o = s.movedOther; if (o) { const cur = o.tmp || (o.tmp = {}); if (op.strength) cur.strength = (cur.strength || 0) + op.strength; if (op.lore) cur.lore = (cur.lore || 0) + op.lore; } s.movedOther = null; break; }
             case 'exertSubj': if (s.evSubject) s.evSubject.exerted = true; break;
+            case 'loreBoth': addLore(s, 0, op.n); addLore(s, 1, op.n); break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
