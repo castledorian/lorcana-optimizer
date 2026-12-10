@@ -1595,3 +1595,12 @@ test('lot 65 : jouer une chanson / action de la défausse gratuitement puis la m
     assert.equal(s.p[0].deck[s.p[0].deck.length - 1], song);
     assert.ok(!s.p[0].discard.includes(song));
 });
+
+test('lot 66 : choix modal à options multi-phrases, « other cards », encrier prêt', () => {
+    const a = C('Education', { type: 'Action', cost: 3, fullText: 'Choose one:\n• Draw a card. Chosen character of yours gets +1 ◊ and gains Evasive until the start of your next turn.\n• Banish chosen damaged character.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Firefly', { type: 'Action', cost: 3, fullText: 'Choose one:\n• Banish chosen character with 2 ¤ or less.\n• If 2 or more other cards were put into your discard this turn, banish chosen character.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Kashekim', { fullText: 'At the end of your turn, if 2 or more cards were put into your discard this turn, you may put the top card of your deck into your inkwell facedown.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});

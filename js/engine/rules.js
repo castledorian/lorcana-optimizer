@@ -738,7 +738,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'ramp': {
                 const pl = s.p[who];
-                for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: false });
+                for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: !!op.ready });
                 break;
             }
             case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'bottomTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
