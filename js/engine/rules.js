@@ -496,7 +496,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const score = c => (c.inkable ? 10 : 0) + (c.type === 'Character' ? c.lore * 2 + c.strength : 3) - c.cost * 0.3;
                     const worst = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a));
                     pl.hand.splice(pl.hand.indexOf(worst), 1);
-                    pl.discard.push(worst);
+                    pl.discard.push(worst); discardTrig(s, who, worst);
                 }
                 break;
             }
@@ -586,7 +586,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const score = c => (c.inkable ? 10 : 0) + (c.type === 'Character' ? c.lore * 2 + c.strength : 3) - c.cost * 0.3;
                     const worst = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a));
                     pl.hand.splice(pl.hand.indexOf(worst), 1);
-                    pl.discard.push(worst);
+                    pl.discard.push(worst); discardTrig(s, who, worst);
                 }
                 break;
             }
@@ -1067,7 +1067,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'discardOrBanishSelf': {
                 // Choix : on défausse la carte la moins utile si on en a une, sinon on bannit
                 const pl = s.p[who];
-                if (pl.hand.length) { const w = pl.hand.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
+                if (pl.hand.length) { const w = pl.hand.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); discardTrig(s, who, w); }
                 else if (self) banish(s, who, self);
                 break;
             }
@@ -1103,7 +1103,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const list = pl.hand.filter(c => (c.type === 'Character' && hasTr(c, op.trait)) || c.type.toLowerCase() === op.kind);
                 if (!list.length) { lastOk = false; break; }
                 const worst = list.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0];
-                pl.hand.splice(pl.hand.indexOf(worst), 1); pl.discard.push(worst);
+                pl.hand.splice(pl.hand.indexOf(worst), 1); pl.discard.push(worst); discardTrig(s, who, worst);
                 lastOk = true;
                 break;
             }
@@ -1113,7 +1113,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const list = pl.hand.filter(ok);
                 if (!list.length) { lastOk = false; break; }
                 const worst = list.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0];
-                pl.hand.splice(pl.hand.indexOf(worst), 1); pl.discard.push(worst);
+                pl.hand.splice(pl.hand.indexOf(worst), 1); pl.discard.push(worst); discardTrig(s, who, worst);
                 runOps(s, who, op.ops, targetId, self, lastIn);
                 break;
             }
@@ -1404,6 +1404,17 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             s.evSubject = null;
         }
     }
+}
+
+/** « During your turn, when you discard this card, you may play it from your discard » (Mother Gothel, Look What You've Done). */
+function discardTrig(s, who, c) {
+    if (!c?.playOnDiscard || s.active !== who) return;
+    const pl = s.p[who];
+    const i = pl.discard.lastIndexOf(c); if (i < 0) return;
+    pl.discard.splice(i, 1);
+    if (c.type === 'Action') { fireEvent(s, who, 'actionPlayed', null); triggerEffects(s, who, c, 'play', null); pl.discard.push(c); return; }
+    const placed = putIntoPlay(s, who, c, {});
+    triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed);
 }
 
 function triggerEffects(s, who, card, trigger, targetId, inst = null) {
@@ -1754,7 +1765,7 @@ export function applyAction(s, a) {
             if (ab.exert !== false) inst.exerted = true;
             if (ab.oncePerTurn) inst.usedAb = { ...(inst.usedAb || {}), [a.k]: true };
             payInk(pl, ab.cost);
-            if (ab.discard && pl.hand.length) { const w = pl.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
+            if (ab.discard && pl.hand.length) { const w = pl.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); discardTrig(s, who, w); }
             if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
             if (ab.selfDamage) damage(s, who, inst, ab.selfDamage, true);
             if (ab.banishSelf) banish(s, who, inst);
