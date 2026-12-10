@@ -2747,3 +2747,18 @@ test('lot 144 : One Last Hope, Duchess, Shere Khan, Sulley', () => {
     refreshStatics(s2);
     assert.equal(loreOf(d), base + 1);
 });
+
+test('lot 145 : Rapunzel - Escaping the Tower, Goliath - Transformed Warrior', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Rapunzel - Escaping the Tower', 'Goliath - Transformed Warrior']) assert.equal(get(n).complete, true, n);
+    // Rapunzel : défausser une carte → +1 ◊ et Evasive
+    const s = game();
+    const r = put(s, 0, get('Rapunzel - Escaping the Tower')); r.dry = true;
+    s.p[0].hand = [C('Jetable')];
+    const base = loreOf(r);
+    applyAction(s, legalActions(s).find(x => x.t === 'activate' && x.id === r.id));
+    assert.equal(loreOf(r), base + 1);
+    assert.ok(kw(r, 'evasive'));
+    assert.equal(s.p[0].hand.length, 0);
+});

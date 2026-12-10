@@ -642,6 +642,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else { s.p[who].drops = (s.p[who].drops || 0) + 1; s.p[who].dropsGot = (s.p[who].dropsGot || 0) + 1; }
                 break;
             }
+            case 'moveDamageToOpp': {   // Goliath - Transformed Warrior : déplace jusqu'à N dégâts de ce personnage vers un adverse (celui qu'on peut achever d'abord)
+                if (!self || !(self.damage > 0)) { lastOk = false; break; }
+                const n = Math.min(op.n, self.damage);
+                const targets = effectTargets(s, who);
+                const t = targets.filter(i => willpowerOf(i) - i.damage <= n).sort((a, b) => strengthOf(b) - strengthOf(a))[0] || targets.sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!t) { lastOk = false; break; }
+                self.damage -= n; damage(s, opp(who), t, n, true);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
