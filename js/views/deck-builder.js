@@ -5,6 +5,10 @@ import { createCardPool } from '../components/card-pool.js';
 import { createDeckPanel } from '../components/deck-panel.js';
 import { createLanguageSelector } from '../components/language-selector.js';
 import { importDeckFromText, exportDeckToText } from '../core/deck-io.js';
+import Deck from '../core/deck.js';
+import metaStore from '../core/meta-store.js';
+import { buildCandidateDecks, toEngineCards, standings } from '../optimizer/meta-deck.js';
+import { runTournament } from '../engine/simulate.js';
 
 export function createDeckBuilderView() {
     const container = document.createElement('div');
@@ -48,6 +52,12 @@ export function createDeckBuilderView() {
     exportBtn.textContent = '📤 Exporter';
     exportBtn.style.cssText = 'font-size:12px; padding:6px 12px;';
     topRow.appendChild(exportBtn);
+
+    const metaBtn = document.createElement('button');
+    metaBtn.className = 'clear-filters-btn';
+    metaBtn.textContent = '🏆 Deck méta auto';
+    metaBtn.style.cssText = 'font-size:12px; padding:6px 12px;';
+    topRow.appendChild(metaBtn);
 
     header.querySelector('.header-container').appendChild(topRow);
 
@@ -135,6 +145,85 @@ export function createDeckBuilderView() {
         store.setDeck(result.deck);
         showToast(`${result.total} cartes importées`);
         if (notes.length === 0) importArea.style.display = 'none';
+    });
+
+    // --- Deck méta automatique (tournoi simulé entre decks bicolores) ---
+    const metaArea = document.createElement('div');
+    metaArea.className = 'meta-modal';
+    metaArea.hidden = true;
+    metaArea.innerHTML = `
+        <div class="meta-card" role="dialog" aria-label="Deck méta automatique">
+            <h3>Deck méta automatique</h3>
+            <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Le meilleur taux de victoire donne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (toutes les cartes ne sont pas encore modélisées).</p>
+            <div class="meta-progress" hidden><div class="meta-progress-fill"></div></div>
+            <div class="meta-status"></div>
+            <div class="meta-results"></div>
+            <div class="meta-actions">
+                <button type="button" class="clear-filters-btn meta-close">Fermer</button>
+                <button type="button" class="clear-filters-btn meta-run">Lancer le tournoi</button>
+            </div>
+        </div>`;
+    container.appendChild(metaArea);
+    const metaStatus = metaArea.querySelector('.meta-status');
+    const metaResults = metaArea.querySelector('.meta-results');
+    const metaProgress = metaArea.querySelector('.meta-progress');
+    const metaFill = metaArea.querySelector('.meta-progress-fill');
+    const metaRun = metaArea.querySelector('.meta-run');
+    let metaDecks = [];
+    let metaRunning = false;
+    const closeMeta = () => { metaArea.hidden = true; };
+    metaArea.querySelector('.meta-close').addEventListener('click', closeMeta);
+    metaArea.addEventListener('click', e => { if (e.target === metaArea) closeMeta(); });
+    metaBtn.addEventListener('click', () => {
+        metaArea.hidden = false;
+        if (!store.cardDB || !store.cardDB.ready) metaStatus.textContent = 'Base de cartes en cours de chargement…';
+    });
+    const loadMetaDeck = index => {
+        const deck = new Deck();
+        const db = store.cardDB;
+        metaDecks[index].entries.forEach(e => deck.addCard(db.translateFullName(e.fullName, 'en', db.language), e.quantity));
+        store.setDeck(deck);
+        showToast('Deck chargé dans le Deck Builder');
+        closeMeta();
+    };
+    metaResults.addEventListener('click', e => {
+        const btn = e.target.closest('[data-load]');
+        if (btn) loadMetaDeck(Number(btn.dataset.load));
+    });
+    metaRun.addEventListener('click', async () => {
+        if (metaRunning) return;
+        if (!store.cardDB || !store.cardDB.ready) { metaStatus.textContent = 'Base de cartes non chargée.'; return; }
+        metaRunning = true;
+        metaRun.disabled = true;
+        metaResults.innerHTML = '';
+        metaProgress.hidden = false;
+        metaFill.style.width = '0%';
+        metaStatus.textContent = 'Construction des decks…';
+        try {
+            const getWinrate = metaStore.hasData ? (card => metaStore.getCardWinrate(card.fullName, card.id)) : null;
+            await store.cardDB.ensureEnglish();
+            metaDecks = buildCandidateDecks(store.cardDB.englishCards(), getWinrate);
+            const FR_INK = { Amber: 'Ambre', Amethyst: 'Améthyste', Emerald: 'Émeraude', Ruby: 'Rubis', Sapphire: 'Saphir', Steel: 'Acier' };
+            const names = metaDecks.map(d => d.inks.map(i => FR_INK[i] || i).join(' / '));
+            const decks = metaDecks.map(d => toEngineCards(d, store.cardDB));
+            metaStatus.textContent = 'Tournoi en cours…';
+            const { wins, games } = await runTournament(decks, {
+                gamesPerPair: 6,
+                onProgress: ratio => { metaFill.style.width = `${Math.round(ratio * 100)}%`; }
+            });
+            const ranking = standings(names, wins, games);
+            metaStatus.textContent = `${ranking[0].games} parties pour le meilleur deck. Écart de quelques points = simple hasard : seuls les grands écarts comptent.`;
+            metaResults.innerHTML = `<table class="meta-table"><thead><tr><th>#</th><th>Encres</th><th>Victoires</th><th></th></tr></thead><tbody>${
+                ranking.map((r, i) => `<tr><td>${i + 1}</td><td>${r.name}</td><td>${Math.round(r.winrate * 100)} %</td><td><button type="button" class="clear-filters-btn" data-load="${r.index}">Charger</button></td></tr>`).join('')
+            }</tbody></table>`;
+        } catch (err) {
+            console.error(err);
+            metaStatus.textContent = 'Le tournoi a échoué : ' + (err.message || err);
+        } finally {
+            metaProgress.hidden = true;
+            metaRun.disabled = false;
+            metaRunning = false;
+        }
     });
 
     // Gestion de l'export
