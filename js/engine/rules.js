@@ -588,6 +588,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 }
                 break;
             }
+            case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) if (op.maxStr == null || strengthOf(t) <= op.maxStr) t.exerted = true; break;
             case 'oppDamageOne': {
                 // L'adversaire choisit : il minimise sa perte (un personnage qui survit, le moins cher)

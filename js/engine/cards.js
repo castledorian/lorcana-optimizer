@@ -197,6 +197,8 @@ export function parseEffects(card) {
         if ((m = s.match(/^If you have (\d+) or more cards in your hand, this character can't ready$/i))) { keywords.cantReadyHand = +m[1]; continue; }
         if ((m = s.match(/^If this is your first turn and you're not the first player, you pay (\d+) less to play this character$/i))) { keywords.firstTurnDiscount = +m[1]; continue; }
 
+        let enterExerted = false;
+        if ((m = s.match(/^This character may enter play exerted to (.+)$/i))) { enterExerted = true; s = `When you play this character, ${m[1]}`; }
         // Déclencheur
         const triggers = [];
         let body = s;
@@ -243,6 +245,7 @@ export function parseEffects(card) {
         }
 
         let ops = parseOps(body);
+        if (ops && enterExerted) ops = [{ op: 'exertSelf' }, ...ops];
         if (ops && payCost != null) ops = [{ op: payAuto ? 'payAuto' : 'payThen', cost: payCost, ops }];
         if (cond?.underAtLeast) keywords.usesUnder = true;
         if (ops) for (const trigger of triggers) effects.push({ trigger, ...(leaves ? { leaves: true } : {}), ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn } : {}), ops });

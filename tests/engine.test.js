@@ -1641,3 +1641,17 @@ test('lot 69 : « Each turn, only one character can challenge », « can\'t ⟳ 
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === a.id));
     assert.ok(!legalActions(s).some(x => x.t === 'challenge'));
 });
+
+test('lot 70 : « may enter play exerted to … » (toujours accepté, approximation)', () => {
+    const a = C('MacGuffin', { cost: 2, fullText: 'This character may enter play exerted to deal 3 damage to chosen damaged character.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const foe = put(s, 1, C('Cible', { willpower: 5 })); foe.damage = 1;
+    const i = put(s, 0, C('Muet', { cost: 1 }));
+    s.p[0].hand = [a]; ink(s, 0, 3);
+    const act = legalActions(s).find(x => x.t === 'play' && x.h === 0);
+    assert.ok(act);
+    applyAction(s, act);
+    const inst = s.p[0].play.find(x => x.card === a);
+    assert.ok(inst && inst.exerted);
+    assert.equal(foe.damage, 4);
+});
