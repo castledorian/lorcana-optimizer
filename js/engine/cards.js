@@ -191,6 +191,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests or challenges[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest', 'challenge'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
+        else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges (?:a character with (\d+) ¤ or less|an? (\w+) character)[,:]\s*(.*)$/i)) && (m[1] || !/^(?:another)$/i.test(m[2]))) { triggers.length = 0; triggers.push('challenge'); body = m[3]; preCond = { ...(m[1] ? { defStrMax: +m[1] } : { defTrait: m[2].toLowerCase() }) }; }
         else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
@@ -322,7 +323,7 @@ function parseEvent(s) {
     if ((ev = phrase.match(/^an? (?:(\w+) )?character is banished$/i)) && !/^(opposing|another)$/i.test(ev[1] || '')) return { trigger: 'charBanished', filter: { side: 'any', trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^one of your other (?:(\w+) )?characters is challenged and banished$/i))) return { trigger: 'allyChallengedBanished', filter: { other: true, trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if (/^an item is banished$/i.test(phrase)) return { trigger: 'itemBanished', filter: {}, once, myTurn, oppTurn, body };
-    if (/^a card is put into your inkwell$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
+    if (/^(?:a card is put into your inkwell|you put a card into your inkwell)$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
     if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character here challenges another character$/i.test(phrase)) return { trigger: 'allyChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
     if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
@@ -669,6 +670,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each player loses (\d+) lore$/i))) { ops.push({ op: 'loseLoreSelf', n: +m[1] }); ops.push({ op: 'oppLoseLore', n: +m[1] }); }
         else if (/^ready (?:this character|him|her|it)$/i.test(p)) ops.push({ op: 'readySelf' });
         else if (/^put this card on the top of your deck$/i.test(p)) ops.push({ op: 'selfTopdeck' });
+        else if ((m = p.match(/^put (?:up to )?(a|one|two|three|\d+) (?:\w+ )?cards? from chosen player's discard on the bottom of their deck(?: in any order)?$/i)) || (m = p.match(/^shuffle (a) card from chosen player's discard into their deck$/i))) ops.push({ op: 'oppDiscardBottom', n: num(m[1].toLowerCase()) });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }

@@ -602,6 +602,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
             case 'banishChallenger': { const a = s.challengeAttacker; if (a) { const side = s.p[0].play.includes(a) ? 0 : s.p[1].play.includes(a) ? 1 : -1; if (side >= 0) banish(s, side, a); } break; }
+            case 'oppDiscardBottom': {
+                // « chosen player » : on cible la défausse adverse (empêche ses récupérations), la meilleure carte d'abord
+                const o = s.p[opp(who)];
+                for (let k = 0; k < op.n && o.discard.length; k++) {
+                    const best = o.discard.reduce((a, b) => ((b.cost + b.lore) > (a.cost + a.lore) ? b : a));
+                    o.discard.splice(o.discard.indexOf(best), 1); o.deck.push(best);
+                }
+                break;
+            }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
@@ -752,6 +761,8 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.defStrMax != null && !(s.chDef && strengthOf(s.chDef) <= cond.defStrMax)) return false;
+    if (cond.defTrait && !(s.chDef && hasTr(s.chDef.card, cond.defTrait))) return false;
     if (cond.not && condOk(s, who, cond.not, card, trigger, inst)) return false;
     if (cond.putUnderTurn && !(pl.putUnder > 0)) return false;
     if (cond.songInDiscard && !pl.discard.some(c => c.isSong)) return false;
@@ -1103,7 +1114,9 @@ export function applyAction(s, a) {
             const toDef = Math.max(0, attStr - numKw(def, 'resist'));
             const toAtt = Math.max(0, defStr - numKw(att, 'resist'));
             pl.challenges++;
+            s.chDef = def;
             triggerEffects(s, who, att.card, 'challenge', null, att);
+            s.chDef = null;
             fireEvent(s, who, 'allyChallenge', att);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;
