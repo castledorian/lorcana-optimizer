@@ -312,7 +312,9 @@ export function specCandidates(s, who, spec) {
             out.push(i);
         }
     }
-    return out;
+    // John Smith - Undaunted Protector : l'adversaire doit choisir ce personnage s'il le peut
+    const forced = out.filter(i => i.card.mustBeChosen && !s.p[who].play.includes(i));
+    return forced.length ? forced : out;
 }
 
 /** Valeur d'une instance pour trier les cibles quand le choix n'est pas laissé à la recherche. */
@@ -1316,7 +1318,7 @@ export function refreshStatics(s) {
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && hasTrI(i, st.trait) && !(st.other && i === src) && (!st.exerted || i.exerted) && (st.minStr == null || i.card.strength + (i.st?.strength || 0) >= st.minStr))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
-                for (const t of targets) {
+                for (const t of targets.filter(i => st.maxCostFilter == null || i.card.cost <= st.maxCostFilter)) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
                     const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'inkTypes' ? new Set(pl.play.filter(isCharacter).flatMap(i => (i.card.color || '').split('-').filter(Boolean))).size : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'itemNames' ? new Set(pl.play.filter(i => i.card.type === 'Item').map(i => i.card.name)).size : p.what === 'otherLocation' ? pl.play.filter(i => isLocation(i) && i !== src).length : p.what === 'otherSinger' ? pl.play.filter(i => isCharacter(i) && i !== src && (i.card.singer != null || i.st?.singer)).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);

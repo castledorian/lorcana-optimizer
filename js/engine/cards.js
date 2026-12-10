@@ -206,6 +206,7 @@ export function parseEffects(card) {
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
         // Capacités statiques simples
+        if (/^Opponents must choose this character for actions and abilities if able$/i.test(s)) { keywords.mustBeChosen = true; continue; }
         if (/^You can have other \w+ characters in your deck regardless of ink type$/i.test(s)) { continue; }   // règle de construction de deck, sans effet en partie
         if (/^This (?:character|item|location) may enter play exerted$/i.test(s)) { continue; } // facultatif sans effet : un joueur rationnel ne le choisit jamais
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
@@ -289,6 +290,7 @@ function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
     if ((m = s.match(/^While this (?:item|location|character) is in play, that (character|location) gains (Evasive|Ward|Bodyguard)$/i))) return { cond: null, scope: 'bound', kw: { [m[2].toLowerCase()]: true } };
     if ((m = s.match(/^For each item with a different name you have in play, this character gets \+(\d+) ◊$/i))) return { cond: null, scope: 'self', kw: {}, lorePer: { n: +m[1], what: 'itemNames' } };
+    if ((m = s.match(/^During your turn, each opposing character with cost (\d+) or less gets -(\d+) ¤$/i))) return { cond: { myTurn: true }, scope: 'oppAll', kw: {}, strength: -m[2], maxCostFilter: +m[1] };
     if (/^They can't challenge or quest while this item is in play$/i.test(s)) return { cond: null, scope: 'boundAny', kw: {}, cant: { challenge: true, quest: true } };
     if ((m = s.match(/^If (you discarded a card this turn), this character gains Challenger \+(\d+) and can challenge ready characters this turn$/i))) return { cond: { discardedAtLeast: 1 }, scope: 'self', kw: {}, challenger: +m[2], ccr: { trait: null } };
     if ((m = s.match(/^Your (\w+(?: \w+)?) locations get \+(\d+) ⛉$/i)) && /^[A-Z]/.test(m[1])) return { cond: null, scope: 'locationsTrait', trait: m[1].toLowerCase(), kw: {}, willpower: +m[2] };
@@ -422,6 +424,7 @@ function parseEvent(s) {
     if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
     if (/^one of your characters or locations with a card under them is challenged$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { hasUnder: true }, once, myTurn, oppTurn, body };
     if (/^another character of yours enters play exerted$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: true, trait: null, kind: 'character', exerted: true }, once, myTurn, oppTurn, body };
+    { const cb = phrase.match(/^a character with cost (\d+) or less is banished$/i); if (cb) return { trigger: 'charBanished', filter: { side: 'any', maxCost: +cb[1] }, once, myTurn, oppTurn, body }; }
     if (/^you put 1 or more cards into your discard from your deck$/i.test(phrase)) return { trigger: 'milled', filter: {}, once, myTurn, oppTurn, body };
     if (/^a card leaves your discard$/i.test(phrase)) return { trigger: 'discardLeft', filter: {}, once, myTurn, oppTurn, body };
     if (/^an opposing character becomes exerted$/i.test(phrase)) return { trigger: 'oppExerted', filter: {}, once, myTurn, oppTurn, body };
@@ -1106,6 +1109,7 @@ export function toEngineCard(raw) {
         actCost: keywords.actCost || 0,
         oppInkExerted: !!keywords.oppInkExerted,
         shieldOpp: !!keywords.shieldOpp,
+        mustBeChosen: !!keywords.mustBeChosen,
         shiftDisc: keywords.shiftDisc || 0,
         noEvasiveGain: !!keywords.noEvasiveGain,
         anyShiftOnto: !!keywords.anyShiftOnto,
