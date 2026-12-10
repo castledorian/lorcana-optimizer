@@ -761,6 +761,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.beingChallenged && !(inst && s.beingChallenged === inst)) return false;
     if (cond.defStrMax != null && !(s.chDef && strengthOf(s.chDef) <= cond.defStrMax)) return false;
     if (cond.defTrait && !(s.chDef && hasTr(s.chDef.card, cond.defTrait))) return false;
     if (cond.not && condOk(s, who, cond.not, card, trigger, inst)) return false;
@@ -1108,11 +1109,13 @@ export function applyAction(s, a) {
             const def = findInst(s, opp(who), a.target);
             if (!att || !def) break;
             att.exerted = true;
+            s.beingChallenged = def; refreshStatics(s);   // « While being challenged, … »
             const attStr = strengthOf(att) + numKw(att, 'challenger');
             const defStr = isLocation(def) ? 0 : strengthOf(def);
             // Dégâts simultanés (Resist réduit les dégâts subis)
             const toDef = Math.max(0, attStr - numKw(def, 'resist'));
             const toAtt = Math.max(0, defStr - numKw(att, 'resist'));
+            s.beingChallenged = null;
             pl.challenges++;
             s.chDef = def;
             triggerEffects(s, who, att.card, 'challenge', null, att);

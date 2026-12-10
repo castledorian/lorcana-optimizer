@@ -240,6 +240,7 @@ function parseStatic(s) {
     rest = s;
     if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^During (?:each opponent's turn|opponents' turns), (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
+    else if ((m = s.match(/^While being challenged, (.*)$/i))) { cond = { beingChallenged: true }; rest = m[1]; }
     else if ((m = s.match(/^(?:While|If) (.+?), ((?:this character|he|she|it) (?:gets?|gains?) (?!.*(?:this turn|until)).*)$/i)) || (m = s.match(/^While (.+?), (.*)$/i))) {
         cond = parseCond(m[1]);
         if (!cond) return null;
@@ -254,6 +255,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your locations (gains?|gets?) (.*)$/i))) { rest = `${m[1]} ${m[2]}`; subject = 'locations'; }
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
+    else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[2])) { rest = `${m[4]} ${m[5]}`; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[3] ? +m[3] : null; }
     else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
@@ -280,6 +282,7 @@ function parseStatic(s) {
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
+        else if (/^can't be challenged$/i.test(piece)) { out.cant = { ...(out.cant || {}), challenged: true }; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Singer (\d+)$/i))) { out.singer = +k[1]; any = true; }
@@ -525,6 +528,7 @@ function parseDig(body) {
     let tail = m[2].trim().replace(/\.$/, '');
     let rest = 'bottom', take = [];
     // Le reste : fond du deck, défausse, encrier
+    tail = tail.replace(/^put (a|one|two|three|\d+) into your hand and the rest on the bottom of your deck(?: in any order)?$/i, 'put $1 into your hand. put the rest on the bottom of your deck in any order');
     if (/\s*put the rest on the bottom of your deck in any order$/i.test(tail)) tail = tail.replace(/\.?\s*put the rest on the bottom of your deck in any order$/i, '');
     else if (/\s*put the rest into your discard$/i.test(tail)) { rest = 'discard'; tail = tail.replace(/\.?\s*put the rest into your discard$/i, ''); }
     else if (/^put one into your hand and the rest on the bottom of your deck(?: in any order)?$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
@@ -532,6 +536,7 @@ function parseDig(body) {
     else if (/^put one into your hand and the other into your inkwell facedown and exerted$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'inkwell', must: true };
     else if (tail === '') return null;
     else return null;
+    { const pm = tail.match(/^put (a|one|two|three|\d+) into your hand$/i); if (pm) return { op: 'dig', n, take: [{ kind: null, max: num(pm[1].toLowerCase()) || 1 }], rest, must: true }; }
     // « You may reveal [up to] K <genre> card(s) [and up to K' …] and put it/them into your hand »
     const r = tail.match(/^you may reveal (.+?) cards? and put (?:it|them) into your hand$/i) || tail.match(/^you may reveal (.+?) cards? and up to .+$/i);
     if (!r) return null;
@@ -646,6 +651,7 @@ function parseOps(body) {
         })()) { /* ajouté */ }
         else if ((m = p.match(/^this character gets ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffSelf', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if (/^put a card from your hand into your inkwell facedown(?: and exerted)?$/i.test(p)) ops.push({ op: 'inkFromHand' });
+        else if ((m = p.match(/^chosen player draws (a|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^each player draws (a|one|two|three|\d+) cards?(?: and gains (\d+) lore)?$/i))) { ops.push({ op: 'drawAll', n: num(m[1].toLowerCase()) }); if (m[2]) ops.push({ op: 'loreAll', n: +m[2] }); }
         else if ((m = p.match(/^chosen opponent reveals their hand(?: and discards an? (song|location|action|item|non-character) card of (your|their) choice)?$/i))) { if (m[1]) ops.push({ op: 'oppDiscardKind', kind: m[1].toLowerCase(), mine: m[2].toLowerCase() === 'your' }); }
         else if ((m = p.match(/^remove up to (\d+) damage from this character$/i))) ops.push({ op: 'healSelf', n: +m[1] });

@@ -1399,3 +1399,18 @@ test('lot 51 : défi contre un adversaire faible / d\'un trait, défausse advers
     const c = C('Fairy', { type: 'Item', fullText: 'During your turn, whenever you put a card into your inkwell, chosen Princess character of yours gains Ward until the start of your next turn.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 52 : « While being challenged », « can\'t be challenged » de groupe, Sing Together + pioche / pioche triée', () => {
+    const a = C('Enchantress', { strength: 1, willpower: 5, fullText: 'While being challenged, this character gets +2 ¤.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const d = put(s, 1, a); d.exerted = true;
+    const att = put(s, 0, C('Att', { strength: 1, willpower: 5 })); att.dry = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === d.id));
+    assert.equal(att.damage, 3);
+    const b = C('Diablo', { fullText: 'While this character is exerted, your Villain characters can\'t be challenged.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Chant', { type: 'Action', cost: 8, subtypes: ['Song'], fullText: 'Sing Together 8 Look at the top 7 cards of your deck. Put 2 into your hand. Put the rest on the bottom of your deck in any order.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const e = C('Étoile', { type: 'Action', cost: 10, subtypes: ['Song'], fullText: 'Sing Together 10 Chosen player draws 5 cards.' });
+    assert.equal(e.complete, true, JSON.stringify(e.unparsed));
+});
