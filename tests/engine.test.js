@@ -1297,3 +1297,15 @@ test('lot 42 : double déclencheur « When A and when B »', () => {
     const b = C('Elsa', { fullText: 'When you play this character and whenever you play a location, you may exert chosen character with 3 ¤ or less.' });
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
 });
+
+test('lot 43 : déplacer des dégâts sur soi, récupérer selon ⛉, conditions à deux traits', () => {
+    const a = C('Luisa', { willpower: 5, fullText: 'Whenever this character quests, you may move up to 3 damage from chosen character to this character.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const l = put(s, 0, a); const v = put(s, 0, C('Blessé', { willpower: 5 })); v.damage = 3;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === l.id));
+    assert.equal(v.damage, 0); assert.equal(l.damage, 3);
+    const b = C('Chip', { fullText: 'When you play this character, you may return a character card with 4 ⛉ or more from your discard to your hand.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Doc', { fullText: 'When you play this character, if you have another Seven Dwarfs character or a Princess character in play, draw a card.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});

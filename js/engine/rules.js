@@ -456,7 +456,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'recur': {
                 const pl = s.p[who];
-                const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost);
+                const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
@@ -501,6 +501,16 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     triggerEffects(s, who, cand, 'play', null, placed);
                     fireEvent(s, who, 'cardPlayed', placed);
                 }
+                break;
+            }
+            case 'moveDamageSelf': {
+                if (!self) break;
+                const src = s.p[who].play.filter(i => isCharacter(i) && i !== self && i.damage > 0).sort((a, b) => b.damage - a.damage)[0];
+                if (!src) { lastOk = false; break; }
+                const room = Math.max(0, willpowerOf(self) - self.damage - 1);   // jamais jusqu'à la mort de ce personnage
+                const n = Math.min(op.n, src.damage, room);
+                if (n <= 0) break;
+                src.damage -= n; self.damage += n;
                 break;
             }
             case 'moveDamage': {
