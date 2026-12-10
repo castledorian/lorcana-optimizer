@@ -2644,3 +2644,16 @@ test('lot 137 : Angela - Night Warrior (Stone by Day perdu)', () => {
     refreshStatics(s);
     assert.ok(garg.st.noStone);
 });
+
+test('lot 137b : Woody - Leader of the Toys, Powerline - World\'s Greatest Rock Star', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Woody - Leader of the Toys', "Powerline - World's Greatest Rock Star"]) assert.equal(get(n).complete, true, n);
+    // Woody : un lieu nommé Andy's Room parmi les 4 premières cartes va en main
+    const s = game(); ink(s, 0, 10);
+    const room = toEngineCard({ fullName: "Andy's Room", name: "Andy's Room", type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1 });
+    s.p[0].deck = [C('a'), room, C('b'), C('c'), C('d')];
+    s.p[0].hand = [get('Woody - Leader of the Toys')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(s.p[0].hand.includes(room));
+});
