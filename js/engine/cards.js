@@ -172,9 +172,9 @@ export function parseEffects(card) {
             else if ((k = m[1].match(/^(?:(\w+) )?(action|item|character|song) card in your discard$/i))) dp = { what: 'discard', kind: k[2].toLowerCase(), trait: k[1] ? k[1].toLowerCase() : null };
             if (dp) { keywords.discountPer = { ...dp, n: +m[2] }; continue; }
         }
-        if ((m = s.match(/^If (.+?), you (?:pay (\d+) less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
+        if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
             const cond = parseCond(m[1]);
-            if (cond) { keywords.discountIf = { cond, n: m[2] ? +m[2] : 99 }; continue; }
+            if (cond) { (keywords.discountIfs ||= []).push({ cond, n: m[2] ? +m[2] : 99 }); continue; }
         }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         if ((m = s.match(/^Your (?:(exerted) |(\w+) )?characters can move here for free$/i))) { keywords.freeMove = { exerted: !!m[1], trait: m[2] ? m[2].toLowerCase() : null }; continue; }
@@ -386,6 +386,8 @@ function parseCond(text) {
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
+    if (/^you have a character in play with damage$/i.test(t)) return { anyDamaged: true };
+    if ((m = t.match(/^you have a character in play with (\d+) ¤ or more$/i))) return { charStrAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
     if (/^you removed damage this way$/i.test(t)) return { removedSome: true };
     if (/^any of the cards that were under them are character cards$/i.test(t)) return { hadCharUnder: true };
@@ -852,7 +854,7 @@ export function toEngineCard(raw) {
         canChallengeReady: keywords.canChallengeReady || null,
         freeMove: keywords.freeMove || null,
         discountPer: keywords.discountPer || null,
-        discountIf: keywords.discountIf || null,
+        discountIfs: keywords.discountIfs || null,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
         shift: keywords.shift,

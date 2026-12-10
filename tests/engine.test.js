@@ -1667,3 +1667,14 @@ test('lot 71 : « When you shift a character on top of this character, … »', 
     applyAction(s, sh[0]);
     assert.equal(s.p[0].lore, 1);
 });
+
+test('lot 72 : réductions de coût conditionnelles cumulables (Mulan)', () => {
+    const m = C('Mulan', { cost: 5, fullText: "If you have a character in play with damage, you pay 1 ⬡ less to play this character.\nIf you have a character in play with 5 ¤ or more, you pay 1 ⬡ less to play this character." });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const s = game();
+    assert.equal(costOf(s, 0, m), 5);
+    const a = put(s, 0, C('A', { strength: 5 }));
+    assert.equal(costOf(s, 0, m), 4);
+    a.damage = 1;
+    assert.equal(costOf(s, 0, m), 3);
+});
