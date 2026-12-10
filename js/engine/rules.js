@@ -486,7 +486,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'dig': {
                 const pl = s.p[who];
-                const top = pl.deck.splice(0, op.n);
+                const top = pl.deck.splice(0, op.nFromUnder ? (self?.under || 0) : op.n);
                 const worth = c => (c.type === 'Character' ? c.lore * 3 + c.strength + c.willpower * 0.5 : 4) - c.cost * 0.2 + (c.inkable ? 0 : 1);
                 const picked = [];
                 const doneGrp = new Set();
@@ -530,6 +530,10 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (top.length) pl.deck.push(top.shift());
                 } else if (op.mode === 'drawBottom') { const pl = s.p[who]; const c = pl.deck.pop(); if (c) pl.hand.push(c);
                 } else if (op.mode === 'selfToBottom') { const pl = s.p[who]; if (self) { const k = pl.discard.lastIndexOf(self.card); if (k >= 0) { pl.discard.splice(k, 1); pl.deck.push(self.card); } }
+                } else if (op.mode === 'topCharExerted') {   // Simba - King in the Making
+                    const pl = s.p[who]; const c = pl.deck.shift(); if (!c) break;
+                    if (c.type === 'Character') { const placed = putIntoPlay(s, who, c, { exerted: true }); triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }
+                    else pl.deck.push(c);
                 } else if (op.mode === 'selfPlayTop') {   // Dash Parr : jouer la carte du dessus (coûts payés) ; sinon défausse (approximation : coût payé si possible)
                     const pl = s.p[who]; const c = pl.deck[0]; if (!c) break;
                     if (c.cost <= readyInk(pl)) {
