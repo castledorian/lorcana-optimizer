@@ -3236,3 +3236,34 @@ test('lot 175 : Ancestral Guitar et Mamá Imelda\'s Blessing', () => {
     assert.equal(strengthOf(v), 2);
     assert.equal(cant(v, 'sing'), true);
 });
+
+test('lot 176 : 4*Town, Aladdin & Genie, Mamá Imelda, Rapunzel & Flynn, Woody & Buzz', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    const names = ['4*Town - Hottest Band of the Year', 'Aladdin & Genie - Mischievous Pals', 'Mamá Imelda - No-Nonsense Ancestor', 'Rapunzel & Flynn Rider - Unlikely Pair', 'Woody & Buzz Lightyear - Best Buddies'];
+    for (const n of names) assert.equal(card(n).complete, true, n);
+    // Aladdin & Genie : 2 cartes au fond, on pioche 3
+    const s = game(); ink(s, 0, 9);
+    s.p[0].deck = [C('d1'), C('d2'), C('d3'), C('d4')];
+    s.p[0].hand = [card(names[1]), C('a'), C('b'), C('c')];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(s.p[0].hand.length, 4);   // 3 - 2 + 3
+    // Mamá Imelda : 3 cartes de la défausse sous le paquet
+    const s2 = game(); ink(s2, 0, 9);
+    s2.p[0].discard = [C('x1'), C('x2'), C('x3')]; s2.p[0].hand = [card(names[2])];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'play'));
+    assert.equal(s2.p[0].discard.length, 0);
+    assert.equal(s2.p[0].play.length, 1);
+    // …sinon elle est bannie
+    const s3 = game(); ink(s3, 0, 9);
+    s3.p[0].hand = [card(names[2])];
+    applyAction(s3, legalActions(s3).find(a => a.t === 'play'));
+    assert.equal(s3.p[0].play.length, 0);
+    // Rapunzel & Flynn : un personnage défaussé pendant mon tour est joué
+    const s4 = game(); ink(s4, 0, 9);
+    put(s4, 0, card(names[3]));
+    s4.p[0].deck = [C('d1'), C('d2')];
+    s4.p[0].hand = [toEngineCard({ fullName: 'Tri', name: 'Tri', type: 'Action', cost: 1, fullText: 'Draw a card, then choose and discard a card.' }), C('Perso', { cost: 1 })];
+    applyAction(s4, legalActions(s4).find(a => a.t === 'play' && s4.p[0].hand[a.h].name === 'Tri'));
+    assert.equal(s4.p[0].play.length, 2);
+});

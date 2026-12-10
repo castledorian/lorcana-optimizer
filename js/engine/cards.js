@@ -25,6 +25,7 @@ const KEYWORD_LINE = /^(?:(?:alert|evasive|rush|bodyguard|ward|reckless|vanish|s
  * (retours à la ligne de mise en page) est recollé puis découpé en phrases.
  */
 function sentences(text) {
+    text = String(text).replace(/\s*\.\.\.AND BEYOND!/g, '');   // nom de capacité de Woody & Buzz
     const out = [];
     let buffer = [];
     const flush = () => {
@@ -59,7 +60,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(draw a card for each 1 lore lost this way|its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if a character named .+? is chosen, remove up to|if you have a character named .+? in play, chosen character gets|then, if you have a location named|if you have a seven dwarfs character and|draw a card for each different ink type of cards revealed|if one of them is cost 3 or less|banish all other characters with the same name|for each 1 damage removed this way, you pay|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|if it's an? (?:character|action) card, (?:they|you) may|each player who reveals|if it's a character card, you may play that character for free and they enter play exerted|you may deal \d+ damage to chosen character for each item card put into your discard|if it's a character card named \w+, you may reveal it|otherwise, put it on either|reveal up to \d+ character cards with singer|if you have another \w+ character in play, choose both instead|if an? \w+ character is chosen, (?:they|he|she) may also|for each opponent who doesn't|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(\.\.\.and beyond!|draw a card for each 1 lore lost this way|its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if a character named .+? is chosen, remove up to|if you have a character named .+? in play, chosen character gets|then, if you have a location named|if you have a seven dwarfs character and|draw a card for each different ink type of cards revealed|if one of them is cost 3 or less|banish all other characters with the same name|for each 1 damage removed this way, you pay|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|if it's an? (?:character|action) card, (?:they|you) may|each player who reveals|if it's a character card, you may play that character for free and they enter play exerted|you may deal \d+ damage to chosen character for each item card put into your discard|if it's a character card named \w+, you may reveal it|otherwise, put it on either|reveal up to \d+ character cards with singer|if you have another \w+ character in play, choose both instead|if an? \w+ character is chosen, (?:they|he|she) may also|for each opponent who doesn't|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -197,6 +198,7 @@ export function parseEffects(card) {
             if (cond) { (keywords.discountIfs ||= []).push({ cond, n: m[2] ? +m[2] : 99 }); continue; }
         }
         if (/^During your turn, when you discard this card, you may play (?:this character|it) from your discard$/i.test(s)) { keywords.playOnDiscard = true; continue; }
+        if (/^During your turn, whenever you discard a character card, you may play that character from your discard$/i.test(s)) { keywords.playDiscardedChar = true; continue; }
         if ((m = s.match(/^You may put (?:a|an) (\w+) character card from your discard on the bottom of your deck to play this character for free$/i))) { keywords.altPlay = { trait: m[1].toLowerCase(), n: 1 }; continue; }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         if ((m = s.match(/^Your (?:(exerted) |(\w+) )?characters can move here for free$/i))) { keywords.freeMove = { exerted: !!m[1], trait: m[2] ? m[2].toLowerCase() : null }; continue; }
@@ -252,6 +254,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) (?:this (?:character|item|location)|he|she|it) leaves play[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; leaves = true; }
+        else if ((m = s.match(/^[Ww]henever this character sings a song with Sing Together[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('sing'); body = m[1]; preCond = { singTogetherSong: true }; }
         else if ((m = s.match(/^(?:Once during your turn, )?[Ww]henever this character sings a song[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('sing'); body = m[1]; }
         else if ((m = s.match(/^When(?:ever)? this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
@@ -790,6 +793,9 @@ function parseOps(body) {
     if ((rv = body.match(/^(?:you may )?choose and discard an? (\w+) character card or an? (location|item|action) card from your hand\.? if you do, deal (\d+) damage to chosen character\.?$/i))) return [{ op: 'discardMatch', trait: rv[1], kind: rv[2].toLowerCase() }, { op: 'ifDone', ops: [{ op: 'damage', n: +rv[3], target: parseTarget('chosen character') }] }];
     if ((rv = body.match(/^give (chosen .+?) the (\w+) classification( until the start of your next turn| this turn)?\.?$/i)) && parseTarget(rv[1])) return [{ op: 'grant', target: parseTarget(rv[1]), trait: rv[2].toLowerCase(), duration: /next/i.test(rv[3] || '') ? 'next' : 'turn' }];
     if ((rv = body.match(/^each opponent loses (\d+) lore\.? draw a card for each 1 lore lost this way\.?$/i))) return [{ op: 'oppLoseLore', n: +rv[1] }, { op: 'drawLoreLost' }];
+    if (/^if chosen opponent has more cards in their hand than you, draw cards until you have the same number\.?\s*(?:\.\.\.and beyond!)?$/i.test(body)) return [{ op: 'drawUntilOpp' }];
+    if (/^(?:you may )?put any number of cards from your hand on the bottom of your deck in any order\.? if you do, draw that number of cards plus 1\.?$/i.test(body)) return [{ op: 'handBottomDraw' }];
+    if (/^put 3 cards from your discard on the bottom of your deck in any order or banish (?:her|him|this character)\.?$/i.test(body)) return [{ op: 'discardBottomOrBanish', n: 3 }];
     if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
@@ -1135,6 +1141,7 @@ export function toEngineCard(raw) {
         moveDiscOnce: keywords.moveDiscOnce || 0,
         altPlay: keywords.altPlay || null,
         playOnDiscard: !!keywords.playOnDiscard,
+        playDiscardedChar: !!keywords.playDiscardedChar,
         noEvasiveGain: !!keywords.noEvasiveGain,
         anyShiftOnto: !!keywords.anyShiftOnto,
         altNames: keywords.altNames || null,

@@ -483,6 +483,19 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'lore': addLore(s, who, op.n); break;
             case 'oppLoseLore': { const o = s.p[opp(who)]; const had = o.lore; o.lore = Math.max(0, o.lore - op.n); s.loreLost = had - o.lore; break; }
+            case 'drawUntilOpp': { const d = s.p[opp(who)].hand.length - s.p[who].hand.length; if (d > 0) draw(s, who, d); break; }
+            case 'handBottomDraw': {   // Aladdin & Genie : approximation, on renvoie au plus 2 des cartes les moins utiles
+                const pl = s.p[who]; let k = 0;
+                const score = c => c.cost + c.lore + (c.inkable ? 0 : 3);
+                while (k < 2 && pl.hand.length > 1) { const w = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a)); pl.hand.splice(pl.hand.indexOf(w), 1); pl.deck.push(w); k++; }
+                draw(s, who, k + 1); break;
+            }
+            case 'discardBottomOrBanish': {   // Mamá Imelda
+                const pl = s.p[who];
+                if (pl.discard.length >= op.n) { for (let k = 0; k < op.n; k++) pl.deck.push(pl.discard.shift()); }
+                else if (self) banish(s, who, self);
+                break;
+            }
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
                 const o = s.p[opp(who)];
@@ -1296,6 +1309,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.playedCostAtLeast && !((pl.maxCharCost || 0) >= cond.playedCostAtLeast)) return false;
     if (cond.highestCost) { const mine = Math.max(-1, ...pl.play.filter(isCharacter).map(i => i.card.cost)); const theirs = Math.max(-1, ...s.p[opp(who)].play.filter(isCharacter).map(i => i.card.cost)); if (!(mine >= 0 && mine >= theirs)) return false; }
     if (cond.newItemName) { const sub = s.evSubject; if (!sub || pl.play.some(i => i !== sub && i.card.type === 'Item' && i.card.name === sub.card.name)) return false; }
+    if (cond.singTogetherSong && !s.stSong) return false;
     if (cond.discardLeftAny && !(s.discLeft > 0)) return false;
     if (cond.bannedNamed && !(s.bannedNames || []).includes(cond.bannedNamed)) return false;
     if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
@@ -1410,7 +1424,8 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
 
 /** « During your turn, when you discard this card, you may play it from your discard » (Mother Gothel, Look What You've Done). */
 function discardTrig(s, who, c) {
-    if (!c?.playOnDiscard || s.active !== who) return;
+    if (!c || s.active !== who) return;
+    if (!c.playOnDiscard && !(c.type === 'Character' && s.p[who].play.some(i => i.card.playDiscardedChar))) return;   // Rapunzel & Flynn Rider
     const pl = s.p[who];
     const i = pl.discard.lastIndexOf(c); if (i < 0) return;
     pl.discard.splice(i, 1);
@@ -1672,7 +1687,7 @@ export function applyAction(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
-            s.singers = null;
+            s.singers = null; s.stSong = a.t === 'sing' && !!c.singTogether;
             if (c.isSong) pl.songCards = (pl.songCards || []).concat([c]);
             if (a.alt) { for (let k = 0; k < c.altPlay.n; k++) { const j = pl.discard.findIndex(d => d.type === 'Character' && hasTr(d, c.altPlay.trait)); if (j >= 0) pl.deck.push(pl.discard.splice(j, 1)[0]); } }
             s.paid = a.t === 'play' ? (a.alt ? 0 : costOf(s, who, c)) : null; s.paidType = c.type;
