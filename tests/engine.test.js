@@ -1800,3 +1800,16 @@ test('lot 80 : Resist réduit les dégâts d\'effets, sauf « can\'t be reduced 
         assert.equal(t.damage, dmg);
     }
 });
+
+test('lot 81 : « takes no damage from the challenge » (Beast, Rafiki)', () => {
+    const b = C('Beast', { strength: 2, willpower: 3, fullText: "Whenever this character challenges, if he's at a location, he takes no damage from the challenge." });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const r = C('Rafiki', { fullText: 'Whenever he challenges a Hyena character, this character takes no damage from the challenge.' });
+    assert.equal(r.complete, true, JSON.stringify(r.unparsed));
+    const s = game();
+    const loc = put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 1, willpower: 5, lore: 1, moveCost: 1 }));
+    const i = put(s, 0, b); i.dry = true; i.at = loc.id;
+    const e = put(s, 1, C('Def', { strength: 5, willpower: 5 })); e.exerted = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === i.id));
+    assert.equal(i.damage, 0); assert.equal(e.damage, 2);
+});

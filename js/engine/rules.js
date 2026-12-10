@@ -611,6 +611,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'shuffleSelfIn': if (self && s.p[who].play.includes(self)) { const pl = s.p[who]; pl.play.splice(pl.play.indexOf(self), 1); const d = pl.deck; d.splice(Math.floor(s.rng() * (d.length + 1)), 0, self.card); } break;
+            case 'noChDamage': s.chNoDmg = true; break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -1284,15 +1285,16 @@ export function applyAction(s, a) {
             const toAtt = Math.max(0, defStr - numKw(att, 'resist'));
             s.beingChallenged = null;
             pl.challenges++;
-            s.chDef = def;
+            s.chDef = def; s.chNoDmg = false;
             triggerEffects(s, who, att.card, 'challenge', null, att);
             s.chDef = null;
+            const toAttFinal = s.chNoDmg ? 0 : toAtt; s.chNoDmg = false;
             fireEvent(s, who, 'allyChallenge', att);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;
             s.challengeDefender = def; s.challengeAttacker = att;
             damage(s, opp(who), def, toDef, true);
-            damage(s, who, att, toAtt, true);
+            damage(s, who, att, toAttFinal, true);
             s.inChallenge = false;
             s.challengeDefender = null; s.challengeAttacker = null;
             if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) { triggerEffects(s, who, att.card, 'challengeBanish', null, att); fireEvent(s, who, 'allyBanishChallenge', att); }
