@@ -2182,3 +2182,17 @@ test('lot 109 : types d’encre différents, Résistance aux lieux, cartes de la
     const s2 = game(); put(s2, 0, mim); s2.p[0].hand = [C('NonInk', { inkable: false })]; s2.p[0].inked = false;
     assert.ok(legalActions(s2).some(x => x.t === 'ink'));
 });
+
+test('lot 110 : « ne subit aucun dégât en défiant » et Flippant Taunt (partie à 2 joueurs)', () => {
+    const pb = C('PB', { type: 'Action', fullText: 'Chosen character of yours takes no damage while challenging this turn.' });
+    assert.equal(pb.complete, true, JSON.stringify(pb.unparsed));
+    const ft = C('FT', { type: 'Action', fullText: 'Until the start of your next turn, chosen opposing character gains Reckless and, if you have 2 or more opponents, can\'t challenge your characters or locations.' });
+    assert.equal(ft.complete, true, JSON.stringify(ft.unparsed));
+    const s = game(); ink(s, 0, 10);
+    const att = put(s, 0, C('Att', { strength: 3, willpower: 5 })); att.dry = true;
+    const def = put(s, 1, C('Def', { strength: 4, willpower: 9 })); def.exerted = true;
+    s.p[0].hand = [pb]; refreshStatics(s);
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id));
+    assert.equal(att.damage, 0); assert.equal(def.damage, 3);
+});
