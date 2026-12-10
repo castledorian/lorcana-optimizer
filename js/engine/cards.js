@@ -614,7 +614,7 @@ function parseDig(body) {
     if (/\s*put the rest on the bottom of your deck in any order$/i.test(tail)) tail = tail.replace(/\.?\s*put the rest on the bottom of your deck in any order$/i, '');
     else if (/\s*put the rest into your discard$/i.test(tail)) { rest = 'discard'; tail = tail.replace(/\.?\s*put the rest into your discard$/i, ''); }
     else if (/^put one into your hand and the rest on the bottom of your deck(?: in any order)?$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
-    else if (/^put one into your hand and the other on the bottom of the deck$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
+    else if (/^put one into your hand and the other on the bottom of (?:the|your) deck$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
     else if (/^put one into your hand and the other into your inkwell facedown and exerted$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'inkwell', must: true };
     else if (tail === '') return null;
     else return null;

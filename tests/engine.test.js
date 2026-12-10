@@ -1994,3 +1994,8 @@ test('lot 94 : Demona (piocher jusqu\'à 3), DunBroch Tapestry, Pizza Planet', (
     applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
     assert.equal(s.p[0].hand.length, 3); assert.equal(s.p[1].hand.length, 3);
 });
+
+test('lot 95 : regarder 2 cartes, une en main, l\'autre au fond (« your deck »)', () => {
+    const b = C('Bruno', { fullText: 'When you play this character, you may look at the top 2 cards of your deck. Put one into your hand and the other on the bottom of your deck.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+});
