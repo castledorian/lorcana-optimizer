@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toEngineCard, parseEffects } from '../js/engine/cards.js';
-import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics } from '../js/engine/rules.js';
+import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf } from '../js/engine/rules.js';
 import { planTurn, evaluate } from '../js/engine/ai.js';
 import { playMatch } from '../js/engine/match.js';
 
@@ -748,4 +748,30 @@ test('lot 10 : mettre un personnage dans l\'encrier, cibles multi-types', () => 
     assert.equal(s.p[1].inkwell[0].ready, false);
     const bounce = C('Renvoi', { fullText: "When you play this character, you may return chosen character, item, or location with cost 2 or less to their player's hand." });
     assert.equal(bounce.complete, true, JSON.stringify(bounce.unparsed));
+});
+
+test('lot 11 : capacités sans ⟳, bannir cet objet, remises par carte, ne peut pas être défié', () => {
+    const bomb = C('Bombe', { type: 'Item', fullText: 'BONK! 1 ⬡, Banish this item — Deal 1 damage to chosen character.' });
+    assert.equal(bomb.complete, true, JSON.stringify(bomb.unparsed));
+    const s = game(); ink(s, 0, 2);
+    const it = put(s, 0, bomb);
+    const foe = put(s, 1, C('Cible', { willpower: 3 }));
+    const act = legalActions(s).find(a => a.t === 'activate' && a.target === foe.id);
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(foe.damage, 1);
+    assert.equal(s.p[0].play.includes(it), false, 'objet banni');
+    const big = C('Gros', { cost: 7, fullText: 'For each character you have in play, you pay 1 ⬡ less to play this character.' });
+    assert.equal(big.complete, true, JSON.stringify(big.unparsed));
+    const s2 = game(); put(s2, 0, C('a')); put(s2, 0, C('b'));
+    assert.equal(costOf(s2, 0, big), 5);
+    const shield = C('Bouclier', { fullText: "When you play this character, chosen character can't be challenged until the start of your next turn." });
+    assert.equal(shield.complete, true, JSON.stringify(shield.unparsed));
+    const dual = C('Duo', { fullText: 'When you play this character, chosen character gets +3 ¤ and gains Evasive this turn.' });
+    assert.equal(dual.complete, true, JSON.stringify(dual.unparsed));
+    const s3 = game(); ink(s3, 0, 5); const mine = put(s3, 0, C('Ami')); s3.p[0].hand = [dual];
+    const pa = legalActions(s3).find(a => a.t === 'play' && a.target === mine.id);
+    applyAction(s3, pa);
+    assert.equal(strengthOf(mine), 5);
+    assert.ok(kw(mine, 'evasive'));
 });

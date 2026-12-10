@@ -89,11 +89,30 @@ export function parseEffects(card) {
         if ((m = s.match(/^Shift (\d+)$/i))) { keywords.shift = +m[1]; continue; }
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
 
-        if ((m = s.match(/^(?:[^a-z⟳]*?\s)?⟳(?:,\s*(\d+))?\s*[—-]\s*(.*)$/))) {
+        if ((m = s.match(/^(?:[^a-z⟳—]*?\s)?((?:⟳|\d+|Banish this (?:item|character|location))(?:\s*,\s*(?:⟳|\d+|Banish this (?:item|character|location)))*)\s*[—-]\s*(.*)$/))) {
+            let ink = 0, exert = false, banishSelf = false;
+            for (const tok of m[1].split(/\s*,\s*/)) {
+                if (tok === '⟳') exert = true;
+                else if (/^\d+$/.test(tok)) ink += +tok;
+                else banishSelf = true;
+            }
             const ops = parseOps(m[2].replace(/\.$/, ''));
-            if (ops) abilities.push({ cost: m[1] ? +m[1] : 0, ops });
+            if (ops) abilities.push({ cost: ink, exert, banishSelf, ops });
             else unparsed.push(raw);
             continue;
+        }
+        if ((m = s.match(/^For each (.+?), you pay (\d+) less to play this (?:character|item|action|location|song)$/i))) {
+            let dp = null, k;
+            if (/^card in your inkwell$/i.test(m[1])) dp = { what: 'inkwell' };
+            else if (/^character you have in play$/i.test(m[1])) dp = { what: 'chars' };
+            else if (/^exerted character in play$/i.test(m[1])) dp = { what: 'exerted' };
+            else if (/^location you have in play$/i.test(m[1])) dp = { what: 'locations' };
+            else if ((k = m[1].match(/^(?:(\w+) )?(action|item|character|song) card in your discard$/i))) dp = { what: 'discard', kind: k[2].toLowerCase(), trait: k[1] ? k[1].toLowerCase() : null };
+            if (dp) { keywords.discountPer = { ...dp, n: +m[2] }; continue; }
+        }
+        if ((m = s.match(/^If (.+?), you (?:pay (\d+) less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
+            const cond = parseCond(m[1]);
+            if (cond) { keywords.discountIf = { cond, n: m[2] ? +m[2] : 99 }; continue; }
         }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         const st = parseStatic(s);
@@ -297,7 +316,22 @@ function parseTargetedOp(p, ops) {
         ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: m[2].toLowerCase(), duration: 'next' });
-    } else return false;
+    }
+    else if ((m = p.match(new RegExp(`^${T} can't be challenged(?: until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'restrict', target: spec, what: 'challenged', duration: /next turn/i.test(p) ? 'next' : 'turn' });
+    } else if ((m = p.match(new RegExp(`^${T} (?:gets?|gains?) (.+?)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        const sub = [];
+        for (const piece of m[2].split(/,? and /i)) {
+            let k;
+            if ((k = piece.match(/^([+-]\d+) (¤|◊)$/))) sub.push({ op: 'buff', target: spec, [k[2] === '¤' ? 'strength' : 'lore']: +k[1], duration: duration(p) });
+            else if ((k = piece.match(/^(?:gains? )?(Challenger|Resist) \+(\d+)$/i))) sub.push({ op: 'buff', target: spec, [k[1].toLowerCase()]: +k[2], duration: duration(p) });
+            else if ((k = piece.match(new RegExp(`^(?:gains? )?(${KEYWORDS.join('|')})$`, 'i')))) sub.push({ op: 'grant', target: spec, kw: k[1].toLowerCase(), duration: duration(p) });
+            else return false;
+        }
+        if (sub.length < 2) return false;
+        sub.forEach((o, i) => ops.push(i === 0 ? o : { ...o, ref: 'last' }));
+    }
+    else return false;
     return true;
 }
 
@@ -339,7 +373,7 @@ function parseOps(body) {
     if (look) return [{ op: 'search', n: num(look[1].toLowerCase()) || 1, kind: (look[2] || '').toLowerCase() || null }];
     const dig = parseDig(body);
     if (dig) return [dig];
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw|gain|deal)/i).map(p => p.trim()).filter(Boolean);
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw\b|gain\b|deal\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
@@ -372,6 +406,7 @@ function parseOps(body) {
             ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
             if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
         }
+        else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
         else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
         else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: with cost (\d+) or less)? from your discard to your hand$/i))) ops.push({ op: 'recur', kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, maxCost: m[3] ? +m[3] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
@@ -422,6 +457,8 @@ export function toEngineCard(raw) {
         challenger: keywords.challenger,
         entersExerted: !!keywords.entersExerted,
         entersDamage: keywords.entersDamage || 0,
+        discountPer: keywords.discountPer || null,
+        discountIf: keywords.discountIf || null,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
         shift: keywords.shift,

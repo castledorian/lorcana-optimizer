@@ -142,7 +142,18 @@ export function costOf(s, who, c) {
     const pl = s.p[who];
     const off = c.firstTurnDiscount && pl.turns === 1 && who !== s.first ? c.firstTurnDiscount : 0;
     const d = discountFor(pl, c);
-    return Math.max(0, c.cost - off - d);
+    let per = 0;
+    if (c.discountPer) {
+        const dp = c.discountPer;
+        const n = dp.what === 'inkwell' ? pl.inkwell.length
+            : dp.what === 'chars' ? pl.play.filter(isCharacter).length
+            : dp.what === 'exerted' ? s.p[0].play.concat(s.p[1].play).filter(i => isCharacter(i) && i.exerted).length
+            : dp.what === 'locations' ? pl.play.filter(isLocation).length
+            : pl.discard.filter(x => (dp.kind === 'song' ? x.isSong : x.type.toLowerCase() === dp.kind) && (!dp.trait || (x.traits || []).includes(dp.trait))).length;
+        per += dp.n * n;
+    }
+    if (c.discountIf && condOk(s, who, c.discountIf.cond, c, 'hand')) per += c.discountIf.n;
+    return Math.max(0, c.cost - off - d - per);
 }
 
 export const readyInk = pl => pl.inkwell.reduce((n, i) => n + (i.ready ? 1 : 0), 0);
@@ -412,11 +423,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
                 let found = null;
-                if (targetId != null) {
+                if (op.ref === 'last' && lastTarget) found = lastTarget;
+                else if (targetId != null) {
                     found = findAny(s, targetId);
                     if (found && !specCandidates(s, who, op.target).includes(found.inst)) found = null;
                 }
-                if (!found) {
+                if (!found && op.ref !== 'last') {
                     const auto = autoTarget(s, who, op);
                     if (auto) found = { inst: auto, side: s.p[0].play.includes(auto) ? 0 : 1 };
                 }
@@ -565,10 +577,10 @@ function canSing(inst, song) {
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
 export function challengeTargets(s, who, attacker) {
     const enemy = s.p[opp(who)].play;
-    const chars = enemy.filter(i => isCharacter(i) && i.exerted && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
+    const chars = enemy.filter(i => isCharacter(i) && i.exerted && !cant(i, 'challenged') && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
     const guards = chars.filter(i => kw(i, 'bodyguard'));
     const targets = guards.length ? guards : chars;
-    return targets.concat(enemy.filter(isLocation));
+    return targets.concat(enemy.filter(i => isLocation(i) && !cant(i, 'challenged')));
 }
 
 export function legalActions(s) {
@@ -652,10 +664,10 @@ export function legalActions(s) {
     // Capacités activées (⟳) : épuiser, payer, appliquer l'effet
     for (const inst of pl.play) {
         const list = inst.card.abilities;
-        if (!list || !list.length || inst.exerted) continue;
-        if (isCharacter(inst) && !inst.dry) continue;
+        if (!list || !list.length) continue;
         list.forEach((ab, k) => {
             if (ab.cost > ink) return;
+            if (ab.exert !== false && (inst.exerted || (isCharacter(inst) && !inst.dry))) return;
             const op = ab.ops.find(o => o.target && typeof o.target === 'object');
             if (!op) { actions.push({ t: 'activate', id: inst.id, k, target: null }); return; }
             const seenT = new Set();
@@ -785,8 +797,9 @@ export function applyAction(s, a) {
             const inst = findInst(s, who, a.id);
             const ab = inst?.card.abilities?.[a.k];
             if (!inst || !ab) break;
-            inst.exerted = true;
+            if (ab.exert !== false) inst.exerted = true;
             payInk(pl, ab.cost);
+            if (ab.banishSelf) banish(s, who, inst);
             runOps(s, who, ab.ops, a.target, inst);
             break;
         }
