@@ -3,6 +3,8 @@
 import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { listVersions, saveVersion, deleteVersion, diffCards } from '../lab/versions.js';
+import Deck from '../core/deck.js';
 import { replayMatch, keyMoments } from '../lab/replay.js';
 import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
 import { matchupMatrix, overall, compareVersions, swapCard, cardContributions } from '../lab/stats.js';
@@ -32,6 +34,7 @@ export function createLabView() {
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
+        { id: 'versions', label: 'Versions du deck', render: renderVersions },
         { id: 'replay', label: 'Rejouer une partie', render: renderReplay },
         { id: 'contrib', label: 'Contribution des cartes', render: renderContrib },
         { id: 'hands', label: 'Main de départ & pioche', render: renderHands }
@@ -152,6 +155,65 @@ export function createLabView() {
             } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
+    }
+
+    // ---------- Versions du deck ----------
+    function renderVersions(deck) {
+        const db = store.cardDB;
+        const toEn = cards => cards.map(c => ({ fullName: db.translateFullName(c.fullName, db.language, 'en'), quantity: c.quantity }));
+        const toLocal = cards => cards.map(c => ({ fullName: db.translateFullName(c.fullName, 'en', db.language), quantity: c.quantity }));
+        const draw = () => {
+            const versions = listVersions();
+            body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Versions du deck</h3>
+                <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Enregistrez des versions nommées de votre deck, chargez-les, et comparez deux versions : différences de cartes et test de taux de victoire contre les decks méta. Les versions restent dans ce navigateur (30 maximum).</p>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+                    <input id="ver-name" placeholder="Nom de la version" style="width:220px;"><button id="ver-save" type="button" ${BTN}>💾 Enregistrer le deck actuel</button></div>
+                ${versions.length ? `<table style="width:100%; border-collapse:collapse; font-size:14px;"><tbody>${versions.map(v => `<tr><td style="width:24px;"><input type="checkbox" data-ver-pick="${esc(v.id)}"></td><td><strong>${esc(v.name)}</strong> <span style="color:var(--text-muted); font-size:12px;">${new Date(v.date).toLocaleDateString('fr-FR')} · ${v.cards.reduce((s, c) => s + c.quantity, 0)} cartes</span></td><td style="text-align:right;"><button type="button" data-ver-load="${esc(v.id)}" class="clear-filters-btn" style="font-size:12px; padding:3px 10px;">Charger</button> <button type="button" data-ver-del="${esc(v.id)}" class="clear-filters-btn" style="font-size:12px; padding:3px 10px;">Supprimer</button></td></tr>`).join('')}</tbody></table>
+                    <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ver-cmp" type="button" ${BTN}>⚖️ Comparer les 2 cochées</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>` : '<p style="color:var(--text-muted);">Aucune version enregistrée.</p>'}
+                <div id="lab-out" style="margin-top:16px;"></div>`;
+            body.querySelector('#ver-save').addEventListener('click', () => {
+                saveVersion(body.querySelector('#ver-name').value, toEn(deck.cards));
+                draw();
+            });
+            body.querySelectorAll('[data-ver-load]').forEach(b => b.addEventListener('click', () => {
+                const v = listVersions().find(x => x.id === b.dataset.verLoad); if (!v) return;
+                const d = new Deck(); toLocal(v.cards).forEach(c => d.addCard(c.fullName, c.quantity));
+                store.setDeck(d);
+            }));
+            body.querySelectorAll('[data-ver-del]').forEach(b => b.addEventListener('click', () => { deleteVersion(b.dataset.verDel); draw(); }));
+            const cmp = body.querySelector('#ver-cmp');
+            if (!cmp) return;
+            cmp.addEventListener('click', async () => {
+                const picks = [...body.querySelectorAll('[data-ver-pick]:checked')].map(c => versions.find(v => v.id === c.dataset.verPick));
+                const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress');
+                if (picks.length !== 2) { out.innerHTML = '<p style="color:var(--text-muted);">Cochez exactement deux versions.</p>'; return; }
+                const [va, vb] = picks;   // la plus récente est listée en premier
+                const diff = diffCards(vb.cards, va.cards);
+                const li = (arr, f) => arr.length ? `<ul style="margin:4px 0 0 18px;">${arr.map(f).join('')}</ul>` : '<p style="color:var(--text-muted); margin:4px 0;">—</p>';
+                const nm = n => esc(db.translateFullName(n, 'en', db.language));
+                out.innerHTML = `<p style="font-size:14px;"><strong>${esc(vb.name)}</strong> → <strong>${esc(va.name)}</strong></p>
+                    <div style="display:flex; gap:24px; flex-wrap:wrap; font-size:13px;">
+                        <div><h4 style="color:var(--accent-gold);">Ajouts</h4>${li(diff.added, c => `<li>+${c.quantity} ${nm(c.fullName)}</li>`)}</div>
+                        <div><h4 style="color:var(--accent-gold);">Retraits</h4>${li(diff.removed, c => `<li>−${c.quantity} ${nm(c.fullName)}</li>`)}</div>
+                        <div><h4 style="color:var(--accent-gold);">Quantités</h4>${li(diff.changed, c => `<li>${nm(c.fullName)} : ${c.from} → ${c.to}</li>`)}</div></div>
+                    <div id="ver-res" style="margin-top:12px; color:var(--text-muted);">Simulation…</div>`;
+                busy = true; cmp.disabled = true;
+                try {
+                    await db.ensureEnglish();
+                    const build = cards => toEngineDeck(toLocal(cards), db);
+                    const r = await compareVersions(build(va.cards), build(vb.cards), metaOpponents(Number(body.querySelector('#lab-count').value)), {
+                        games: Number(body.querySelector('#lab-games').value),
+                        onProgress: x => { if (!destroyed) prog.textContent = `Simulation… ${Math.round(x * 100)} %`; }
+                    });
+                    if (destroyed) return;
+                    prog.textContent = '';
+                    const d = r.diff * 100;
+                    body.querySelector('#ver-res').innerHTML = `<p style="color:var(--text-main, inherit);">« ${esc(vb.name)} » : <strong>${pct(r.b.p)}</strong> · « ${esc(va.name)} » : <strong>${pct(r.a.p)}</strong> — écart <strong style="color:var(--accent-gold);">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts</strong> (${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}) ${r.significant ? '' : '· non significatif, relancez avec plus de parties'}</p>`;
+                } catch (e) { console.error(e); body.querySelector('#ver-res').textContent = 'Erreur pendant la simulation.'; }
+                busy = false; cmp.disabled = false;
+            });
+        };
+        draw();
     }
 
     // ---------- Rejouer une partie ----------
