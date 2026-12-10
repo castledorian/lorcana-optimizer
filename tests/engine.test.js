@@ -3008,3 +3008,23 @@ test('lot 161 : Mamá Coco - Visiting the Park (cartes mises en défausse depuis
     refreshStatics(s);
     assert.equal(loreOf(c), base + 1);
 });
+
+test('lot 162 : Cruella De Vil - Style Icon, John Smith - Undaunted Protector', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Cruella De Vil - Style Icon', 'John Smith - Undaunted Protector']) assert.equal(get(n).complete, true, n);
+    // Cruella : -1 ¤ aux adversaires de coût ≤ 2 pendant mon tour
+    const s = game();
+    put(s, 0, get('Cruella De Vil - Style Icon'));
+    const petit = put(s, 1, C('Petit', { cost: 2, strength: 3 })), gros = put(s, 1, C('Gros', { cost: 5, strength: 3 }));
+    refreshStatics(s);
+    assert.equal(strengthOf(petit), 2); assert.equal(strengthOf(gros), 3);
+    // John Smith : l'adversaire doit viser John Smith avec une action
+    const s2 = game(); ink(s2, 1, 5); s2.active = 1;
+    const js = put(s2, 0, get('John Smith - Undaunted Protector'));
+    js.card.willpower = 9;
+    const autre = put(s2, 0, C('Autre', { willpower: 9 }));
+    s2.p[1].hand = [toEngineCard({ fullName: 'Hit', name: 'Hit', type: 'Action', cost: 0, fullText: 'Deal 2 damage to chosen character.' })];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(js.damage, 2); assert.equal(autre.damage, 0);
+});
