@@ -868,7 +868,7 @@ export function legalActions(s) {
         if (c.type === 'Character' && c.shift != null && c.shift <= ink) {
             const seenBase = new Set();
             for (const base of pl.play) {
-                if (!isCharacter(base) || base.card.name !== c.name) continue;
+                if (!isCharacter(base) || (c.shiftTrait ? !(base.card.traits || []).includes(c.shiftTrait) : base.card.name !== c.name)) continue;
                 const key = `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`;
                 if (seenBase.has(key)) continue;
                 seenBase.add(key);
