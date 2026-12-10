@@ -636,6 +636,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'buffMoved': { const o = s.movedOther; if (o) { const cur = o.tmp || (o.tmp = {}); if (op.strength) cur.strength = (cur.strength || 0) + op.strength; if (op.lore) cur.lore = (cur.lore || 0) + op.lore; } s.movedOther = null; break; }
             case 'exertSubj': if (s.evSubject) s.evSubject.exerted = true; break;
             case 'loreBoth': addLore(s, 0, op.n); addLore(s, 1, op.n); break;
+            case 'drawUntilBoth': for (let sd = 0; sd < 2; sd++) { const need = op.n - s.p[sd].hand.length; if (need > 0) draw(s, sd, need); } break;
+            case 'shuffleCharsIn': for (let sd = 0; sd < 2; sd++) { const pl2 = s.p[sd]; const chars = pl2.discard.filter(c => c.type === 'Character'); pl2.discard = pl2.discard.filter(c => c.type !== 'Character'); pl2.deck.push(...chars); shuffle(pl2.deck, s.rng); } break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
