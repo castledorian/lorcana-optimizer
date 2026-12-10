@@ -374,6 +374,7 @@ function parseEvent(s) {
     if (/^(?:a card is put into your inkwell|you put a card into your inkwell)$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
     if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character here challenges another character$/i.test(phrase)) return { trigger: 'allyChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
+    if (/^an opposing character quests$/i.test(phrase)) return { trigger: 'oppQuest', filter: {}, once, myTurn, oppTurn, body };
     if (/^an opposing character challenges$/i.test(phrase)) return { trigger: 'oppChallenge', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character moves here$|^you move a character here$/i.test(phrase)) return { trigger: 'moveHere', filter: {}, once, myTurn, oppTurn, body };
     if (/^this character moves to a location$/i.test(phrase)) return { trigger: 'selfMoved', filter: { self: true }, once, myTurn, oppTurn, body };
@@ -679,7 +680,7 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
-        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way/i.test(p)) return null;
+        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way|unless their player pays/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
@@ -792,6 +793,7 @@ function parseOps(body) {
         else if ((m = p.match(new RegExp(`^give them (${KEYWORDS.join('|')})(?: until the start of your next turn| this turn)?$`, 'i')))) ops.push({ op: 'grantSubj', kw: m[1].toLowerCase(), duration: /next turn/i.test(p) ? 'next' : 'turn' });
         else if ((m = p.match(/^deal (\d+) damage to the challenging character$/i))) ops.push({ op: 'damageSubj', n: +m[1] });
         else if (/^the challenging player chooses and discards a card$/i.test(p)) ops.push({ op: 'oppDiscard', n: 1 });
+        else if ((m = p.match(/^(?:you )?gain (\d+) lore unless their player pays (\d+)(?: ⬡)?$/i))) ops.push({ op: 'loreUnlessPay', n: +m[1], cost: +m[2] });
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
