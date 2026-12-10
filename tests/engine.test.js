@@ -3401,3 +3401,41 @@ test('lot 180 : Merida, The Queen, Rapunzel - Outgoing Artist', () => {
     assert.equal(s3.p[1].hand.includes(perdu), true);
     assert.equal(s3.p[1].discard.includes(pr), true);
 });
+
+test('lot 181 : Metamorphosis (Shift depuis la défausse)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const mt = toEngineCard(en.cards.find(x => x.fullName === 'Metamorphosis'));
+    assert.equal(mt.complete, true);
+    const s = game(); ink(s, 0, 3);
+    const base = put(s, 0, C('Elsa', { cost: 2 }));
+    const haute = toEngineCard({ fullName: 'Elsa - Queen', name: 'Elsa', type: 'Character', cost: 8, strength: 4, willpower: 6, lore: 3, fullText: 'Shift 4 ⬡' });
+    s.p[0].discard = [haute]; s.p[0].hand = [mt];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(base.card, haute);
+    assert.equal(base.stack.length, 2);
+    assert.equal(s.p[0].discard.includes(haute), false);
+});
+
+test('lot 181 : Retro Evolution Device, Upgraded Chem Purse, Closet Door Portal', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Retro Evolution Device', 'Upgraded Chem Purse', 'Closet Door Portal']) assert.equal(card(n).complete, true, n);
+    // Retro Evolution : on sacrifie un personnage de coût 1, on joue gratuitement un personnage de coût ≤ 3
+    const s = game(); ink(s, 0, 1);
+    put(s, 0, card('Retro Evolution Device'));
+    put(s, 0, C('Petit', { cost: 1 }));
+    s.p[0].hand = [C('Moyen', { cost: 3 }), C('Gros', { cost: 6 })];
+    applyAction(s, legalActions(s).find(a => a.t === 'activate'));
+    assert.equal(s.p[0].play.some(i => i.card.name === 'Petit'), false);
+    assert.equal(s.p[0].play.some(i => i.card.name === 'Moyen'), true);
+    assert.equal(s.p[0].play.some(i => i.card.name === 'Gros'), false);
+    // Closet Door Portal : joue un personnage du dessus gratuitement puis passe dans l'encrier
+    const s2 = game(); ink(s2, 0, 2);
+    put(s2, 0, card('Closet Door Portal'));
+    s2.p[0].deck = [C('Haut', { cost: 4 }), C('d2', { cost: 9 }), C('d3', { cost: 9 }), C('d4')];
+    const inkBefore = s2.p[0].inkwell.length;
+    applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
+    assert.equal(s2.p[0].play.some(i => i.card.name === 'Haut'), true);
+    assert.equal(s2.p[0].play.some(i => i.card.name === 'Closet Door Portal'), false);
+    assert.equal(s2.p[0].inkwell.length, inkBefore + 1);
+});
