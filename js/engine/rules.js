@@ -696,6 +696,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const side of [0, 1]) { const d = s.p[side].discard; const k = d.lastIndexOf(sub.card); if (k >= 0) { d.splice(k, 1); s.p[who].inkwell.push({ card: sub.card, ready: false }); break; } }
                 break;
             }
+            case 'underToHandBanishSelf': {   // Graveyard of Christmas Future : reprend les cartes dessous (si ≥ 1) puis bannit le lieu
+                if (!self || !(self.under > 0)) { lastOk = false; break; }
+                s.p[who].hand.push(...(self.underCards || [])); self.underCards = []; self.under = 0;
+                banish(s, who, self);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -782,6 +788,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (op.mover === 'selfAnd' && i !== self) s.movedOther = i;
                     triggerEffects(s, who, i.card, 'selfMoved', null, i);
                     triggerEffects(s, who, loc.card, 'moveHere', null, loc);
+                    fireEvent(s, who, 'charMoved', i);
                 }
                 break;
             }
@@ -955,13 +962,13 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const locs = pl.play.filter(isLocation).sort((a, b) => b.card.lore - a.card.lore);
                 const ch = pl.play.filter(i => isCharacter(i) && !i.at).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
                 if (!locs.length || !ch) { lastOk = false; break; }
-                ch.at = locs[0].id;
+                ch.at = locs[0].id; fireEvent(s, who, 'charMoved', ch);
                 if (op.draw) draw(s, who, locs[0].card.lore);
                 break;
             }
             case 'moveSelf': {
                 const locs = s.p[who].play.filter(i => isLocation(i) && i.id !== self?.at && (!op.namePrefix || i.card.name.startsWith(op.namePrefix))).sort((a, b) => b.card.lore - a.card.lore);
-                if (self && locs.length) self.at = locs[0].id; else lastOk = false;
+                if (self && locs.length) { self.at = locs[0].id; fireEvent(s, who, 'charMoved', self); } else lastOk = false;
                 break;
             }
             case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
@@ -1689,6 +1696,7 @@ export function applyAction(s, a) {
             inst.at = loc.id;
             triggerEffects(s, who, inst.card, 'selfMoved', null, inst);
             triggerEffects(s, who, loc.card, 'moveHere', null, loc);
+            fireEvent(s, who, 'charMoved', inst);
             break;
         }
         case 'end':
