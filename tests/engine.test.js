@@ -2725,3 +2725,25 @@ test('lot 143 : Flash - Efficient Clerk (plus de Rush)', () => {
     refreshStatics(s);
     assert.ok(!kw(r, 'rush'));
 });
+
+test('lot 144 : One Last Hope, Duchess, Shere Khan, Sulley', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['One Last Hope', 'Duchess - Cosmopolitan Cat', 'Shere Khan - Opportunistic Tycoon', 'Sulley - Protective Monster']) assert.equal(get(n).complete, true, n);
+    // Shere Khan : l'adversaire sans carte en main → 1 ink drop pour moi
+    const s = game(); ink(s, 0, 10);
+    s.p[1].hand = [];
+    s.p[0].hand = [get('Shere Khan - Opportunistic Tycoon')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].drops, 1);
+    // Duchess : +1 ◊ si l'on a le personnage au coût le plus élevé
+    const s2 = game();
+    const d = put(s2, 0, get('Duchess - Cosmopolitan Cat'));
+    const base = d.card.lore;
+    put(s2, 1, C('Gros', { cost: 9 }));
+    refreshStatics(s2);
+    assert.equal(loreOf(d), base);
+    put(s2, 0, C('Plus gros', { cost: 10 }));
+    refreshStatics(s2);
+    assert.equal(loreOf(d), base + 1);
+});
