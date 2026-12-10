@@ -661,6 +661,18 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'chooseBound': {
+                const pl = s.p[who];
+                const list = pl.play.filter(i => op.kind === 'location' ? isLocation(i) : isCharacter(i));
+                const best = list.slice().sort((x, y) => (op.kind === 'location' ? 0 : (y.card.lore + y.card.willpower / 4) - (x.card.lore + x.card.willpower / 4)))[0];
+                if (best && self) self.boundId = best.id; else lastOk = false;
+                break;
+            }
+            case 'ifSang': if (s.singers && s.singers.length) runOps(s, who, op.ops, targetId, self, lastTarget); break;
+            case 'readySingers': {
+                if (s.singers && s.singers.length >= op.min) for (const sid of s.singers) { const g = findInst(s, who, sid); if (g) { g.exerted = false; g.tmp = { ...(g.tmp || {}), cant: { ...(g.tmp?.cant || {}), quest: true } }; } }
+                break;
+            }
             case 'buffLastIfUnder': if (lastTarget && lastTarget.inst.under > 0) { const slot = op.duration === 'next' ? 'ext' : 'tmp'; const cur = lastTarget.inst[slot] || (lastTarget.inst[slot] = slot === 'ext' ? { until: who } : {}); cur.resist = (cur.resist || 0) + op.resist; } break;
             case 'drawBanishedUnder': if (lastTarget && s.p[lastTarget.side] === s.p[who]) draw(s, who, lastTarget.inst.under > 0 ? op.nUnder : op.n); break;
             case 'playRecurredIfNamed': {
@@ -996,6 +1008,7 @@ export function refreshStatics(s) {
                     : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
+                    : st.scope === 'bound' ? pl.play.filter(i => i.id === src.boundId)
                     : st.scope === 'locationsTrait' ? pl.play.filter(i => isLocation(i) && hasTrI(i, st.trait))
                     : st.scope === 'items' ? pl.play.filter(i => i.card.type === 'Item')
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
@@ -1306,10 +1319,11 @@ export function applyAction(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
+            s.singers = null;
             s.paid = a.t === 'play' ? costOf(s, who, c) : null; s.paidType = c.type;
             s.dropRemoved = false;
             if (a.t === 'play') { payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; if (s.dropRemoved) fireEvent(s, who, 'dropRemoved', null); }
-            else { const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
+            else { s.singers = [a.by, ...(a.team || [])]; const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
                 if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); }

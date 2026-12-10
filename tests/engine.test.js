@@ -2282,3 +2282,24 @@ test('lot 115 : RC (coût pour agir), Daisy (encre adverse épuisée), Widow Twe
     applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
     assert.equal(s3.p[0].hand.length, 3);
 });
+
+test('lot 116 : chosir un personnage lié (Magic Feather), chanté ou non (What Else Can I Do?, I2I)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['What Else Can I Do?', 'I2I', 'The Magic Feather', 'Bunch of Balloons']) assert.equal(get(n).complete, true, n);
+    // Magic Feather : un personnage à nous gagne Evasive tant que l'objet est en jeu
+    const s = game(); ink(s, 0, 10);
+    const ch = put(s, 0, C('Ch', { lore: 2 }));
+    s.p[0].hand = [get('The Magic Feather')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    refreshStatics(s);
+    assert.ok(kw(ch, 'evasive'));
+    // What Else Can I Do? : 1 carte en main + 1 en encrier, pas de Ward si personne n'a chanté
+    const s2 = game(); ink(s2, 0, 10);
+    const a = put(s2, 0, C('A'));
+    s2.p[0].deck = Array.from({ length: 6 }, (_, k) => C('d' + k)); s2.p[0].hand = [get('What Else Can I Do?')];
+    const inkBefore = s2.p[0].inkwell.length;
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[0].hand.length, 1); assert.equal(s2.p[0].inkwell.length, inkBefore + 1);
+    refreshStatics(s2); assert.ok(!kw(a, 'ward'));
+});
