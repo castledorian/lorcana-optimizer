@@ -847,6 +847,7 @@ function parseOps(body) {
     if ((rv = body.match(/^return a song card you played this turn with cost (\d+) or less from your discard to your hand\.?$/i))) return [{ op: 'recur', kind: 'song', maxCost: +rv[1], playedThis: true }];
     if ((rv = body.match(/^choose a (character|location) of yours\.?$/i))) return [{ op: 'chooseBound', kind: rv[1].toLowerCase() }];
     if ((rv = body.match(/^if a character sang this song, your characters gain (ward|evasive|bodyguard) until the start of your next turn\.?$/i))) return [{ op: 'ifSang', ops: [{ op: 'buffAll', other: false, duration: 'next', kw: { [rv[1].toLowerCase()]: true } }] }];
+    if ((rv = body.match(/^(?:you may )?ready them\.? if you do, they can't quest or challenge for the rest of this turn\.?$/i))) return [{ op: 'readySubj', cant: { quest: true, challenge: true } }];
     if ((rv = body.match(/^if 2 or more characters sang this song, ready them\.? they can't quest for the rest of this turn\.?$/i))) return [{ op: 'readySingers', min: 2 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];

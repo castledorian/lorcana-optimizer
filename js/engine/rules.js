@@ -983,6 +983,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'noop': break;
             case 'drawPerUnder': if (self && self.under) draw(s, who, self.under); break;
+            case 'readySubj': { const sub = s.evSubject; if (sub) { sub.exerted = false; const cur = sub.tmp || (sub.tmp = {}); cur.cant = { ...(cur.cant || {}), ...(op.cant || {}) }; } break; }
             case 'readySelf': if (self) { self.exerted = false; if (op.noQuest) { const cur = self.tmp || (self.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'selfToInk': {
                 const pl = s.p[who];
