@@ -558,7 +558,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'recur': {
                 const pl = s.p[who];
-                const ok = c => (!op.playedThis || (pl.songCards || []).includes(c)) && (op.kind === 'card' || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
+                const ok = c => (!op.singerOnly || c.singer != null) && (!op.playedThis || (pl.songCards || []).includes(c)) && (op.kind === 'card' || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 s.lastRecurred = cands[0] || null;
@@ -1174,6 +1174,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.hasUnder && !(subject && subject.under > 0)) continue;
             if (f.nthAction && (s.p[who].actions || 0) !== f.nthAction) continue;
             if (f.hasBoost && !(subject && subject.card.boost)) continue;
+            if (f.exerted && !(subject && subject.exerted)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
             if (e.once) src.usedOnce = true;
@@ -1303,7 +1304,7 @@ export function legalActions(s) {
             if (c.type === 'Character' && c.bodyguard) actions.push({ t: 'play', h, target: null, exerted: true });
         }
         // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
-        if (c.type === 'Character' && c.shift != null && c.shift <= ink) {
+        if (c.type === 'Character' && c.shift != null && c.shift - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) <= ink) {
             const seenBase = new Set();
             const keyOf = base => `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`;
             if (c.shiftKind) {
@@ -1315,6 +1316,7 @@ export function legalActions(s) {
             } else {
                 for (const base of pl.play) {
                     if (!isCharacter(base) || (c.shiftTrait ? !hasTrI(base, c.shiftTrait) : base.card.name !== c.name)) continue;
+                    if (c.shift - (base.card.shiftDisc || 0) > ink) continue;
                     const key = keyOf(base);
                     if (seenBase.has(key)) continue;
                     seenBase.add(key);
@@ -1456,8 +1458,8 @@ export function applyAction(s, a) {
         case 'shift': {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
-            payInk(pl, c.shift);
             const base = findInst(s, who, a.on);
+            payInk(pl, Math.max(0, c.shift - (base?.card.shiftDisc || 0)));
             if (base) {
                 const base2 = a.on2 != null ? findInst(s, who, a.on2) : null;
                 if (base2) { pl.play.splice(pl.play.indexOf(base2), 1); base.stack.unshift(...base2.stack); }   // Duo / Combo : les deux passent dessous

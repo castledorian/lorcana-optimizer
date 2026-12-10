@@ -207,6 +207,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^This character can't (challenge|quest)$/i)) || (m = s.match(/^This character can't (move) to locations$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
         if (/^During each opponent's turn, the first time this character would take damage, (?:she|he|it) takes no damage instead$/i.test(s)) { keywords.shieldOpp = true; continue; }
         if (/^This character can't ready at the start of your turn$/i.test(s)) { (keywords.cannot ||= {}).ready = true; continue; }
+        if (/^You pay (\d+) (?:⬡ )?less to shift a character on top of this character$/i.test(s)) { keywords.shiftDisc = +s.match(/(\d+)/)[1]; continue; }
         if (/^This character can quest the turn (?:he|she|it|they)(?:'s| is) played$/i.test(s)) { keywords.questNow = true; continue; }
         if ((m = s.match(/^This character can challenge ready (?:(\w+) )?characters$/i))) { keywords.canChallengeReady = { trait: m[1] && !/^other$/i.test(m[1]) ? m[1].toLowerCase() : null }; continue; }
         if ((m = s.match(/^This character enters play with (\d+) damage$/i))) { keywords.entersDamage = +m[1]; continue; }
@@ -396,6 +397,7 @@ function parseEvent(s) {
     let ev;
     if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
     if (/^one of your characters or locations with a card under them is challenged$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { hasUnder: true }, once, myTurn, oppTurn, body };
+    if (/^another character of yours enters play exerted$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: true, trait: null, kind: 'character', exerted: true }, once, myTurn, oppTurn, body };
     if (/^an opposing character becomes exerted$/i.test(phrase)) return { trigger: 'oppExerted', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is challenged while here$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { here: true }, once, myTurn, oppTurn, body };
     if (/^you use the Boost ability of a character$/i.test(phrase)) return { trigger: 'boostUsed', filter: {}, once, myTurn, oppTurn, body };
@@ -754,6 +756,7 @@ function parseOps(body) {
     if ((rv = body.match(/^give (chosen character) adventurous until the start of your next turn\.?$/i)) && parseTarget(rv[1])) return [{ op: 'restrict', target: parseTarget(rv[1]), what: 'challenge', duration: 'next' }];   // « doit quêter si possible » non modélisé
     if ((rv = body.match(/^return (chosen [\w ]+? character of yours) to your hand to draw a card\.?$/i)) && parseTarget(rv[1])) return [{ op: 'bounce', target: parseTarget(rv[1]) }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^each opponent chooses and discards a card for each card that was under (?:him|her|them|it)\.?$/i.test(body)) return [{ op: 'oppDiscardPerUnder' }];
+    if (/^return a character card with singer from your discard to your hand\.?$/i.test(body)) return [{ op: 'recur', kind: 'character', minStat: null, trait: null, named: null, maxCost: null, singerOnly: true }];
     if ((rv = body.match(/^return a song card you played this turn with cost (\d+) or less from your discard to your hand\.?$/i))) return [{ op: 'recur', kind: 'song', maxCost: +rv[1], playedThis: true }];
     if ((rv = body.match(/^choose a (character|location) of yours\.?$/i))) return [{ op: 'chooseBound', kind: rv[1].toLowerCase() }];
     if ((rv = body.match(/^if a character sang this song, your characters gain (ward|evasive|bodyguard) until the start of your next turn\.?$/i))) return [{ op: 'ifSang', ops: [{ op: 'buffAll', other: false, duration: 'next', kw: { [rv[1].toLowerCase()]: true } }] }];
@@ -1028,6 +1031,7 @@ export function toEngineCard(raw) {
         actCost: keywords.actCost || 0,
         oppInkExerted: !!keywords.oppInkExerted,
         shieldOpp: !!keywords.shieldOpp,
+        shiftDisc: keywords.shiftDisc || 0,
         oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,
