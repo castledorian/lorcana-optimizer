@@ -2776,3 +2776,16 @@ test('lot 146 : Quackerjack - Loony Toymaker', () => {
     assert.equal(foe.damage, 2);
     assert.equal(s.p[0].deck.length, 1);
 });
+
+test('lot 147 : Simba, Pete, Morty (cartes sous un personnage)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Simba - King in the Making', 'Pete - Ghost of Christmas Future', 'Morty Fieldmouse - Tiny Tim']) assert.equal(get(n).complete, true, n);
+    // Pete : en quêtant, regarde autant de cartes que de cartes dessous, en prend une
+    const s = game();
+    const pete = put(s, 0, get('Pete - Ghost of Christmas Future')); pete.dry = true; pete.under = 2;
+    s.p[0].deck = [C('a'), C('b'), C('c'), C('d')];
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === pete.id));
+    assert.equal(s.p[0].hand.length, 1);
+    assert.equal(s.p[0].deck.length, 3);
+});
