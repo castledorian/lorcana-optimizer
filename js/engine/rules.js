@@ -579,6 +579,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
+            case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
                 const pl = s.p[who];
@@ -783,6 +784,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.side === 'opp' && subjSide === who) continue;
             if (f.trait && !(subject && hasTr(subject.card, f.trait))) continue;
             if (f.inChallenge && !s.inChallenge) continue;
+            if (f.minStr != null && !(subject && strengthOf(subject) >= f.minStr)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
             if (e.once) src.usedOnce = true;
