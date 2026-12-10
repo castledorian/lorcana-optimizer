@@ -2584,3 +2584,16 @@ test('lot 133 : Touch the Sky, Chief Bogo', () => {
     assert.equal(ch.at, loc.id);
     assert.equal(s.p[0].hand.length, 2);   // pioche = ◊ du lieu
 });
+
+test('lot 134 : Don\'t Be Nervous, Christopher Robin - Hunny Sage', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ["Don't Be Nervous"]) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 5);
+    const pr = C('Princesse'); pr.traits = ['princess'];
+    s.p[0].deck = [C('a'), pr, C('b')];
+    s.p[0].hand = [get("Don't Be Nervous")];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(s.p[0].hand.includes(pr));
+    assert.equal(s.p[0].deck.length, 2);
+});

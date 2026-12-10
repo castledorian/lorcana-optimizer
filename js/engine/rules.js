@@ -581,6 +581,14 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 found.inst[slot] = cur;
                 break;
             }
+            case 'tutor': {   // recherche dans tout le deck : meilleure carte correspondante en main, puis mélange
+                const pl = s.p[who];
+                const pool = pl.deck.filter(c => (!op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)));
+                if (pool.length) { const best = pool.reduce((a, b) => ((b.lore + b.strength + b.cost) > (a.lore + a.strength + a.cost) ? b : a)); pl.deck.splice(pl.deck.indexOf(best), 1); pl.hand.push(best); }
+                lastOk = pool.length > 0;
+                shuffle(pl.deck, s.rng);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -1097,6 +1105,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.oppSongInDiscard && !s.p[opp(who)].discard.some(c => c.isSong)) return false;
     if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
     if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
+    if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;
     if (cond.trait && !pl.play.some(i => isCharacter(i) && hasTrI(i, cond.trait))) return false;

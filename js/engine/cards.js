@@ -202,6 +202,7 @@ export function parseEffects(card) {
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
         // Capacités statiques simples
+        if (/^You can have other \w+ characters in your deck regardless of ink type$/i.test(s)) { continue; }   // règle de construction de deck, sans effet en partie
         if (/^This (?:character|item|location) may enter play exerted$/i.test(s)) { continue; } // facultatif sans effet : un joueur rationnel ne le choisit jamais
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
         if ((m = s.match(/^This character can't (challenge|quest)$/i)) || (m = s.match(/^This character can't (move) to locations$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
@@ -443,6 +444,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more other (\w+) characters in play$/i))) return { otherTraitAtLeast: { n: +m[1], trait: m[2].toLowerCase() } };
     if ((m = t.match(/^you have another (\w+) character in play$/i))) return { otherTrait: m[1].toLowerCase() };
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
+    if ((m = t.match(/^you have (\d+) or more ([A-Za-z]+(?: [A-Za-z]+)?) characters in play$/i)) && !/^other$/i.test(m[2])) return { traitAtLeast: { n: +m[1], trait: m[2].toLowerCase() } };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
     if ((m = t.match(/^you have an exerted character named (.+?) in play$/i))) return { namedExerted: m[1] };
@@ -739,6 +741,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if ((rv = body.match(/^(?:you may )?search your deck for an? (?:(?!(?:character|item|action|location|song|card)\b)(\w+) (?=(?:character |item |action |location |song )?card,))?(character |item |action |location |song )?card, reveal (?:that card to all players|it),? and put (?:it|that card) (?:into|in) your hand\.?(?: (?:then, )?(?:if you do, )?shuffle your deck\.?)?$/i))) return [{ op: 'tutor', trait: rv[1] ? rv[1].toLowerCase() : null, kind: rv[2] ? rv[2].trim().toLowerCase() : null }];
     if (/^move a character of yours to a location for free\.? then, draw cards equal to that location's ◊\.?$/i.test(body)) return [{ op: 'moveOwnToLoc', draw: true }];
     if (/^put this card from your discard on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'selfToBottom' }];
     if (/^(?:you may )?look at the top card of your deck\.? put that card on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'noop' }];   // choix top/bottom : la carte reste dessus (approximation)
