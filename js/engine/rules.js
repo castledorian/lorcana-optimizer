@@ -183,6 +183,7 @@ export function kw(inst, name) {
 export const cant = (inst, what) => !!(inst.tmp?.cant?.[what] || inst.ext?.cant?.[what] || inst.card.cannot?.[what]);
 
 /** Valeur numérique d'un mot-clé (Resist, Challenger) : carte + statiques + effets. */
+const hasTr = (c, w) => (c.traits || []).includes(w) || (c.color || '').split('-').includes(w);
 export const willpowerOf = inst => inst.card.willpower + (inst.st?.willpower || 0) + (inst.tmp?.willpower || 0) + (inst.ext?.willpower || 0);
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
 
@@ -520,6 +521,16 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) t.exerted = true; break;
+            case 'oppDamageOne': {
+                // L'adversaire choisit : il minimise sa perte (un personnage qui survit, le moins cher)
+                const cs = s.p[opp(who)].play.filter(isCharacter);
+                if (!cs.length) break;
+                const survives = cs.filter(c => willpowerOf(c) - (c.damage || 0) > op.n);
+                const pool = survives.length ? survives : cs;
+                pool.sort((a, b) => a.card.cost - b.card.cost);
+                damage(s, opp(who), pool[0], op.n);
+                break;
+            }
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
@@ -708,8 +719,9 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
-    if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && (i.card.traits || []).includes(cond.otherTrait))) return false;
-    if (cond.trait && !pl.play.some(i => isCharacter(i) && (i.card.traits || []).includes(cond.trait))) return false;
+    if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
+    if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTrait))) return false;
+    if (cond.trait && !pl.play.some(i => isCharacter(i) && hasTr(i.card, cond.trait))) return false;
     if (cond.otherCharsAtLeast != null && pl.play.filter(i => isCharacter(i) && i.card !== card).length < cond.otherCharsAtLeast) return false;
     if (cond.hasLocation && !pl.play.some(isLocation)) return false;
     if (cond.namedLocation && !pl.play.some(i => isLocation(i) && i.card.name === cond.namedLocation)) return false;
