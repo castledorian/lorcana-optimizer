@@ -33,7 +33,9 @@ function sentences(text) {
         buffer = [];
         joined.split(/(?<=[.!])\s+(?=[A-ZÀ-Ý⟳])/).forEach(piece => {
             // Retire le nom d'une capacité en majuscules : « STONE BY DAY If you… »
-            const clean = piece.replace(/^(?:[A-ZÀ-Ý0-9'’!?\-]{2,}\s+)+(?=[A-ZÀ-Ý][a-zà-ÿ])/, '').trim();
+            let clean = piece.trim();
+            const pm = clean.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
+            if (pm && pm[1].split(/\s+/).some(w => w.replace(/[^A-ZÀ-Ý0-9]/g, '').length >= 2)) clean = clean.slice(pm[1].length).trim();
             if (clean) out.push(clean);
         });
     };
@@ -170,6 +172,7 @@ function parseStatic(s) {
     for (const piece of rest.split(/\s+and\s+/i)) {
         let k;
         if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each card under (?:him|her|it|this character)$/i))) { out[k[2] === '¤' ? 'strengthPerUnder' : 'lorePerUnder'] = +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if ((k = piece.match(/^gains? Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
@@ -199,6 +202,10 @@ function parseEvent(s) {
         const trait = k[2] && !/^(of|your)$/i.test(k[2]) ? k[2].toLowerCase() : null;
         return { trigger, filter: { other: !!k[1], trait }, once, myTurn, body };
     }
+    const pl = phrase.match(/^you play (another |an? )(?:(\w+) )?(character|item|location)$/i);
+    if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
+        return { trigger: 'cardPlayed', filter: { other: /another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, body };
+    }
     if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, body };
     if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, body };
     return null;
@@ -220,6 +227,8 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
     if ((m = t.match(/^you have a location named (.+?) in play$/i))) return { namedLocation: m[1] };
+    if (/^you played a song this turn$/i.test(t)) return { playedSong: true };
+    if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
     if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };
     if (/^this character is exerted$/i.test(t)) return { selfExerted: true };
@@ -332,6 +341,8 @@ function parseOps(body) {
         else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
         else if (/^return this (?:card|character) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
+        else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
+        else if ((m = p.match(/^this character gets ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffSelf', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if (/^put a card from your hand into your inkwell facedown(?: and exerted)?$/i.test(p)) ops.push({ op: 'inkFromHand' });
         else if ((m = p.match(/^each player draws (a|one|two|three|\d+) cards?(?: and gains (\d+) lore)?$/i))) { ops.push({ op: 'drawAll', n: num(m[1].toLowerCase()) }); if (m[2]) ops.push({ op: 'loreAll', n: +m[2] }); }
         else if ((m = p.match(/^chosen opponent reveals their hand(?: and discards an? (song|location|action|item|non-character) card of (your|their) choice)?$/i))) { if (m[1]) ops.push({ op: 'oppDiscardKind', kind: m[1].toLowerCase(), mine: m[2].toLowerCase() === 'your' }); }
