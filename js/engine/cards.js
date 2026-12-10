@@ -521,6 +521,7 @@ function parseCond(text) {
     if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
     if (/^1 or more cards have left a player's discard this turn$/i.test(t)) return { discardLeftAny: true };
+    { const bn = t.match(/^a character named (.+?) was banished this turn$/i); if (bn) return { bannedNamed: bn[1] }; }
     if (/^the item you played has a different name than each other item you have in play$/i.test(t)) return { newItemName: true };
     if (/^you have a character in play with the highest cost, or tied for highest cost$/i.test(t)) return { highestCost: true };
     if ((m = t.match(/^you've played a character with cost (\d+) or more this turn$/i))) return { playedCostAtLeast: +m[1] };
@@ -945,6 +946,7 @@ function parseOps(body) {
         else if (/^(?:you )?gain 1 lore for each 1 damage removed(?: this way)?$/i.test(p)) ops.push({ op: 'lorePerRemoved' });
         else if (/^draw a card for each 1 damage removed this way$/i.test(p)) ops.push({ op: 'drawPerRemoved' });
         else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
+        else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next action or item you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: null, kinds: ['action', 'item'] });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next character you shift this turn$/i))) ops.push({ op: 'discountShift', n: +m[1] });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (?:([A-Z][\w']*(?: or [A-Z][\w']*)*) character|character named (.+?)) you play this turn$/))) ops.push({ op: 'discountNext', n: +m[1], kind: 'character', traits: m[2] ? m[2].toLowerCase().split(' or ') : null, named: m[3] || null });
