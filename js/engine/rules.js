@@ -642,6 +642,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'tmpFx': if (lastTarget) lastTarget.inst.fx = [...(lastTarget.inst.fx || []), { trigger: op.trigger, ops: op.ops, once: !!op.once }]; break;
             case 'plFx': s.p[who].fx = [...(s.p[who].fx || []), { trigger: op.trigger, ops: op.ops }]; break;
             case 'grantFxAll': for (const i of s.p[who].play) if (isCharacter(i) && (!op.trait || hasTrI(i, op.trait))) i.fx = [...(i.fx || []), { trigger: op.trigger, ops: op.ops, once: false }]; break;
+            case 'oppDraw': draw(s, opp(who), op.n); break;
+            case 'drawToMatch': { const need = s.p[opp(who)].hand.length - s.p[who].hand.length; if (need > 0) draw(s, who, need); break; }
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -967,6 +969,7 @@ export function refreshStatics(s) {
                     : st.scope === 'oppDamaged' ? s.p[opp(who)].play.filter(i => isCharacter(i) && i.damage > 0)
                     : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTrI(i, tr))))
                     : st.scope === 'sameLoc' ? pl.play.filter(i => isCharacter(i) && src.at != null && i.at === src.at)
+                    : st.scope === 'oppItems' ? s.p[opp(who)].play.filter(i => i.card.type === 'Item')
                     : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
@@ -975,7 +978,7 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
-                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
+                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
@@ -1137,7 +1140,7 @@ export function legalActions(s) {
             build(pool.slice().sort((a, b) => targetWorth(a) - targetWorth(b))); // les moins utiles d'abord
             for (const team of groups.values()) for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'sing', h, by: team[0].id, team: team.slice(1).map(i => i.id), target });
         }
-        const locked = pl.lock && ((c.type === 'Action' && pl.lock.actions) || (c.type === 'Item' && pl.lock.items));
+        const locked = (pl.lock && ((c.type === 'Action' && pl.lock.actions) || (c.type === 'Item' && pl.lock.items))) || (c.type === 'Action' && s.p[opp(who)].play.some(i => i.card.oppActionLock && c.cost >= i.card.oppActionLock.minCost && condOk(s, opp(who), i.card.oppActionLock.cond, i.card, null, i)));
         const blocked = c.playUnless && !condOk(s, who, c.playUnless, c, 'hand');
         if (!locked && !blocked && costOf(s, who, c) <= ink) {
             const payCost = c.effects.reduce((m, e) => (e.trigger === 'play' ? e.ops.reduce((x, o) => (o.op === 'payThen' ? o.cost : x), m) : m), null);

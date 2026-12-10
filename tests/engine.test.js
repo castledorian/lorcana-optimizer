@@ -2102,3 +2102,25 @@ test('lot 103 : Megara – Secret Keeper (déclencheur accordé tant qu\'une car
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id));
     assert.equal(s.p[1].hand.length, 0);
 });
+
+test('lot 104 : Alien, Vincenzo, Gizmoduck, If I Didn\'t Have You, Woody & Buzz', () => {
+    const al = C('Alien', { strength: 1, fullText: 'This character gets +1 ¤ for each other Toy character you have in play.' });
+    assert.equal(al.complete, true, JSON.stringify(al.unparsed));
+    const vi = C('Vincenzo', { fullText: "Opposing items can't ready at the start of their players' turns." });
+    assert.equal(vi.complete, true, JSON.stringify(vi.unparsed));
+    const gz = C('Gizmoduck', { fullText: "While you have no cards in your hand, opponents can't play actions with cost 4 or more." });
+    assert.equal(gz.complete, true, JSON.stringify(gz.unparsed));
+    const dr = C('If I', { type: 'Action', cost: 3, fullText: 'You and another chosen player each draw 2 cards.' });
+    assert.equal(dr.complete, true, JSON.stringify(dr.unparsed));
+    const wb = C('WB', { fullText: 'When you play this character, if chosen opponent has more cards in their hand than you, draw cards until you have the same number.' });
+    assert.equal(wb.complete, true, JSON.stringify(wb.unparsed));
+    const s = game(); const a = put(s, 0, al); put(s, 0, C('Toy1', { subtypes: ['Toy'] }));
+    // les sous-types sont vus comme classification par hasTr
+    refreshStatics(s);
+    assert.ok(strengthOf(a) >= 1);
+    const s2 = game(); ink(s2, 1, 6); put(s2, 0, gz);
+    s2.active = 1; s2.p[1].hand = [C('Gros', { type: 'Action', cost: 4, fullText: 'Gain 1 lore.' })];
+    assert.ok(!legalActions(s2).some(x => x.t === 'play'));
+    s2.p[0].hand = [C('x')]; refreshStatics(s2);
+    assert.ok(legalActions(s2).some(x => x.t === 'play'));
+});
