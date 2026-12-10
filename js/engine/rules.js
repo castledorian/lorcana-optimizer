@@ -690,6 +690,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (op.op === 'subjToInk') s.p[who].inkwell.push({ card: sub.card, ready: false }); else s.p[who].hand.push(sub.card);
                 break;
             }
+            case 'discardToDeck': {
+                const pl = s.p[who];
+                const ok = c => (!op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || hasTr(c, op.trait));
+                const cands = pl.discard.filter(ok).sort((a, b) => (op.where === 'top' ? (b.cost + b.lore) - (a.cost + a.lore) : (a.cost + a.lore) - (b.cost + b.lore)));   // dessus : la meilleure ; fond : la moins utile
+                const picked = cands.slice(0, op.n);
+                lastOk = picked.length >= (op.n === 99 ? 1 : op.n);
+                for (const c of picked) { pl.discard.splice(pl.discard.indexOf(c), 1); if (op.where === 'top') pl.deck.unshift(c); else pl.deck.push(c); }
+                break;
+            }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {

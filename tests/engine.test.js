@@ -1570,3 +1570,16 @@ test('lot 63 : « that card » — récupérer un allié banni (encrier / main)'
     assert.equal(s.p[0].inkwell.length, ink0 + 1);
     assert.ok(!s.p[0].discard.includes(v.card));
 });
+
+test('lot 64 : cartes de la défausse vers le dessus / fond du deck', () => {
+    const a = C('Gazelle', { fullText: 'When you play this character, you may put a song card from your discard on the top of your deck.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Stegmutt', { fullText: 'When you play this character, you may put 3 item cards from your discard on the bottom of your deck in any order. If you do, deal 3 damage to chosen character.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Bouncing', { fullText: 'When you play this character, put all Toy character cards from your discard on the bottom of your deck in any order.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); ink(s, 0, 2); const song = C('Chant', { type: 'Action', subtypes: ['Song'] });
+    s.p[0].discard = [song]; s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].deck[0], song);
+});
