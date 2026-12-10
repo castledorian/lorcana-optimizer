@@ -332,7 +332,14 @@ function parseOps(body) {
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
-        const p = part.replace(/^you may\s+/i, m => m); // « may » = choix : on l'exécute si utile
+        let p = part.replace(/^you may\s+/i, m => m).replace(/\banother chosen\b/i, 'chosen'); // « may » = choix : on l'exécute si utile
+        const follow = p.match(/^if you do,\s*(.*)$/i);
+        if (follow) {
+            const inner = parseOps(follow[1].replace(/^you may\s+/i, ''));
+            if (!inner) return null;
+            ops.push({ op: 'ifDone', ops: inner });
+            continue;
+        }
         if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
@@ -349,7 +356,11 @@ function parseOps(body) {
         else if ((m = p.match(/^remove up to (\d+) damage from this character$/i))) ops.push({ op: 'healSelf', n: +m[1] });
         else if ((m = p.match(/^you pay (\d+) less for the next (character|item|action|song)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
         else if ((m = p.match(/^choose and discard (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) });
-        else if ((m = p.match(/^(?:they|he|she) can't (quest|challenge) for the rest of this turn$/i))) ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
+        else if ((m = p.match(/^(?:they|he|she|that character) can't (quest|challenge)(?: or (quest|challenge))? for the rest of this turn$/i))) {
+            ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
+            if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
+        }
+        else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
         else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: with cost (\d+) or less)? from your discard to your hand$/i))) ops.push({ op: 'recur', kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, maxCost: m[3] ? +m[3] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
