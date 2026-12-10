@@ -71,6 +71,17 @@ const KEYWORD_ONLY = /^(alert|evasive|rush|bodyguard|ward|reckless|vanish|suppor
  * Reconnaît les effets simples. Retourne { effects, unparsed } où chaque effet est
  * { trigger: 'play' | 'quest', ops: [...] }.
  */
+/** « When A and when B, effet » → deux phrases « When A, effet » et « When B, effet ». */
+function expandDual(list) {
+    const out = [];
+    for (const s of list) {
+        const m = s.match(/^(?:When|Whenever) (you play this (?:character|item|location)|this (?:character|item|location) (?:is banished|leaves play|quests)|he leaves play|she leaves play) and (?:when|whenever) (?!(?:he|she|it|they) quests)(.+?), (.*)$/i);
+        if (m) { out.push(`When ${m[1]}, ${m[3]}`, `Whenever ${m[2]}, ${m[3]}`); }
+        else out.push(s);
+    }
+    return out;
+}
+
 export function parseEffects(card) {
     const effects = [];
     const unparsed = [];
@@ -78,7 +89,7 @@ export function parseEffects(card) {
     const abilities = [];
     const keywords = { resist: 0, challenger: 0, singer: null, shift: null, universalShift: false };
 
-    for (const raw of sentences(card.fullText)) {
+    for (const raw of expandDual(sentences(card.fullText))) {
         let s = raw.replace(/\.$/, '').replace(/\s*⬡/g, '').replace(/(you have a character here) (gain )/i, '$1, $2').trim();
         let low = s.toLowerCase();
 

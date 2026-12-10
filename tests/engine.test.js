@@ -1289,3 +1289,11 @@ test('lot 41 : quitte le jeu, objet nommé en jeu, chaque joueur défausse', () 
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(s.p[1].lore, l0, 'renvoyé en main : pas « banni »');
 });
+
+test('lot 42 : double déclencheur « When A and when B »', () => {
+    const a = C('Mickey', { fullText: 'When you play this character and when he leaves play, each opponent chooses and discards a card.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    assert.equal(a.effects.length, 2);
+    const b = C('Elsa', { fullText: 'When you play this character and whenever you play a location, you may exert chosen character with 3 ¤ or less.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+});
