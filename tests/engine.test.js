@@ -392,3 +392,36 @@ test('« ne peut pas se redresser avec 3 cartes en main » et remise du premier 
     ink(g, 1, 2);
     assert.equal(legalActions(g).filter(a => a.t === 'play').length, 1);
 });
+
+test('cloneState copie tous les compteurs du joueur et les effets temporaires', () => {
+    const s = game();
+    s.p[0].played = 3; s.p[0].turns = 2;
+    const inst = put(s, 0, C('A'));
+    inst.tmp = { strength: 1, kw: { rush: true } };
+    const c = cloneState(s);
+    assert.equal(c.p[0].played, 3);
+    assert.equal(c.p[0].turns, 2);
+    c.p[0].play[0].tmp.kw.rush = false;
+    assert.equal(inst.tmp.kw.rush, true, 'les effets ne sont pas partagés');
+});
+
+test('effets ciblés génériques : bonus de force, mot-clé, bannir un objet, renvoyer', () => {
+    const buff = C('Buff', { fullText: 'When you play this character, chosen opposing character gets -2 ¤ until the start of your next turn.' });
+    assert.equal(buff.complete, true, JSON.stringify(buff.unparsed));
+    const grant = C('Grant', { fullText: 'When you play this character, chosen character gains Rush this turn.' });
+    assert.equal(grant.complete, true);
+    const killItem = C('Casse', { fullText: 'When you play this character, you may banish chosen item.' });
+    assert.equal(killItem.complete, true);
+    const s = game();
+    ink(s, 0, 6);
+    const foe = put(s, 1, C('Foe', { strength: 4 }));
+    s.p[0].hand = [buff];
+    const act = legalActions(s).find(a => a.t === 'play' && a.target === foe.id);
+    assert.ok(act, 'le joueur peut cibler le personnage adverse');
+    applyAction(s, act);
+    assert.equal(strengthOf(foe), 2);
+    applyAction(s, { t: 'end' }); // tour adverse : l'effet dure encore
+    assert.equal(strengthOf(foe), 2);
+    applyAction(s, { t: 'end' }); // mon prochain tour : il expire
+    assert.equal(strengthOf(foe), 4);
+});

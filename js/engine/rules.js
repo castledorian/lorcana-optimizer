@@ -61,14 +61,14 @@ export function createGame(deckA, deckB, { rng = Math.random, first, mulligan } 
 
 /** Copie profonde de l'état (les cartes elles-mêmes sont immuables et partagées). */
 export function cloneState(s) {
+    const copyFx = fx => (fx ? { ...fx, kw: fx.kw ? { ...fx.kw } : undefined } : fx);
     const copyPlayer = pl => ({
+        ...pl,
         deck: pl.deck.slice(),
         hand: pl.hand.slice(),
         inkwell: pl.inkwell.map(i => ({ card: i.card, ready: i.ready })),
-        play: pl.play.map(i => ({ ...i, stack: i.stack.slice() })),
-        discard: pl.discard.slice(),
-        lore: pl.lore,
-        inked: pl.inked
+        play: pl.play.map(i => ({ ...i, stack: i.stack.slice(), tmp: copyFx(i.tmp), ext: copyFx(i.ext) })),
+        discard: pl.discard.slice()
     });
     return { ...s, p: [copyPlayer(s.p[0]), copyPlayer(s.p[1])] };
 }
@@ -99,6 +99,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     s.turn++;
     pl.inked = false;
     pl.played = 0;
+    for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
@@ -117,7 +118,7 @@ export function endTurn(s) {
     if (s.winner !== null) return;
     for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null);
     if (s.winner !== null) return;
-    s.p[s.active].play.forEach(i => { i.tmp = null; });
+    for (const side of s.p) side.play.forEach(i => { i.tmp = null; });
     s.active = opp(s.active);
     startTurn(s, false);
 }
@@ -142,15 +143,20 @@ function payInk(pl, n) {
     }
 }
 
+/** Mot-clé effectif : imprimé sur la carte ou donné par un effet (ce tour / jusqu'au prochain tour). */
+export function kw(inst, name) {
+    return inst.card[name] || inst.tmp?.kw?.[name] || inst.ext?.kw?.[name] || false;
+}
+
 export const isCharacter = i => i.card.type === 'Character';
 export const isLocation = i => i.card.type === 'Location';
 
 export function strengthOf(inst) {
     const bonus = inst.card.strengthIfUndamaged && inst.damage === 0 ? inst.card.strengthIfUndamaged : 0;
-    return Math.max(0, inst.card.strength + bonus + (inst.tmp?.strength || 0));
+    return Math.max(0, inst.card.strength + bonus + (inst.tmp?.strength || 0) + (inst.ext?.strength || 0));
 }
 export function loreOf(inst) {
-    return Math.max(0, inst.card.lore + (inst.tmp?.lore || 0));
+    return Math.max(0, inst.card.lore + (inst.tmp?.lore || 0) + (inst.ext?.lore || 0));
 }
 
 function findInst(s, who, id) {
@@ -175,7 +181,58 @@ function damage(s, who, inst, n) {
 
 /** Cibles possibles d'un effet « chosen opposing character » (Ward = impossible à cibler). */
 export function effectTargets(s, who, filter) {
-    return s.p[opp(who)].play.filter(i => isCharacter(i) && !i.card.ward && !i.card.vanish && (!filter || filter(i)));
+    return s.p[opp(who)].play.filter(i => isCharacter(i) && !kw(i, 'ward') && !kw(i, 'vanish') && (!filter || filter(i)));
+}
+
+function findAny(s, id) {
+    for (let side = 0; side < 2; side++) {
+        const inst = s.p[side].play.find(i => i.id === id);
+        if (inst) return { inst, side };
+    }
+    return null;
+}
+
+/** Instances que `spec` peut viser pour le joueur `who` (Ward et Vanish protègent les cartes adverses). */
+export function specCandidates(s, who, spec) {
+    const sides = spec.side === 'opp' ? [opp(who)] : spec.side === 'own' ? [who] : [who, opp(who)];
+    const out = [];
+    for (const side of sides) {
+        for (const i of s.p[side].play) {
+            const type = i.card.type;
+            if (spec.kind === 'character' && type !== 'Character') continue;
+            if (spec.kind === 'item' && type !== 'Item') continue;
+            if (spec.kind === 'location' && type !== 'Location') continue;
+            if (side !== who && type === 'Character' && (kw(i, 'ward') || kw(i, 'vanish'))) continue;
+            if (spec.damaged && !(i.damage > 0)) continue;
+            if (spec.exerted && !i.exerted) continue;
+            if (spec.ready && i.exerted) continue;
+            if (spec.maxStrength != null && strengthOf(i) > spec.maxStrength) continue;
+            if (spec.minStrength != null && strengthOf(i) < spec.minStrength) continue;
+            if (spec.maxCost != null && i.card.cost > spec.maxCost) continue;
+            if (spec.named && i.card.name !== spec.named) continue;
+            out.push(i);
+        }
+    }
+    return out;
+}
+
+/** Valeur d'une instance pour trier les cibles quand le choix n'est pas laissé à la recherche. */
+function targetWorth(i) {
+    return (i.card.lore || 0) * 3 + (i.card.strength || 0) + (i.card.willpower || 0) * 0.5 + (i.card.cost || 0) * 0.3 - (i.damage || 0) * 0.2;
+}
+
+/** Choix automatique d'une cible (déclencheurs sans action de ciblage) : la plus nuisible à l'adversaire, ou la plus utile à soi. */
+function autoTarget(s, who, op) {
+    const list = specCandidates(s, who, op.target);
+    if (!list.length) return null;
+    const harmful = ['damage', 'banish', 'bounce', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
+    const mine = list.filter(i => s.p[who].play.includes(i));
+    const theirs = list.filter(i => !s.p[who].play.includes(i));
+    const pool = harmful ? (theirs.length ? theirs : []) : (mine.length ? mine : []);
+    if (!pool.length) return null;
+    if (op.op === 'heal') return pool.slice().sort((a, b) => b.damage - a.damage)[0];
+    if (op.op === 'ready') return pool.filter(i => i.exerted).sort((a, b) => targetWorth(b) - targetWorth(a))[0] || null;
+    return pool.slice().sort((a, b) => targetWorth(b) - targetWorth(a))[0];
 }
 
 /* ------------------------------------------------------------------ */
@@ -223,33 +280,38 @@ function runOps(s, who, ops, targetId) {
                 for (const t of s.p[opp(who)].play.filter(isCharacter)) damage(s, opp(who), t, op.n);
                 break;
             }
-            case 'heal': {
-                const mine = s.p[who].play.filter(i => isCharacter(i) && i.damage > 0).sort((a, b) => b.damage - a.damage)[0];
-                if (mine) mine.damage = Math.max(0, mine.damage - op.n);
-                break;
-            }
-            case 'buffStrength': {
-                const mine = s.p[who].play.filter(i => isCharacter(i) && !i.exerted).sort((a, b) => b.card.strength - a.card.strength)[0]
-                    || s.p[who].play.filter(isCharacter)[0];
-                if (mine) mine.tmp = { ...(mine.tmp || {}), strength: (mine.tmp?.strength || 0) + op.n };
-                break;
-            }
             case 'ramp': {
                 const pl = s.p[who];
                 for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: false });
                 break;
             }
-            case 'exert': {
-                const t = targetId != null ? findInst(s, opp(who), targetId) : null;
-                if (t) t.exerted = true;
-                break;
-            }
-            case 'damage': case 'banish': case 'bounce': {
-                const t = targetId != null ? findInst(s, opp(who), targetId) : null;
-                if (!t) break;
-                if (op.op === 'damage') damage(s, opp(who), t, op.n);
-                else if (op.op === 'banish') banish(s, opp(who), t);
-                else { banish(s, opp(who), t); const last = s.p[opp(who)].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[opp(who)].hand.push(t.card); }
+            case 'damage': case 'banish': case 'bounce': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
+                let found = null;
+                if (targetId != null) {
+                    found = findAny(s, targetId);
+                    if (found && !specCandidates(s, who, op.target).includes(found.inst)) found = null;
+                }
+                if (!found) {
+                    const auto = autoTarget(s, who, op);
+                    if (auto) found = { inst: auto, side: s.p[0].play.includes(auto) ? 0 : 1 };
+                }
+                if (!found) break;
+                const { inst: t, side } = found;
+                if (op.op === 'damage') damage(s, side, t, op.n);
+                else if (op.op === 'banish') banish(s, side, t);
+                else if (op.op === 'bounce') { banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
+                else if (op.op === 'exert') t.exerted = true;
+                else if (op.op === 'ready') t.exerted = false;
+                else if (op.op === 'heal') t.damage = Math.max(0, t.damage - op.n);
+                else {
+                    const slot = op.duration === 'next' ? 'ext' : 'tmp';
+                    const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
+                    if (op.op === 'buff') {
+                        if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
+                        if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
+                    } else cur.kw = { ...(cur.kw || {}), [op.kw]: true };
+                    t[slot] = cur;
+                }
                 break;
             }
             default: break;
@@ -278,14 +340,19 @@ function triggerEffects(s, who, card, trigger, targetId) {
 
 /** Choix de cibles pour les effets d'une carte : une action par cible utile. */
 function targetChoices(s, who, card, trigger) {
-    const needs = card.effects.some(e => e.trigger === trigger && e.ops.some(o => o.target === 'oppCharacter'));
-    if (!needs) return [null];
-    const targets = effectTargets(s, who);
+    let op = null;
+    for (const e of card.effects) {
+        if (e.trigger !== trigger || (e.cond && !condOk(s, who, e.cond, card, trigger))) continue;
+        op = e.ops.find(o => o.target && typeof o.target === 'object');
+        if (op) break;
+    }
+    if (!op) return [null];
+    const targets = specCandidates(s, who, op.target).filter(i => i.card !== card);
     if (targets.length === 0) return [null];
     const seen = new Set();
     const out = [];
     for (const t of targets) {
-        const key = `${t.card.id}|${t.damage}|${t.exerted}`;
+        const key = `${t.card.id}|${t.damage}|${t.exerted}|${s.p[who].play.includes(t) ? 'm' : 'o'}`;
         if (seen.has(key)) continue;
         seen.add(key);
         out.push(t.id);
@@ -304,8 +371,8 @@ function canSing(inst, song) {
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
 export function challengeTargets(s, who, attacker) {
     const enemy = s.p[opp(who)].play;
-    const chars = enemy.filter(i => isCharacter(i) && i.exerted && (!i.card.evasive || attacker.card.evasive || attacker.card.alert));
-    const guards = chars.filter(i => i.card.bodyguard);
+    const chars = enemy.filter(i => isCharacter(i) && i.exerted && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
+    const guards = chars.filter(i => kw(i, 'bodyguard'));
     const targets = guards.length ? guards : chars;
     return targets.concat(enemy.filter(isLocation));
 }
@@ -362,9 +429,9 @@ export function legalActions(s) {
     const seenChallenge = new Set();
     for (const inst of pl.play) {
         if (!isCharacter(inst) || inst.exerted) continue;
-        const ready = inst.dry || inst.card.rush;
+        const ready = inst.dry || kw(inst, 'rush');
         const sig = `${inst.card.id}|${inst.damage}|${inst.dry}|${inst.at}`;
-        if (inst.dry && !inst.card.reckless && !seenQuest.has(sig)) {
+        if (inst.dry && !kw(inst, 'reckless') && !seenQuest.has(sig)) {
             seenQuest.add(sig);
             actions.push({ t: 'quest', id: inst.id });
         }
@@ -385,7 +452,7 @@ export function legalActions(s) {
     }
 
     // Fin de tour : interdite tant qu'un personnage Reckless prêt peut encore défier
-    const mustChallenge = pl.play.some(i => isCharacter(i) && i.card.reckless && !i.exerted && (i.dry || i.card.rush) && challengeTargets(s, who, i).length > 0);
+    const mustChallenge = pl.play.some(i => isCharacter(i) && kw(i, 'reckless') && !i.exerted && (i.dry || kw(i, 'rush')) && challengeTargets(s, who, i).length > 0);
     if (!mustChallenge) actions.push({ t: 'end' });
     return actions;
 }
@@ -449,7 +516,7 @@ export function applyAction(s, a) {
             if (!inst) break;
             inst.exerted = true;
             addLore(s, who, loreOf(inst));
-            if (inst.card.support) {
+            if (kw(inst, 'support')) {
                 const mate = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => y.card.strength - x.card.strength)[0];
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
