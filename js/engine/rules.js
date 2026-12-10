@@ -196,6 +196,7 @@ function payInk(pl, n) {
 
 /** Mot-clé effectif : imprimé sur la carte ou donné par un effet (ce tour / jusqu'au prochain tour). */
 export function kw(inst, name) {
+    if (name === 'rush' && inst.st?.noRush) return false;   // Flash - Efficient Clerk
     if (name === 'evasive' && inst.card.noEvasiveGain) return inst.card.evasive || false;   // Buzz Lightyear - Grounded
     return inst.card[name] || inst.tmp?.kw?.[name] || inst.ext?.kw?.[name] || inst.st?.kw?.[name] || false;
 }
@@ -1185,6 +1186,7 @@ export function refreshStatics(s) {
                     : st.scope === 'oppItems' ? s.p[opp(who)].play.filter(i => i.card.type === 'Item')
                     : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
+                    : st.scope === 'everyone' ? s.p[0].play.concat(s.p[1].play).filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'bound' ? pl.play.filter(i => i.id === src.boundId)
                     : st.scope === 'locationsTrait' ? pl.play.filter(i => isLocation(i) && hasTrI(i, st.trait))
@@ -1201,6 +1203,7 @@ export function refreshStatics(s) {
                     if (st.noDamage) cur.noDamage = true;
                     if (st.noDmgUnlessCh) cur.noDmgUnlessCh = true;
                     if (st.noStone) cur.noStone = true;
+                    if (st.noRush) cur.noRush = true;
                     if (st.floorStr) cur.floorStr = true;
                     if (st.noChallengeDmg) cur.noChallengeDmg = true;
                     if (st.grantEffects) cur.effects = (cur.effects || []).concat(st.grantEffects);

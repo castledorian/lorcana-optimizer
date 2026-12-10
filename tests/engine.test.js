@@ -2713,3 +2713,15 @@ test('lot 142 : Elisa Maza - Transformed Gargoyle (¤ jamais sous la valeur impr
     refreshStatics(s);
     assert.equal(strengthOf(a), 3);
 });
+
+test('lot 143 : Flash - Efficient Clerk (plus de Rush)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const flash = toEngineCard(en.cards.find(x => x.fullName === 'Flash - Efficient Clerk'));
+    assert.equal(flash.complete, true);
+    const s = game();
+    put(s, 1, flash);
+    const r = put(s, 0, C('Rapide')); r.card.rush = true;
+    assert.ok(kw(r, 'rush'));
+    refreshStatics(s);
+    assert.ok(!kw(r, 'rush'));
+});
