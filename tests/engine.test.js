@@ -2975,3 +2975,22 @@ test('lot 159 : Wasabi - Called into Battle, Mulan - Elite Archer (dégâts de d
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === wasabi.id && x.target === def.id));
     assert.ok(autre.damage > 0, 'dégâts supplémentaires sur un autre personnage');
 });
+
+test('lot 160 : Kristoff - Icy Explorer, The Horned King - Triumphant Ghoul (cartes qui quittent la défausse)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Kristoff - Icy Explorer', 'The Horned King - Triumphant Ghoul']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 10);
+    const kr = put(s, 0, get('Kristoff - Icy Explorer'));
+    const hk = put(s, 0, get('The Horned King - Triumphant Ghoul'));
+    const base = loreOf(hk);
+    refreshStatics(s);
+    assert.equal(loreOf(hk), base);
+    s.p[0].deck = [C('d1'), C('d2')];
+    s.p[0].discard = [C('Cible', { cost: 1 })];
+    s.p[0].hand = [toEngineCard({ fullName: 'Retour', name: 'Retour', type: 'Action', cost: 0, fullText: 'Return a character card from your discard to your hand.' })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].hand.length, 2);      // la carte récupérée + 1 pioche (Kristoff)
+    refreshStatics(s);
+    assert.equal(loreOf(hk), base + 2);       // Horned King : +2 ◊ après qu'une carte a quitté la défausse
+});

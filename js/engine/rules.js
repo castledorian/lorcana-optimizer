@@ -75,6 +75,12 @@ export function cloneState(s) {
 
 export const opp = i => 1 - i;
 
+/** Une carte quitte la défausse de `side` (compteur du tour + événement « card leaves your discard »). */
+function leftDiscard(s, side) {
+    s.discLeft = (s.discLeft || 0) + 1;
+    fireEvent(s, side, 'discardLeft', null);
+}
+
 function addLore(s, who, n) {
     if (n <= 0) return;
     s.p[who].lore += n;
@@ -105,6 +111,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.charsPlayed = 0;
     pl.playedTraits = [];
     pl.maxCharCost = 0;
+    s.discLeft = 0;
     pl.songCards = [];
     pl.putUnder = 0;
     pl.dropsGot = 0;
@@ -582,7 +589,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 s.lastRecurred = cands[0] || null;
-                if (cands.length) { const got = pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]; if (op.toDeckTop) pl.deck.unshift(got); else pl.hand.push(got); }
+                if (cands.length) { const got = pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]; if (op.toDeckTop) pl.deck.unshift(got); else pl.hand.push(got); leftDiscard(s, who); }
                 break;
             }
             case 'restrict': {
@@ -610,7 +617,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'discardToInk': {   // Kida : chaque joueur encre jusqu'à N cartes de sa défausse (exercées)
                 for (const side of [who, opp(who)]) {
                     const pl = s.p[side];
-                    for (let k = 0; k < op.n && pl.discard.length; k++) pl.inkwell.push({ card: pl.discard.shift(), ready: false });
+                    for (let k = 0; k < op.n && pl.discard.length; k++) { pl.inkwell.push({ card: pl.discard.shift(), ready: false }); leftDiscard(s, side); }
                 }
                 break;
             }
@@ -765,6 +772,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 lastOk = !!cand;
                 if (cand) {
                     zone.splice(zone.indexOf(cand), 1);
+                    if (op.from === 'discard') leftDiscard(s, who);
                     if (cand.type === 'Action') {   // action jouée gratuitement : ses effets, puis défausse (ou fond du deck)
                         if (cand.isSong) { s.p[who].songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); }
                         fireEvent(s, who, 'actionPlayed', null);
@@ -1265,6 +1273,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.playedCostAtLeast && !((pl.maxCharCost || 0) >= cond.playedCostAtLeast)) return false;
     if (cond.highestCost) { const mine = Math.max(-1, ...pl.play.filter(isCharacter).map(i => i.card.cost)); const theirs = Math.max(-1, ...s.p[opp(who)].play.filter(isCharacter).map(i => i.card.cost)); if (!(mine >= 0 && mine >= theirs)) return false; }
     if (cond.newItemName) { const sub = s.evSubject; if (!sub || pl.play.some(i => i !== sub && i.card.type === 'Item' && i.card.name === sub.card.name)) return false; }
+    if (cond.discardLeftAny && !(s.discLeft > 0)) return false;
     if (cond.traitAtLeast && pl.play.filter(i => isCharacter(i) && hasTrI(i, cond.traitAtLeast.trait)).length < cond.traitAtLeast.n) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTrI(i, cond.otherTrait))) return false;
@@ -1610,6 +1619,7 @@ export function applyAction(s, a) {
     switch (a.t) {
         case 'ink': {
             const [c] = (a.from === 'discard' ? pl.discard : pl.hand).splice(a.h, 1);
+            if (a.from === 'discard') leftDiscard(s, who);
             pl.inkwell.push({ card: c, ready: !s.p[opp(who)].play.some(i => i.exerted && i.card.oppInkExerted) });
             pl.inked = true;
             fireEvent(s, who, 'inked', null);

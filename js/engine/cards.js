@@ -422,6 +422,7 @@ function parseEvent(s) {
     if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
     if (/^one of your characters or locations with a card under them is challenged$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { hasUnder: true }, once, myTurn, oppTurn, body };
     if (/^another character of yours enters play exerted$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: true, trait: null, kind: 'character', exerted: true }, once, myTurn, oppTurn, body };
+    if (/^a card leaves your discard$/i.test(phrase)) return { trigger: 'discardLeft', filter: {}, once, myTurn, oppTurn, body };
     if (/^an opposing character becomes exerted$/i.test(phrase)) return { trigger: 'oppExerted', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is challenged while here$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { here: true }, once, myTurn, oppTurn, body };
     if (/^you use the Boost ability of a character$/i.test(phrase)) return { trigger: 'boostUsed', filter: {}, once, myTurn, oppTurn, body };
@@ -510,6 +511,7 @@ function parseCond(text) {
     if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
     if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
+    if (/^1 or more cards have left a player's discard this turn$/i.test(t)) return { discardLeftAny: true };
     if (/^the item you played has a different name than each other item you have in play$/i.test(t)) return { newItemName: true };
     if (/^you have a character in play with the highest cost, or tied for highest cost$/i.test(t)) return { highestCost: true };
     if ((m = t.match(/^you've played a character with cost (\d+) or more this turn$/i))) return { playedCostAtLeast: +m[1] };
