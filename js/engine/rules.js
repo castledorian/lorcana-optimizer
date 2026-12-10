@@ -1259,7 +1259,7 @@ export function applyAction(s, a) {
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             s.paid = a.t === 'play' ? costOf(s, who, c) : null; s.paidType = c.type;
             s.dropRemoved = false;
-            if (a.t === 'play') { payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; }
+            if (a.t === 'play') { payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; if (s.dropRemoved) fireEvent(s, who, 'dropRemoved', null); }
             else { const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {

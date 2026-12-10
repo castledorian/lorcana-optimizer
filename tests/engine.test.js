@@ -2013,3 +2013,24 @@ test('lot 96 : « return another X card », « return a card », « its player d
     applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
     assert.equal(s.p[1].hand.length, 2);
 });
+
+test('lot 97 : Merlin – Completing His Research (carte dessous au moment du bannissement)', () => {
+    const m = C('Merlin', { strength: 1, willpower: 1, fullText: 'When this character is banished in a challenge, if he had a card under him, draw 2 cards.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const s = game(); const i = put(s, 0, m); i.under = 1; i.underCards = [C('x')]; i.exerted = true;
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    const att = put(s, 1, C('Att', { strength: 5, willpower: 5 })); att.dry = true; s.active = 1;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id));
+    assert.equal(s.p[0].hand.length, 2);
+});
+
+test('lot 98 : « if you removed an ink drop to play her », « whenever you remove an ink drop »', () => {
+    const m = C('Mim', { cost: 2, fullText: 'When you play this character, if you removed an ink drop to play her, draw 2 cards.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const o = C('Obs', { fullText: 'Once during your turn, whenever you remove an ink drop, draw a card.' });
+    assert.equal(o.complete, true, JSON.stringify(o.unparsed));
+    const s = game(); s.p[0].drops = 2;
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k)); s.p[0].hand = [m];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(s.p[0].hand.length, 2);
+});
