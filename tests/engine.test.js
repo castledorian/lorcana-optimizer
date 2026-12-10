@@ -3623,3 +3623,15 @@ test('lot 185 : Omnidroid, Rapunzel Ready, Fairy Godmother, Jack-Jack, Black Cau
     endTurn(s4);
     assert.equal(strengthOf(jj), str0 + 2);
 });
+
+test('lot 186 : Chief Tui - Weaving a Tale', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const tui = toEngineCard(en.cards.find(x => x.fullName === 'Chief Tui - Weaving a Tale'));
+    assert.equal(tui.complete, true);
+    const s = game(); put(s, 0, tui);
+    s.p[0].hand = [C('Encrable', { cost: 1, inkable: true })];
+    s.p[0].deck = [C('Cher', { cost: 8 }), C('Bon', { cost: 2 })];
+    applyAction(s, legalActions(s).find(a => a.t === 'ink'));
+    assert.equal(s.p[0].deck[0].name, 'Bon');
+    assert.equal(s.p[0].deck[1].name, 'Cher');
+});

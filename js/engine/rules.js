@@ -688,6 +688,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'playUnderTurn': if (self) s.p[who].underPlay = self.id; break;
+            case 'tuiLook': {   // Chief Tui : on met la carte du dessus sous le paquet si elle est trop chère (≥ 7)
+                const pl = s.p[who]; const top = pl.deck[0];
+                if (top && top.cost >= 7) pl.deck.push(pl.deck.shift());
+                break;
+            }
             case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
@@ -1904,6 +1909,13 @@ function putIntoPlay(s, who, card, { exerted = false, shiftOn = null } = {}) {
 }
 
 export function applyAction(s, a) {
+    const before = [s.p[0].inkwell.length, s.p[1].inkwell.length];
+    const r = applyActionInner(s, a);
+    for (const side of [0, 1]) if (r.p[side].inkwell.length > before[side]) fireEvent(r, side, 'inkAdded', null);   // Chief Tui (une fois l'action résolue)
+    return r;
+}
+
+function applyActionInner(s, a) {
     if (s.winner !== null) return s;
     const who = s.active;
     const pl = s.p[who];
