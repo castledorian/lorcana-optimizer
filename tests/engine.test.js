@@ -1081,3 +1081,19 @@ test('lot 26 : bonus par lieu, se redresser sans quêter, révélation par class
     const c = C('Ruche', { fullText: "INVOKE HUNNY ⟳, 2 ⬡ — Reveal the top card of your deck. If it's a Hunny card, put it into your hand. Otherwise, put it on the bottom of your deck." });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 27 : conditions de zone et de statistiques, cibles avec mot-clé, listes d\'effets', () => {
+    const a = C('Fan', { fullText: 'When you play this character, if you have another Seven Dwarfs or Princess character in play, draw a card.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [a]; s.p[0].deck = [C('X'), C('Y')];
+    put(s, 0, C('Nain', { subtypes: ['Seven Dwarfs'] }));
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].hand.length, 1);
+    const b = C('Tueur', { fullText: 'When you play this character, you may banish chosen character with Singer.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Fatigué', { fullText: 'At the end of your turn, if you have 3 or more exerted characters in play, deal 1 damage to chosen opposing character, gain 1 lore, and draw a card.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    assert.equal(c.effects[0].ops.length, 3);
+    const d = C('Gros', { fullText: 'When you play this character, if you have a character with 4 ⛉ or more in play, gain 1 lore.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});

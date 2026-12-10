@@ -77,7 +77,7 @@ export function parseEffects(card) {
     const keywords = { resist: 0, challenger: 0, singer: null, shift: null, universalShift: false };
 
     for (const raw of sentences(card.fullText)) {
-        let s = raw.replace(/\.$/, '').replace(/\s*⬡/g, '').trim();
+        let s = raw.replace(/\.$/, '').replace(/\s*⬡/g, '').replace(/(you have a character here) (gain )/i, '$1, $2').trim();
         let low = s.toLowerCase();
 
         // « Si <condition>, <effet> à la place » : remplace l'effet précédent quand la condition est vraie
@@ -285,6 +285,7 @@ function parseEvent(s) {
     if (/^this character moves to a location$/i.test(phrase)) return { trigger: 'selfMoved', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under this character$/i.test(phrase)) return { trigger: 'putUnder', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under one of your characters or locations$/i.test(phrase)) return { trigger: 'putUnder', filter: {}, once, myTurn, oppTurn, body };
+    if (/^an opponent plays a song$/i.test(phrase)) return { trigger: 'oppSongPlayed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, oppTurn, body };
     return null;
@@ -311,10 +312,16 @@ function parseCond(text) {
     if ((m = t.match(/^an opponent has (\d+) or more ready characters in play$/i))) return { oppReadyAtLeast: +m[1] };
     if (/^you have a character here$/i.test(t)) return { charHere: true };
     if (/^this character is at a location$/i.test(t)) return { atLocation: true };
-    if ((m = t.match(/^(?:you have (another|a) |(a) )((?:\w+)(?: or \w+)*) character (?:in play|is in play)$/i)) && !/^(?:named|with)$/i.test(m[3])) {
-        const anySide = /is in play$/i.test(t);
-        return { anyTraits: m[3].toLowerCase().split(/ or /), other: /another/i.test(m[1] || ''), anySide };
+    if ((m = t.match(/^(?:you have (another|a|an) |(a|an) )([A-Z][\w']*(?: [A-Z][\w']*)*(?: or (?:a |an )?[A-Z][\w']*(?: [A-Z][\w']*)*)*) characters? (?:in play|is in play)$/))) {
+        const anySide = /is in play$/.test(t);
+        return { anyTraits: m[3].toLowerCase().replace(/ (?:a|an) /g, ' ').split(/ or /).map(x => x.replace(/^(?:a|an) /, '')), other: /another/i.test(m[1] || ''), anySide };
     }
+    if ((m = t.match(/^you have (another |a )character with (\d+) (⛉|¤) or more in play$/i))) return { charStat: { stat: m[3] === '⛉' ? 'willpower' : 'strength', n: +m[2], other: /another/i.test(m[1]) } };
+    if (/^you have a character or location in play with a card under them$/i.test(t)) return { anyUnder: true };
+    if ((m = t.match(/^you have (\d+) or more ([A-Z][\w']*(?: [A-Z][\w']*)*) character cards in your discard$/))) return { discardTraitAtLeast: { trait: m[2].toLowerCase(), n: +m[1] } };
+    if ((m = t.match(/^you have a character card named (.+?) in your discard$/i))) return { discardNamed: m[1] };
+    if ((m = t.match(/^you played (\d+) or more characters this turn$/i))) return { charsPlayedAtLeast: +m[1] };
+    if ((m = t.match(/^you have (\d+) or more exerted characters in play$/i))) return { exertedAtLeast: +m[1] };
     if (/^an opponent has an exerted character in play$/i.test(t)) return { oppExerted: true };
     if ((m = t.match(/^there's a song card in your discard$/i))) return { songDiscardAtLeast: 1 };
     if ((m = t.match(/^you have (\d+) or more items in play$/i))) return { itemsAtLeast: +m[1] };
@@ -355,7 +362,7 @@ const KEYWORDS = ['rush', 'evasive', 'bodyguard', 'ward', 'reckless', 'support',
 
 /** « chosen opposing character with 2 ¤ or less » → { side, kind, filtres }, ou null. */
 export function parseTarget(text) {
-    const m = String(text).trim().match(/^chosen (?:((?:(?!or\b|item\b|location\b|character\b)[\w'-]+)(?: (?!item\b|location\b|character\b)[\w'-]+)*) )?(character, item, or location|character or item|item or location|character or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?))?$/i);
+    const m = String(text).trim().match(/^chosen (?:((?:(?!or\b|item\b|location\b|character\b)[\w'-]+)(?: (?!item\b|location\b|character\b)[\w'-]+)*) )?(character, item, or location|character or item|item or location|character or location|character|item|location)( of yours)?(?: with (\d+) ¤ or less| with cost (\d+) or less| with (\d+) ¤ or more| named (.+?)| with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer))?$/i);
     if (!m) return null;
     const kindText = m[2].toLowerCase();
     const spec = { side: 'any', kind: kindText.includes(' or ') || kindText.includes(',') ? 'any' : kindText };
@@ -376,6 +383,7 @@ export function parseTarget(text) {
     if (m[5]) spec.maxCost = +m[5];
     if (m[6]) spec.minStrength = +m[6];
     if (m[7]) spec.named = m[7];
+    if (m[8]) spec.hasKw = m[8].toLowerCase();
     return spec;
 }
 
@@ -491,7 +499,7 @@ function parseOps(body) {
     if (/^look at the top card of your deck\.?\s*put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw\b|gain\b|deal\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
@@ -559,7 +567,7 @@ function parseOps(body) {
         else if (/^each player may draw a card$/i.test(p)) ops.push({ op: 'drawAll', n: 1 });
         else if (/^ready your other characters$/i.test(p)) ops.push({ op: 'readyOthers' });
         else if (/^they can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readyOthers') ops[ops.length - 1].noQuest = true;
-        else if (/^banish this (?:item|character|location)$/i.test(p)) ops.push({ op: 'banishSelf' });
+        else if (/^banish (?:this (?:item|character|location)|him|her|it)$/i.test(p)) ops.push({ op: 'banishSelf' });
         else if (/^discard a card at random$/i.test(p)) ops.push({ op: 'discardRandom' });
         else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && !/^banish/i.test(m[1])) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
         else if ((m = p.match(/^put the top card of your deck facedown under (one of your characters or locations with Boost|him|her|it|this character)$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]) });
