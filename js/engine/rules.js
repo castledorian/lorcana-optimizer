@@ -177,6 +177,7 @@ export function costOf(s, who, c) {
             : pl.discard.filter(x => (dp.kind === 'song' ? x.isSong : x.type.toLowerCase() === dp.kind) && (!dp.trait || (x.traits || []).includes(dp.trait))).length;
         per += dp.n * n;
     }
+    if (c.type === 'Location') for (const src of pl.play) for (const sd of src.card.staticDiscounts || []) if (sd.kind === 'location' && (!sd.needHere || pl.play.some(i => isCharacter(i) && i.at === src.id))) per += sd.n;
     if (c.type === 'Character') for (const src of pl.play) for (const sd of src.card.staticDiscounts || []) if ((!sd.named || sd.named === c.name) && (!sd.trait || hasTr(c, sd.trait))) per += sd.n;
     for (const di of c.discountIfs || []) if (condOk(s, who, di.cond, c, 'hand')) per += di.n;
     return Math.max(0, c.cost - off - d - per);
@@ -1289,7 +1290,7 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
-                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'inkTypes' ? new Set(pl.play.filter(isCharacter).flatMap(i => (i.card.color || '').split('-').filter(Boolean))).size : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'otherSinger' ? pl.play.filter(i => isCharacter(i) && i !== src && (i.card.singer != null || i.st?.singer)).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
+                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'inkTypes' ? new Set(pl.play.filter(isCharacter).flatMap(i => (i.card.color || '').split('-').filter(Boolean))).size : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'otherLocation' ? pl.play.filter(i => isLocation(i) && i !== src).length : p.what === 'otherSinger' ? pl.play.filter(i => isCharacter(i) && i !== src && (i.card.singer != null || i.st?.singer)).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
