@@ -678,7 +678,8 @@ function parseOps(body) {
     if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];
     if ((rv = body.match(/^banish (chosen item or location|chosen item|chosen location) and all other items or locations with the same name\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'banishSame' }];
     if ((rv = body.match(/^draw a card\. then,? choose and discard a card unless you have a character named (.+?) in play\.?$/i))) return [{ op: 'draw', n: 1 }, { op: 'ifElse', cond: { named: rv[1] }, ops: [], else: [{ op: 'discardOwn', n: 1 }] }];
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
+    body = body.replace(/[“"][^”"]*[”"]/g, q => q.replace(/,/g, '\u0003').replace(/ and /g, '\u0001and ').replace(/\. /g, '\u0002 '));   // le texte entre guillemets ne se découpe pas
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do)(?<!challenges? another character this turn),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim().replace(/\u0001/g, ' ').replace(/\u0002/g, '.').replace(/\u0003/g, ',')).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
@@ -691,6 +692,9 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
+        if ((m = p.match(/^for the rest of this turn, whenever one of your characters quests, (?:you may )?(.+)$/i)) && parseOps(m[1])) { ops.push({ op: 'plFx', trigger: 'allyQuest', ops: parseOps(m[1]) }); continue; }
+        if ((m = p.match(/^your (\w+) characters gain [“"]whenever this character challenges another character, (.+?)[”"] this turn$/i)) && parseOps(m[2])) { ops.push({ op: 'grantFxAll', trait: m[1].toLowerCase(), trigger: 'challenge', ops: parseOps(m[2]) }); continue; }
+        if ((m = p.match(/^(chosen character) gets (\+\d+) ¤ and gains [“"]whenever this character challenges another character, (.+?)[”"] this turn$/i)) && parseOps(m[3])) { const pre = parseOps(`${m[1]} gets ${m[2]} ¤ this turn`); if (pre) { ops.push(...pre, { op: 'tmpFx', trigger: 'challenge', once: false, ops: parseOps(m[3]) }); continue; } }
         if ((m = p.match(/^(whenever|the next time) (?:they|he|she) challenges? another character this turn, (?:you may )?(.+)$/i)) && ops.length && parseOps(m[2])) { ops.push({ op: 'tmpFx', trigger: 'challenge', once: /next time/i.test(m[1]), ops: parseOps(m[2]) }); continue; }
         if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way|unless their player pays/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });

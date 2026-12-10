@@ -2048,3 +2048,19 @@ test('lot 99 : effets temporaires accordés (Medallion Weights, Next Stop Olympu
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === c.id));
     assert.equal(s.p[0].lore, 1);
 });
+
+test('lot 100 : Hero Work, Mulan – Martial Arts Master, Wisdom of the Willow', () => {
+    const hw = C('Hero Work', { type: 'Action', cost: 2, fullText: 'Your characters get +1 ¤ this turn. Your Hero characters gain “Whenever this character challenges another character, each opponent loses 1 lore and you gain 1 lore” this turn.' });
+    assert.equal(hw.complete, true, JSON.stringify(hw.unparsed));
+    const mu = C('Mulan', { fullText: 'When you play this character, chosen character gets +2 ¤ and gains “Whenever this character challenges another character, draw a card” this turn.' });
+    assert.equal(mu.complete, true, JSON.stringify(mu.unparsed));
+    const ww = C('Wisdom', { type: 'Action', cost: 1, fullText: 'For the rest of this turn, whenever one of your characters quests, you may draw a card.' });
+    assert.equal(ww.complete, true, JSON.stringify(ww.unparsed));
+    const s = game(); ink(s, 0, 5);
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    const q = put(s, 0, C('Q')); q.dry = true;
+    s.p[0].hand = [ww];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === q.id));
+    assert.equal(s.p[0].hand.length, 1);
+});
