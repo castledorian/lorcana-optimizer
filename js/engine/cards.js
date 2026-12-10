@@ -414,6 +414,7 @@ function parseCond(text) {
     if ((m = t.match(/^an opponent has (\d+) or more ready characters in play$/i))) return { oppReadyAtLeast: +m[1] };
     if (/^you have a character here$/i.test(t)) return { charHere: true };
     if (/^this character is at a location$/i.test(t)) return { atLocation: true };
+    if (/^(?:he|she|it)'s at a location$/i.test(t)) return { atLocation: true };
     t = t.replace(/ character or (?:a |an )(?=[A-Z])/g, ' or ');
     if ((m = t.match(/^(?:you have (another|a|an) |(a|an) )([A-Z][\w']*(?: [A-Z][\w']*)*(?: or (?:a |an )?[A-Z][\w']*(?: [A-Z][\w']*)*)*) characters? (?:in play|is in play)$/))) {
         const anySide = /is in play$/.test(t);
@@ -771,6 +772,7 @@ function parseOps(body) {
         else if (/^put (?:it|that action card) on the bottom of your deck instead of into your discard$/i.test(p) && ops.length && ops[ops.length - 1].op === 'playFree') ops[ops.length - 1].thenBottom = true;
         else if (/^put the top card of your deck into your inkwell facedown$/i.test(p)) ops.push({ op: 'ramp', n: 1, ready: true });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
+        else if (/^(?:this character|he|she|it) takes no damage from the challenge$/i.test(p)) ops.push({ op: 'noChDamage' });
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
