@@ -482,7 +482,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'lore': addLore(s, who, op.n); break;
-            case 'oppLoseLore': s.p[opp(who)].lore = Math.max(0, s.p[opp(who)].lore - op.n); break;
+            case 'oppLoseLore': { const o = s.p[opp(who)]; const had = o.lore; o.lore = Math.max(0, o.lore - op.n); s.loreLost = had - o.lore; break; }
+            case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
                 const o = s.p[opp(who)];
                 for (let k = 0; k < op.n && o.hand.length; k++) o.discard.push(o.hand.splice(Math.floor(s.rng() * o.hand.length), 1)[0]);

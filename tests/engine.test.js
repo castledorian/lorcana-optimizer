@@ -3198,3 +3198,19 @@ test('lot 173 : Mother Gothel - Evil as Ever (jouée quand défaussée)', () => 
     assert.ok(s.p[0].play.some(i => i.card.name === mg.name), 'Gothel défaussée puis jouée');
     assert.equal(s.p[0].discard.some(c => c === mg), false);
 });
+
+test('lot 174 : Scrooge McDuck - Ebenezer Scrooge', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const sc = toEngineCard(en.cards.find(x => x.fullName === 'Scrooge McDuck - Ebenezer Scrooge'));
+    assert.equal(sc.complete, true);
+    const s = game(); const i = put(s, 0, sc); i.dry = true;
+    s.p[1].lore = 3; s.p[0].deck = [C('d1'), C('d2')]; s.p[0].hand = [];
+    applyAction(s, legalActions(s).find(a => a.t === 'quest'));
+    assert.equal(s.p[1].lore, 2);
+    assert.equal(s.p[0].hand.length, 1);
+    // adversaire à 0 : rien à perdre, rien à piocher
+    const s2 = game(); const j = put(s2, 0, sc); j.dry = true;
+    s2.p[0].deck = [C('d1')]; s2.p[0].hand = [];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'quest'));
+    assert.equal(s2.p[0].hand.length, 0);
+});
