@@ -268,6 +268,7 @@ export function parseEffects(card) {
 /** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
+    if ((m = s.match(/^Characters count as having \+(\d+) cost to sing songs while here$/i))) return { cond: null, scope: 'here', kw: {}, singBonus: +m[1] };
     let here = false;
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
