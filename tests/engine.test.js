@@ -556,3 +556,47 @@ test('traits : « chosen Princess character » et statique « your Floodborn cha
     assert.equal(strengthOf(n), 2);
     assert.ok(boss);
 });
+
+test('fouille du deck : regarder N cartes, en révéler une du bon genre, le reste au fond', () => {
+    const c = C('Fée', { fullText: 'When you play this character, look at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game();
+    ink(s, 0, 3);
+    const item = toEngineCard({ fullName: 'Objet', name: 'Objet', type: 'Item', cost: 1, inkwell: true });
+    s.p[0].deck = [item, item, C('Perso', { lore: 3 }), item, C('Fin')];
+    s.p[0].hand = [c];
+    applyAction(s, { t: 'play', h: 0, target: null });
+    assert.deepEqual(s.p[0].hand.map(x => x.name), ['Perso']);
+    assert.equal(s.p[0].deck.length, 4);
+    assert.equal(s.p[0].deck[s.p[0].deck.length - 1].name, 'Objet', 'le reste va au fond du deck');
+});
+
+test('récupérer une carte de la défausse et défausser une carte', () => {
+    const r = C('Recup', { fullText: 'When you play this character, return a character card from your discard to your hand.' });
+    assert.equal(r.complete, true, JSON.stringify(r.unparsed));
+    const s = game();
+    ink(s, 0, 3);
+    s.p[0].discard = [C('Vieux', { cost: 4 })];
+    s.p[0].hand = [r];
+    applyAction(s, { t: 'play', h: 0, target: null });
+    assert.equal(s.p[0].hand.map(x => x.name).join(), 'Vieux');
+    const d = C('Defausse', { fullText: 'When you play this character, you may choose and discard a card.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});
+
+test('restrictions : « ne peut pas se redresser au début de son prochain tour »', () => {
+    const e = C('Gel', { fullText: "When you play this character, chosen opposing character can't ready at the start of their next turn." });
+    assert.equal(e.complete, true, JSON.stringify(e.unparsed));
+    const s = game();
+    ink(s, 0, 3);
+    const foe = put(s, 1, C('Foe'), { exerted: true });
+    s.p[0].hand = [e];
+    const act = legalActions(s).find(a => a.t === 'play' && a.target === foe.id);
+    assert.ok(act);
+    applyAction(s, act);
+    applyAction(s, { t: 'end' });
+    assert.equal(foe.exerted, true, 'reste épuisé à son tour');
+    applyAction(s, { t: 'end' });
+    applyAction(s, { t: 'end' });
+    assert.equal(foe.exerted, false, 'redressé ensuite');
+});

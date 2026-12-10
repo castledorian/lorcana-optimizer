@@ -61,7 +61,7 @@ export function createGame(deckA, deckB, { rng = Math.random, first, mulligan } 
 
 /** Copie profonde de l'état (les cartes elles-mêmes sont immuables et partagées). */
 export function cloneState(s) {
-    const copyFx = fx => (fx ? { ...fx, kw: fx.kw ? { ...fx.kw } : undefined } : fx);
+    const copyFx = fx => (fx ? { ...fx, kw: fx.kw ? { ...fx.kw } : undefined, cant: fx.cant ? { ...fx.cant } : undefined } : fx);
     const copyPlayer = pl => ({
         ...pl,
         deck: pl.deck.slice(),
@@ -104,7 +104,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
         i.dry = true; i.tmp = null; i.boosted = false; i.usedOnce = false;
-        if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand)) i.exerted = false;
+        if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand) && !cant(i, 'ready')) i.exerted = false;
     });
     // Lore des lieux
     pl.play.forEach(i => { if (i.card.type === 'Location') addLore(s, who, i.card.lore); });
@@ -148,6 +148,9 @@ function payInk(pl, n) {
 export function kw(inst, name) {
     return inst.card[name] || inst.tmp?.kw?.[name] || inst.ext?.kw?.[name] || inst.st?.kw?.[name] || false;
 }
+
+/** Restriction temporaire : « ne peut pas quêter / défier / se redresser ». */
+export const cant = (inst, what) => !!(inst.tmp?.cant?.[what] || inst.ext?.cant?.[what]);
 
 export const isCharacter = i => i.card.type === 'Character';
 export const isLocation = i => i.card.type === 'Location';
@@ -249,6 +252,7 @@ function autoTarget(s, who, op) {
 /* ------------------------------------------------------------------ */
 
 function runOps(s, who, ops, targetId, self = null) {
+    let lastTarget = null;
     for (const op of ops) {
         if (s.winner !== null) return;
         switch (op.op) {
@@ -276,6 +280,54 @@ function runOps(s, who, ops, targetId, self = null) {
                     pl.hand.splice(pl.hand.indexOf(worst), 1);
                     pl.discard.push(worst);
                 }
+                break;
+            }
+            case 'dig': {
+                const pl = s.p[who];
+                const top = pl.deck.splice(0, op.n);
+                const worth = c => (c.type === 'Character' ? c.lore * 3 + c.strength + c.willpower * 0.5 : 4) - c.cost * 0.2 + (c.inkable ? 0 : 1);
+                const picked = [];
+                for (const t of op.take) {
+                    const ok = c => !picked.includes(c) && (!t.kind || (t.kind === 'song' ? c.isSong : c.type.toLowerCase() === t.kind))
+                        && (!t.trait || (c.traits || []).includes(t.trait)) && (t.maxCost == null || c.cost <= t.maxCost);
+                    const cands = top.filter(ok).sort((a, b) => worth(b) - worth(a)).slice(0, t.max);
+                    picked.push(...cands);
+                }
+                for (const c of picked) { top.splice(top.indexOf(c), 1); pl.hand.push(c); }
+                if (op.rest === 'discard') pl.discard.push(...top);
+                else if (op.rest === 'inkwell') { for (const c of top) pl.inkwell.push({ card: c, ready: false }); }
+                else pl.deck.push(...top);
+                break;
+            }
+            case 'discardOwn': {
+                const pl = s.p[who];
+                for (let k = 0; k < op.n && pl.hand.length; k++) {
+                    const score = c => (c.inkable ? 10 : 0) + (c.type === 'Character' ? c.lore * 2 + c.strength : 3) - c.cost * 0.3;
+                    const worst = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a));
+                    pl.hand.splice(pl.hand.indexOf(worst), 1);
+                    pl.discard.push(worst);
+                }
+                break;
+            }
+            case 'recur': {
+                const pl = s.p[who];
+                const ok = c => (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (!op.trait || (c.traits || []).includes(op.trait)) && (op.maxCost == null || c.cost <= op.maxCost);
+                const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
+                if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
+                break;
+            }
+            case 'restrict': {
+                let found = null;
+                if (op.ref === 'last') found = lastTarget;
+                else {
+                    if (targetId != null) { found = findAny(s, targetId); if (found && !specCandidates(s, who, op.target).includes(found.inst)) found = null; }
+                    if (!found) { const auto = autoTarget(s, who, { ...op, op: 'exert' }); if (auto) found = { inst: auto, side: s.p[0].play.includes(auto) ? 0 : 1 }; }
+                }
+                if (!found) break;
+                const slot = op.duration === 'next' ? 'ext' : 'tmp';
+                const cur = found.inst[slot] || (slot === 'ext' ? { until: who } : {});
+                cur.cant = { ...(cur.cant || {}), [op.what]: true };
+                found.inst[slot] = cur;
                 break;
             }
             case 'search': {
@@ -311,6 +363,7 @@ function runOps(s, who, ops, targetId, self = null) {
                     if (auto) found = { inst: auto, side: s.p[0].play.includes(auto) ? 0 : 1 };
                 }
                 if (!found) break;
+                lastTarget = found;
                 const { inst: t, side } = found;
                 if (op.op === 'damage') damage(s, side, t, op.n);
                 else if (op.op === 'banish') banish(s, side, t);
@@ -504,11 +557,11 @@ export function legalActions(s) {
         if (!isCharacter(inst) || inst.exerted) continue;
         const ready = inst.dry || kw(inst, 'rush');
         const sig = `${inst.card.id}|${inst.damage}|${inst.dry}|${inst.at}`;
-        if (inst.dry && !kw(inst, 'reckless') && !seenQuest.has(sig)) {
+        if (inst.dry && !kw(inst, 'reckless') && !cant(inst, 'quest') && !seenQuest.has(sig)) {
             seenQuest.add(sig);
             actions.push({ t: 'quest', id: inst.id });
         }
-        if (ready && !seenChallenge.has(sig)) {
+        if (ready && !cant(inst, 'challenge') && !seenChallenge.has(sig)) {
             seenChallenge.add(sig);
             const seenT = new Set();
             for (const tg of challengeTargets(s, who, inst)) {
