@@ -662,6 +662,26 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (items && t) damage(s, opp(who), t, items * op.dmg);
                 break;
             }
+            case 'drawSubjUnder': { const sub = s.evSubject; if (sub && sub.under > 0) draw(s, who, sub.under); break; }   // Donald Duck - Fred Honeywell
+            case 'underTransfer': {   // Mickey - Bob Cratchit : les cartes dessous passent sous un autre personnage (le plus avancé en cartes dessous)
+                if (!self || !(self.under > 0)) { lastOk = false; break; }
+                const dest = s.p[who].play.filter(i => i !== self && (isCharacter(i) || isLocation(i))).sort((a, b) => (b.under || 0) - (a.under || 0))[0];
+                if (!dest) { lastOk = false; break; }
+                dest.underCards = (dest.underCards || []).concat(self.underCards || []); dest.under = (dest.under || 0) + self.under;
+                self.underCards = []; self.under = 0;
+                break;
+            }
+            case 'underEachWard': {   // Scrooge McDuck - Reformed Ebenezer
+                const pl = s.p[who]; let any = false;
+                for (const t of pl.play.filter(i => isCharacter(i) && i !== self)) {
+                    if (!pl.deck.length) break;
+                    t.underCards = (t.underCards || []).concat([pl.deck.shift()]); t.under = (t.under || 0) + 1; any = true;
+                    const cur = t.ext || { until: who }; cur.kw = { ...(cur.kw || {}), ward: true }; t.ext = cur;
+                    pl.putUnder = (pl.putUnder || 0) + 1; fireEvent(s, who, 'putUnder', t);
+                }
+                lastOk = any;
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);

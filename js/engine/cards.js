@@ -237,7 +237,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^(?:Once during your turn, )?[Ww]henever (?:this character|he|she|it) challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When you shift a character on top of (?:this character|her|him|it)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('shiftedOn'); body = m[1]; }
-        else if ((m = s.match(/^Whenever this character (?:exerts|becomes exerted)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('selfExert'); body = m[1]; }
+        else if ((m = s.match(/^(?:During your turn, )?[Ww]henever this character (?:exerts|becomes exerted)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('selfExert'); body = m[1]; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
@@ -748,6 +748,10 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^reveal a number of cards from the top of your deck equal to the number of cards under (?:him|her|it|this character)\.? put all revealed character cards into your hand\.? put the rest on the bottom of your deck in any order\.?$/i.test(body)) return [{ op: 'dig', n: 0, nFromUnder: true, take: [{ kind: 'character', max: 99 }], rest: 'bottom' }];
+    if (/^(?:you may )?draw a card for each card that was under them\.?$/i.test(body)) return [{ op: 'drawSubjUnder' }];
+    if (/^(?:you may )?put all cards that were under (?:him|her|it|this character) under another chosen character or location of yours facedown\.?$/i.test(body)) return [{ op: 'underTransfer' }];
+    if (/^(?:you may )?put a card from the top of your deck facedown under each of your other characters\.? if you do, those characters gain ward until the start of your next turn\.?$/i.test(body)) return [{ op: 'underEachWard' }];
     if (/^look at a number of cards from the top of your deck equal to the number of cards under (?:him|her|it|this character)\.? put one into your hand and put the rest on the bottom of your deck in any order\.?$/i.test(body)) return [{ op: 'dig', n: 0, nFromUnder: true, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true }];
     if (/^(?:you may )?reveal the top card of your deck\.? if it's a character card, you may play that character for free and they enter play exerted\.? otherwise, put it on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'topCharExerted' }];
     if ((rv = body.match(/^put the top (\d+) cards of your deck into your discard\.? you may deal (\d+) damage to chosen character for each item card put into your discard this way\.?$/i))) return [{ op: 'millDamageItems', n: +rv[1], dmg: +rv[2] }];

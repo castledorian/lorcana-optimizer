@@ -2804,3 +2804,25 @@ test('lot 147b : Simba et Morty réagissent à une carte mise sous un personnage
     assert.equal(boosty.under, 1);
     assert.equal(morty.under, 1);      // Morty : une carte du dessus mise sous lui aussi
 });
+
+test('lot 149 : Bambi, Donald Duck - Fred Honeywell, Mickey - Bob Cratchit, Scrooge - Reformed Ebenezer', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Bambi - Ethereal Fawn', 'Donald Duck - Fred Honeywell', 'Mickey Mouse - Bob Cratchit', 'Scrooge McDuck - Reformed Ebenezer']) assert.equal(get(n).complete, true, n);
+    // Bambi : en s'épuisant, révèle autant de cartes que de cartes dessous ; les personnages vont en main
+    const s = game();
+    const bambi = put(s, 0, get('Bambi - Ethereal Fawn')); bambi.dry = true; bambi.under = 2;
+    const objet = toEngineCard({ fullName: 'Obj', name: 'Obj', type: 'Item', cost: 1, fullText: '' });
+    s.p[0].deck = [C('Perso'), objet, C('Reste')];
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === bambi.id));
+    assert.equal(s.p[0].hand.length, 1);
+    assert.equal(s.p[0].deck.length, 2);
+    // Scrooge : une carte sous chaque autre personnage, qui gagnent Ward
+    const s2 = game(); ink(s2, 0, 10);
+    const a = put(s2, 0, C('A')), b = put(s2, 0, C('B'));
+    s2.p[0].deck = [C('x'), C('y'), C('z')];
+    s2.p[0].hand = [get('Scrooge McDuck - Reformed Ebenezer')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(a.under, 1); assert.equal(b.under, 1);
+    assert.ok(kw(a, 'ward'));
+});
