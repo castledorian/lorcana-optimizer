@@ -1323,6 +1323,7 @@ export function applyAction(s, a) {
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
             pl.quests = (pl.quests || 0) + 1;
+            triggerEffects(s, who, inst.card, 'selfExert', null, inst);
             triggerEffects(s, who, inst.card, 'quest', null, inst);
             fireEvent(s, who, 'allyQuest', inst);
             fireEvent(s, opp(who), 'oppQuest', inst, who);
@@ -1342,6 +1343,7 @@ export function applyAction(s, a) {
             s.beingChallenged = null;
             pl.challenges++;
             s.chDef = def; s.chNoDmg = false;
+            triggerEffects(s, who, att.card, 'selfExert', null, att);
             triggerEffects(s, who, att.card, 'challenge', null, att);
             s.chDef = null;
             const toAttFinal = (s.chNoDmg || s.chNoDmgAll) ? 0 : toAtt; const toDefFinal = s.chNoDmgAll ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;
@@ -1369,6 +1371,7 @@ export function applyAction(s, a) {
             if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
             if (ab.selfDamage) damage(s, who, inst, ab.selfDamage, true);
             if (ab.banishSelf) banish(s, who, inst);
+            if (ab.exert !== false) triggerEffects(s, who, inst.card, 'selfExert', null, inst);
             runOps(s, who, ab.ops, a.target, inst);
             break;
         }
