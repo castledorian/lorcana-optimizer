@@ -147,7 +147,7 @@ export function endTurn(s) {
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     for (const i of s.p[s.active].play.slice()) if (i.banishEnd) banish(s, s.active, i);
     if (s.winner !== null) return;
-    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false; s.p[s.active].moveDiscUsed = null;
+    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false; s.p[s.active].moveDiscUsed = null; s.p[s.active].discPlay = null;
     for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
     s.active = opp(s.active);
     startTurn(s, false);
@@ -538,6 +538,45 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (self && pl.play.includes(self)) { pl.play.splice(pl.play.indexOf(self), 1); pl.discard.push(...self.stack.slice(0, -1)); pl.inkwell.push({ card: self.card, ready: false }); }
                 break;
             }
+            case 'lootLoc': {   // Tiana - Party Hostess : on défausse de préférence un lieu, qu'on rejoue gratuitement
+                const pl = s.p[who]; draw(s, who, 2);
+                if (!pl.hand.length) break;
+                const score = c => c.cost + c.lore + (c.inkable ? 0 : 3);
+                const w = pl.hand.find(c => c.type === 'Location') || pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a));
+                pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); discardTrig(s, who, w);
+                if (w.type === 'Location' && pl.discard.includes(w)) { pl.discard.splice(pl.discard.indexOf(w), 1); leftDiscard(s, who); const placed = putIntoPlay(s, who, w, {}); triggerEffects(s, who, w, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }
+                break;
+            }
+            case 'familyScattered': {   // l'adversaire choisit ses 3 personnages les moins utiles : le meilleur en main, le suivant sur le deck, le dernier dessous
+                const o = s.p[opp(who)];
+                const worth = i => i.card.cost + strengthOf(i) + loreOf(i);
+                const three = o.play.filter(isCharacter).sort((a, b) => worth(a) - worth(b)).slice(0, 3).sort((a, b) => worth(b) - worth(a));
+                const dest = ['hand', 'top', 'bottom'];
+                three.forEach((i, k) => {
+                    o.play.splice(o.play.indexOf(i), 1); o.discard.push(...i.stack.slice(0, -1));
+                    if (dest[k] === 'hand') o.hand.push(i.card); else if (dest[k] === 'top') o.deck.unshift(i.card); else o.deck.push(i.card);
+                });
+                lastOk = three.length > 0;
+                break;
+            }
+            case 'scarSac': {   // Scar - Finally King : on sacrifie l'allié le plus fort (≥ 3 ¤) pour piocher autant, puis on défausse 2 cartes
+                const pl = s.p[who];
+                const al = pl.play.filter(i => isCharacter(i) && i !== self && hasTrI(i, 'ally')).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!al || strengthOf(al) < 3) { lastOk = false; break; }
+                draw(s, who, strengthOf(al));
+                const score = c => c.cost + c.lore + (c.inkable ? 0 : 3);
+                for (let k = 0; k < 2 && pl.hand.length; k++) { const w = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a)); pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
+                banish(s, who, al);
+                break;
+            }
+            case 'nameReveal': {   // Bruno Madrigal : on nomme la carte la plus fréquente du paquet (pari), puis on révèle vraiment le dessus
+                const pl = s.p[who]; const top = pl.deck[0]; if (!top) break;
+                const freq = {}; for (const c of pl.deck) freq[c.name] = (freq[c.name] || 0) + 1;
+                const guess = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0];
+                if (top.name === guess) { pl.deck.shift(); pl.hand.push(top); addLore(s, who, op.lore); }
+                break;
+            }
+            case 'discPlayTurn': s.p[who].discPlay = { names: [] }; break;
             case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
@@ -588,6 +627,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const enter = (side, c) => { const placed = putIntoPlay(s, side, c, {}); triggerEffects(s, side, c, 'play', null, placed); fireEvent(s, side, 'cardPlayed', placed); };
                 if (op.mode === 'charToHand') {
                     for (const side of [who, opp(who)]) { const pl = s.p[side]; const c = pl.deck.shift(); if (!c) continue; if (c.type === 'Character') pl.hand.push(c); else pl.deck.push(c); }
+                } else if (op.mode === 'compass') {   // John Smith's Compass
+                    const pl = s.p[who]; const c = pl.deck.shift(); if (c) { if (c.type === 'Character' && (c.cost <= 3 || c.name.startsWith('Pocahontas'))) pl.hand.push(c); else pl.deck.push(c); }
                 } else if (op.mode === 'highest') {
                     const rev = [who, opp(who)].map(side => ({ side, c: s.p[side].deck.shift() })).filter(r => r.c);
                     const top = Math.max(...rev.map(r => r.c.cost));
@@ -1563,6 +1604,15 @@ export function legalActions(s) {
     const actions = [];
     const ink = readyInk(pl);
 
+    // Jouer des personnages depuis la défausse (Remember Me jusqu'à la fin du tour ; The Horned King tant qu'il est épuisé) : ils entrent épuisés
+    if (pl.discPlay || pl.play.some(i => i.card.discPlayExerted && i.exerted)) {
+        const seenD = new Set();
+        pl.discard.forEach((c, d) => {
+            if (c.type !== 'Character' || seenD.has(c.id) || costOf(s, who, c) > ink || (pl.discPlay && pl.discPlay.names.includes(c.name))) return;
+            seenD.add(c.id);
+            actions.push({ t: 'playDisc', d });
+        });
+    }
     // Encrier : une carte encrable par tour
     if (!pl.inked) {
         const seen = new Set();
@@ -1769,6 +1819,18 @@ export function applyAction(s, a) {
             if (s.paid != null) fireEvent(s, who, 'paidPlay', null);
             s.paid = null; s.dropRemoved = false;
             s.payNow = false;
+            break;
+        }
+        case 'playDisc': {
+            const [c] = pl.discard.splice(a.d, 1);
+            leftDiscard(s, who);
+            pl.played++;
+            payInk(pl, costOf(s, who, c));
+            if (pl.discPlay) pl.discPlay.names.push(c.name);
+            const placed = putIntoPlay(s, who, c, { exerted: true });
+            pl.maxCharCost = Math.max(pl.maxCharCost || 0, c.cost); pl.charsPlayed = (pl.charsPlayed || 0) + 1;
+            triggerEffects(s, who, c, 'play', null, placed);
+            fireEvent(s, who, 'cardPlayed', placed);
             break;
         }
         case 'shift': {

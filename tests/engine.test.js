@@ -3439,3 +3439,64 @@ test('lot 181 : Retro Evolution Device, Upgraded Chem Purse, Closet Door Portal'
     assert.equal(s2.p[0].play.some(i => i.card.name === 'Closet Door Portal'), false);
     assert.equal(s2.p[0].inkwell.length, inkBefore + 1);
 });
+
+test('lot 182 : Tiana, Compass, Family Scattered, Scar, Bruno, Remember Me, Horned King', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    const names = ['Tiana - Party Hostess', 'John Smith\'s Compass', 'The Family Scattered', 'Scar - Finally King', 'Bruno Madrigal - Undetected Uncle', 'Remember Me', 'The Horned King - Merciless Master'];
+    for (const n of names) assert.equal(card(n).complete, true, n);
+    // Remember Me : un personnage de la défausse est jouable, épuisé, une seule fois par nom
+    const s = game(); ink(s, 0, 9);
+    const rm = card('Remember Me'); rm.singTogether = 0;
+    s.p[0].hand = [rm]; s.p[0].discard = [C('Mort', { cost: 2 }), C('Mort', { cost: 2 })];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    const pd = legalActions(s).find(a => a.t === 'playDisc');
+    assert.ok(pd);
+    applyAction(s, pd);
+    const m = s.p[0].play.find(i => i.card.name === 'Mort');
+    assert.ok(m); assert.equal(m.exerted, true);
+    assert.equal(legalActions(s).some(a => a.t === 'playDisc'), false);   // même nom interdit
+    // Horned King : épuisé, il permet de jouer depuis la défausse
+    const s2 = game(); ink(s2, 0, 5);
+    const hk = put(s2, 0, card('The Horned King - Merciless Master'));
+    s2.p[0].discard = [C('Mort', { cost: 2 })];
+    assert.equal(legalActions(s2).some(a => a.t === 'playDisc'), false);
+    hk.exerted = true;
+    assert.equal(legalActions(s2).some(a => a.t === 'playDisc'), true);
+    // The Family Scattered : 3 personnages adverses répartis main / dessus / dessous
+    const s3 = game(); ink(s3, 0, 9);
+    for (const [n, c] of [['A', 1], ['B', 2], ['C', 3]]) put(s3, 1, C(n, { cost: c }));
+    s3.p[1].deck = [C('x')]; s3.p[0].hand = [card('The Family Scattered')];
+    applyAction(s3, legalActions(s3).find(a => a.t === 'play'));
+    assert.equal(s3.p[1].play.length, 0);
+    assert.equal(s3.p[1].hand.length, 1);
+    assert.equal(s3.p[1].deck.length, 3);
+    // Tiana : un lieu défaussé est rejoué gratuitement
+    const s4 = game(); ink(s4, 0, 9);
+    const lieu = C('Lieu', { type: 'Location', cost: 2 });
+    s4.p[0].deck = [C('d1'), C('d2')]; s4.p[0].hand = [card('Tiana - Party Hostess'), lieu];
+    applyAction(s4, legalActions(s4).find(a => a.t === 'play' && s4.p[0].hand[a.h].name === 'Tiana'));
+    assert.ok(s4.p[0].play.some(i => i.card === lieu));
+});
+
+test('lot 182 : John Smith\'s Compass, Bruno Madrigal et Scar', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    // Compass : personnage de coût ≤ 3 du dessus → main (aucun défi ce tour)
+    const s = game(); put(s, 0, card('John Smith\'s Compass'));
+    s.p[0].deck = [C('Petit', { cost: 2 }), C('d2')]; s.p[0].hand = [];
+    endTurn(s);
+    assert.equal(s.p[0].hand.some(c => c.name === 'Petit'), true);
+    // Bruno : si le dessus du paquet est la carte nommée (la plus fréquente), elle va en main et +3 lore
+    const s2 = game(); const b = put(s2, 0, card('Bruno Madrigal - Undetected Uncle')); b.dry = true;
+    s2.p[0].deck = [C('Z'), C('Z'), C('Z'), C('Y')]; s2.p[0].hand = [];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
+    assert.equal(s2.p[0].lore, 3);
+    assert.equal(s2.p[0].hand.length, 1);
+    // Scar : au tour fini, épuisé, il sacrifie un Ally fort pour piocher
+    const s3 = game(); const sc = put(s3, 0, card('Scar - Finally King')); sc.exerted = true;
+    const al = put(s3, 0, C('Allié', { strength: 3 })); al.card.traits = ['ally'];
+    s3.p[0].deck = [C('d1'), C('d2'), C('d3'), C('d4'), C('d5')]; s3.p[0].hand = [C('h1'), C('h2')];
+    endTurn(s3);
+    assert.equal(s3.p[0].play.includes(al), false);
+});
