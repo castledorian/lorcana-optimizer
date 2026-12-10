@@ -676,7 +676,7 @@ function parseTargetedOpInner(p, ops) {
             else if ((k = piece.match(new RegExp(`^(?:gains? )?(${KEYWORDS.join('|')})$`, 'i')))) sub.push({ op: 'grant', target: spec, kw: k[1].toLowerCase(), duration: duration(p) });
             else return false;
         }
-        if (sub.length < 2) return false;
+        if (sub.length < 2 && !sub[0]?.trait) return false;
         sub.forEach((o, i) => ops.push(i === 0 ? o : { ...o, ref: 'last' }));
     }
     else return false;
@@ -782,6 +782,7 @@ function parseOps(body) {
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
     if ((rv = body.match(/^(?:you may )?choose and discard an? (\w+) character card or an? (location|item|action) card from your hand\.? if you do, deal (\d+) damage to chosen character\.?$/i))) return [{ op: 'discardMatch', trait: rv[1], kind: rv[2].toLowerCase() }, { op: 'ifDone', ops: [{ op: 'damage', n: +rv[3], target: parseTarget('chosen character') }] }];
+    if ((rv = body.match(/^give (chosen .+?) the (\w+) classification( until the start of your next turn| this turn)?\.?$/i)) && parseTarget(rv[1])) return [{ op: 'grant', target: parseTarget(rv[1]), trait: rv[2].toLowerCase(), duration: /next/i.test(rv[3] || '') ? 'next' : 'turn' }];
     if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
