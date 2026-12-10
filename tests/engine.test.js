@@ -1118,3 +1118,15 @@ test('lot 29 : « un personnage a été banni ce tour »', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(s.p[0].hand.length, 2);
 });
+
+test('lot 30 : Shift par classe (Floodborn, Madrigal…)', () => {
+    const c = C('Grande', { cost: 6, fullText: 'Madrigal Shift 3 ⬡' });
+    assert.equal(c.shift, 3);
+    assert.equal(c.shiftTrait, 'madrigal');
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [c];
+    put(s, 0, C('Autre', { subtypes: ['Madrigal'] }));
+    assert.ok(legalActions(s).some(a => a.t === 'shift'));
+    const s2 = game(); ink(s2, 0, 3); s2.p[0].hand = [c]; put(s2, 0, C('Autre'));
+    assert.ok(!legalActions(s2).some(a => a.t === 'shift'));
+});

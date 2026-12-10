@@ -92,6 +92,14 @@ export function parseEffects(card) {
             else inner = parseOps(m[2]);
             if (cond && inner) { last.ops = [{ op: 'ifElse', cond, ops: inner, else: last.ops }]; continue; }
         }
+        if ((m = s.match(/^(?!Universal|Temporary|Combo|Duo)([A-Z][\w']*(?: [A-Z][\w']*)*?) Shift (\d+)\s*(.*)$/))) {
+            keywords.shift = +m[2]; keywords.shiftTrait = m[1].toLowerCase();
+            let rest = m[3].trim();
+            const pm2 = rest.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
+            if (pm2) rest = rest.slice(pm2[1].length).trim();
+            if (!rest) continue;
+            s = rest.replace(/\.$/, ''); low = s.toLowerCase();
+        }
         if ((m = s.match(/^Sing Together (\d+)\s*(.*)$/i))) { keywords.singTogether = +m[1]; s = m[2].trim(); low = s.toLowerCase(); if (!s) continue; }
         if (KEYWORD_ONLY.test(s)) { keywords[low] = true; continue; }
         if ((m = s.match(/^Resist \+?(\d+)$/i))) { keywords.resist += +m[1]; continue; }
@@ -252,7 +260,7 @@ function parseStatic(s) {
 /** « Whenever one of your characters quests, … » → { trigger, filter, once, myTurn, body }, ou null. */
 function parseEvent(s) {
     let text = s, once = false, myTurn = false, m;
-    if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; text = m[1]; }
+    if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; myTurn = true; text = m[1]; }
     if ((m = text.match(/^During your turn,\s*(.*)$/i))) { myTurn = true; text = m[1]; }
     let oppTurn = false;
     if ((m = text.match(/^During (?:an opponent's|each opponent's|opponents') turns?,\s*(.*)$/i))) { oppTurn = true; text = m[1]; }
@@ -657,6 +665,7 @@ export function toEngineCard(raw) {
         entersDamage: keywords.entersDamage || 0,
         cannot: keywords.cannot || null,
         singTogether: keywords.singTogether || 0,
+        shiftTrait: keywords.shiftTrait || null,
         questNow: !!keywords.questNow,
         canChallengeReady: keywords.canChallengeReady || null,
         discountPer: keywords.discountPer || null,
