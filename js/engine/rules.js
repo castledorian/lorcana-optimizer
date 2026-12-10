@@ -150,6 +150,13 @@ function discountFor(pl, c) {
 }
 
 /** Coût réel d'une carte pour ce joueur (réduction du premier tour du second joueur). */
+/** Coût de déplacement : gratuit si le lieu l'autorise pour ce personnage (« can move here for free »). */
+function moveCostFor(inst, loc) {
+    const f = loc.card.freeMove;
+    if (f && (!f.trait || hasTr(inst.card, f.trait)) && (!f.exerted || inst.exerted)) return 0;
+    return loc.card.moveCost;
+}
+
 export function costOf(s, who, c) {
     const pl = s.p[who];
     const off = c.firstTurnDiscount && pl.turns === 1 && who !== s.first ? c.firstTurnDiscount : 0;
@@ -665,6 +672,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     }
                     break;
                 }
+                if (op.op === 'heal') s.removed = 0;
                 let found = null;
                 if (op.ref === 'last' && lastTarget) found = lastTarget;
                 else if (targetId != null) {
@@ -769,6 +777,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.removedSome && !(s.removed > 0)) return false;
     if (cond.beingChallenged && !(inst && s.beingChallenged === inst)) return false;
     if (cond.defStrMax != null && !(s.chDef && strengthOf(s.chDef) <= cond.defStrMax)) return false;
     if (cond.defTrait && !(s.chDef && hasTr(s.chDef.card, cond.defTrait))) return false;
@@ -995,7 +1004,7 @@ export function legalActions(s) {
         }
         // Déplacement vers un lieu
         for (const loc of pl.play) {
-            if (isLocation(loc) && inst.at !== loc.id && !cant(inst, 'move') && loc.card.moveCost <= ink) actions.push({ t: 'move', id: inst.id, loc: loc.id });
+            if (isLocation(loc) && inst.at !== loc.id && !cant(inst, 'move') && moveCostFor(inst, loc) <= ink) actions.push({ t: 'move', id: inst.id, loc: loc.id });
         }
     }
 
@@ -1175,7 +1184,7 @@ export function applyAction(s, a) {
             const inst = findInst(s, who, a.id);
             const loc = findInst(s, who, a.loc);
             if (!inst || !loc) break;
-            payInk(pl, loc.card.moveCost);
+            payInk(pl, moveCostFor(inst, loc));
             inst.at = loc.id;
             triggerEffects(s, who, inst.card, 'selfMoved', null, inst);
             triggerEffects(s, who, loc.card, 'moveHere', null, loc);
