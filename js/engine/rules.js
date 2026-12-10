@@ -276,7 +276,7 @@ function targetWorth(i) {
 
 /** Choix automatique d'une cible (déclencheurs sans action de ciblage) : la plus nuisible à l'adversaire, ou la plus utile à soi. */
 function autoTarget(s, who, op) {
-    const list = specCandidates(s, who, op.target);
+    const list = specCandidates(s, who, op.target).filter(i => !op.exclude || !op.exclude.has(i));
     if (!list.length) return null;
     const harmful = ['damage', 'banish', 'bounce', 'inkTarget', 'bottomTarget', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
     const mine = list.filter(i => s.p[who].play.includes(i));
@@ -596,6 +596,16 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'bottomTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
+                if (op.times > 1 && !op.ref) {
+                    const used = new Set();
+                    for (let k = 0; k < op.times; k++) {
+                        const auto = autoTarget(s, who, { ...op, exclude: used });
+                        if (!auto) break;
+                        used.add(auto);
+                        runOps(s, who, [{ ...op, times: 1 }], auto.id, self, lastIn);
+                    }
+                    break;
+                }
                 let found = null;
                 if (op.ref === 'last' && lastTarget) found = lastTarget;
                 else if (targetId != null) {
@@ -725,7 +735,7 @@ export function refreshStatics(s) {
                     const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
-                    cur.willpower += st.willpower || 0;
+                    cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
                     cur.resist += (st.resist || 0) + per(st.resistPer);
                     cur.challenger += st.challenger || 0;
