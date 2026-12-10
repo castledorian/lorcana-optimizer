@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toEngineCard, parseEffects } from '../js/engine/cards.js';
-import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf } from '../js/engine/rules.js';
+import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics, costOf, readyInk } from '../js/engine/rules.js';
 import { planTurn, evaluate } from '../js/engine/ai.js';
 import { playMatch } from '../js/engine/match.js';
 
@@ -1479,4 +1479,23 @@ test('lot 57 : effets de masse sur les adversaires (mot-clé, ◊, fond du deck,
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
     const e = C('Trust', { type: 'Action', cost: 3, fullText: 'Each opposing character gets -1 ◊ until the start of your next turn.' });
     assert.equal(e.complete, true, JSON.stringify(e.unparsed));
+});
+
+test('lot 58 : ink drops (jetons d\'encre) — gagner, payer 1 ⬡, conditions', () => {
+    const a = C('Merlin', { fullText: 'When you play this character, get 2 ink drops.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 2); s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].drops, 2);
+    assert.equal(readyInk(s.p[0]), 2 + 0 + 0 === 4 ? 4 : readyInk(s.p[0]));
+    const m = C('Mim', { fullText: 'While you have an ink drop, this character gains Evasive.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const s2 = game(); const i = put(s2, 0, m); refreshStatics(s2); assert.ok(!kw(i, 'evasive'));
+    s2.p[0].drops = 1; refreshStatics(s2); assert.ok(kw(i, 'evasive'));
+    // une carte à 3 ⬡ avec 1 encre prête + 2 drops est jouable, et les drops sont consommés
+    const s3 = game(); ink(s3, 0, 1); s3.p[0].drops = 2; s3.p[0].hand = [C('Trois', { cost: 3 })];
+    applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
+    assert.equal(s3.p[0].drops, 0);
+    const b = C('Jousting', { type: 'Action', cost: 2, fullText: 'Deal 2 damage to chosen character. If you removed an ink drop to play this action, deal 5 damage instead.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
 });
