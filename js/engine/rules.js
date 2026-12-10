@@ -103,6 +103,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.challenges = 0;
     pl.actions = 0;
     pl.quests = 0;
+    s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
     s.chBanished = [false, false];
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     pl.turns++;
@@ -307,7 +308,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'buffAll': case 'buffSelf': {
-                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[who].play.filter(isCharacter);
+                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(isCharacter);
                 const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
@@ -493,6 +494,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
+            case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
                 const pl = s.p[who];
                 const ok = c => !op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind);
@@ -569,6 +572,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.discardedAtLeast != null && !(pl.discard.length - (s.discBase?.[who] ?? pl.discard.length) >= cond.discardedAtLeast)) return false;
     if (cond.anyTraits) {
         const sides = cond.anySide ? [pl, s.p[opp(who)]] : [pl];
         if (!sides.some(side => side.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (i.card.traits || []).some(t => cond.anyTraits.includes(t))))) return false;
@@ -659,6 +663,7 @@ function fireEvent(s, who, name, subject = null) {
         for (const e of effects) {
             if (e.trigger !== name) continue;
             if (e.myTurn && s.active !== who) continue;
+            if (e.oppTurn && s.active === who) continue;
             if (e.once && src.usedOnce) continue;
             const f = e.filter || {};
             if (f.other && subject === src) continue;

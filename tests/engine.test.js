@@ -925,3 +925,20 @@ test('lot 17 : déplacer des dégâts, tout bannir, défausser pour agir, condit
     applyAction(s2, legalActions(s2).find(a => a.t === 'play'));
     assert.equal(s2.p[0].lore, 1);
 });
+
+test('lot 18 : tours adverses, cartes défaussées ce tour, malus de masse, mettre au rebut', () => {
+    const rev = C('Revenant', { fullText: "During an opponent's turn, when this character is banished, gain 1 lore." });
+    assert.equal(rev.complete, true, JSON.stringify(rev.unparsed));
+    const mill = C('Fossoyeur', { fullText: 'At the start of your turn, put the top card of your deck into your discard.' });
+    assert.equal(mill.complete, true, JSON.stringify(mill.unparsed));
+    const disc = C('Collecte', { fullText: 'At the end of your turn, if 2 or more cards were put into your discard this turn, draw a card.' });
+    assert.equal(disc.complete, true, JSON.stringify(disc.unparsed));
+    const dbf = C('Brume', { type: 'Action', fullText: 'Each opposing character gets -2 ¤ this turn.' });
+    assert.equal(dbf.complete, true, JSON.stringify(dbf.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [dbf];
+    const foe = put(s, 1, C('Cible', { strength: 3 }));
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(strengthOf(foe), 1);
+    const sac = C('Sac', { type: 'Item', fullText: 'At the end of your turn, you may banish this item to draw a card.' });
+    assert.equal(sac.complete, true, JSON.stringify(sac.unparsed));
+});
