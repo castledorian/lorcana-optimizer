@@ -846,7 +846,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'bounce') { t.bouncing = true; banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
                 else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
-                else if (op.op === 'exert') { if (op.needReady && t.exerted) { lastOk = false; lastTarget = null; break; } t.exerted = true; }
+                else if (op.op === 'exert') { if (op.needReady && t.exerted) { lastOk = false; lastTarget = null; break; } const was = t.exerted; t.exerted = true; if (!was) fireEvent(s, opp(side), 'oppExerted', t); }
                 else if (op.op === 'ready') t.exerted = false;
                 else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); s.removed = had - t.damage; lastOk = had > t.damage; if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
                 else {
@@ -1039,6 +1039,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.maxCost != null && !(subject && subject.card.cost <= f.maxCost)) continue;
             if (f.minStr != null && !(subject && strengthOf(subject) >= f.minStr)) continue;
             if (f.kinds && subject && !f.kinds.includes(subject.card.type.toLowerCase())) continue;
+            if (f.hasUnder && !(subject && subject.under > 0)) continue;
             if (f.nthAction && (s.p[who].actions || 0) !== f.nthAction) continue;
             if (f.hasBoost && !(subject && subject.card.boost)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
@@ -1341,7 +1342,7 @@ export function applyAction(s, a) {
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
             pl.quests = (pl.quests || 0) + 1;
-            triggerEffects(s, who, inst.card, 'selfExert', null, inst);
+            triggerEffects(s, who, inst.card, 'selfExert', null, inst); fireEvent(s, opp(who), 'oppExerted', inst);
             triggerEffects(s, who, inst.card, 'quest', null, inst);
             fireEvent(s, who, 'allyQuest', inst);
             fireEvent(s, opp(who), 'oppQuest', inst, who);
@@ -1361,7 +1362,7 @@ export function applyAction(s, a) {
             s.beingChallenged = null;
             pl.challenges++;
             s.chDef = def; s.chNoDmg = false;
-            triggerEffects(s, who, att.card, 'selfExert', null, att);
+            triggerEffects(s, who, att.card, 'selfExert', null, att); fireEvent(s, opp(who), 'oppExerted', att);
             triggerEffects(s, who, att.card, 'challenge', null, att);
             s.chDef = null;
             const toAttFinal = (s.chNoDmg || s.chNoDmgAll || att.tmp?.noChDmg) ? 0 : toAtt; const toDefFinal = s.chNoDmgAll ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;

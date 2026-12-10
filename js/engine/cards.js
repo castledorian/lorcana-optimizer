@@ -390,6 +390,8 @@ function parseEvent(s) {
     if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
     let ev;
     if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
+    if (/^one of your characters or locations with a card under them is challenged$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { hasUnder: true }, once, myTurn, oppTurn, body };
+    if (/^an opposing character becomes exerted$/i.test(phrase)) return { trigger: 'oppExerted', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is challenged while here$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { here: true }, once, myTurn, oppTurn, body };
     if (/^you use the Boost ability of a character$/i.test(phrase)) return { trigger: 'boostUsed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play a character or location with Boost$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: false, trait: null, kind: null, kinds: ['character', 'location'], hasBoost: true }, once, myTurn, oppTurn, body };
