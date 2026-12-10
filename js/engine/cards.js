@@ -57,7 +57,7 @@ function sentences(text) {
     const merged = [];
     for (const piece of cleaned) {
         const prev = merged[merged.length - 1];
-        if (prev && CONTINUATION.test(piece) && !KEYWORD_LINE.test(prev)) merged[merged.length - 1] = `${prev.replace(/\.$/, '')}. ${piece}`;
+        if (prev && (CONTINUATION.test(piece) || (/^if (?:it's|that card)/i.test(piece) && /(?:reveal|look at) the top card of your deck\.?$/i.test(prev))) && !KEYWORD_LINE.test(prev)) merged[merged.length - 1] = `${prev.replace(/\.$/, '')}. ${piece}`;
         else merged.push(piece);
     }
     return merged;
@@ -261,6 +261,12 @@ function parseCond(text) {
     if ((m = t.match(/^an opponent has (\d+) or more ready characters in play$/i))) return { oppReadyAtLeast: +m[1] };
     if (/^you have a character here$/i.test(t)) return { charHere: true };
     if (/^this character is at a location$/i.test(t)) return { atLocation: true };
+    if (/^an opponent has more lore than you$/i.test(t)) return { oppMoreLore: true };
+    if (/^an opponent has more characters in play than you$/i.test(t)) return { oppMoreChars: true };
+    if (/^you(?:'ve| have)? played an action this turn$/i.test(t)) return { playedActionThisTurn: true };
+    if ((m = t.match(/^you(?:'ve| have)? played (\d+) or more cards this turn$/i))) return { playedAtLeast: +m[1] };
+    if (/^a character was banished in a challenge this turn$/i.test(t)) return { banishedInChallenge: 'any' };
+    if (/^an opposing character was banished in a challenge this turn$/i.test(t)) return { banishedInChallenge: 'opp' };
     if (/^you played a song this turn$/i.test(t)) return { playedSong: true };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
@@ -380,6 +386,12 @@ function parseDig(body) {
 /** Phrase d'effet → liste d'opérations, ou null si une partie n'est pas comprise. */
 function parseOps(body) {
     const ops = [];
+    const condM = body.match(/^if (.+?), (.*)$/i);
+    if (condM && !/\binstead\b|\botherwise\b/i.test(body)) {
+        const c = parseCond(condM[1]);
+        const inner = c ? parseOps(condM[2].replace(/^you may\s+/i, '')) : null;
+        if (inner) return [{ op: 'if', cond: c, ops: inner }];
+    }
     // Recherche dans le dessus du deck : « Look at the top N cards… reveal a X card and put it into your hand. Put the rest on the bottom »
     const look = body.match(/^look at the top (\d+|a|one|two|three|four|five) cards? of your deck\.?\s*(?:you may reveal an? (character|item|action|location|song)? ?card(?: with [^.]*?)?(?: named [^.]*?)? and put it into your hand\.?)?\s*(?:put the rest on the bottom of your deck in any order\.?)?$/i);
     const loot = body.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i);
@@ -387,6 +399,13 @@ function parseOps(body) {
     if (look) return [{ op: 'search', n: num(look[1].toLowerCase()) || 1, kind: (look[2] || '').toLowerCase() || null }];
     const dig = parseDig(body);
     if (dig) return [dig];
+    let rv;
+    if ((rv = body.match(/^reveal the top card of your deck\.?\s*if it's (?:an? )?(character|item|action|location|song) card(?: with cost (\d+) or less)?(?: named (.+?))?,? (?:you may )?put it into your hand\.?\s*otherwise,? put it on the bottom of your deck\.?$/i))) {
+        return [{ op: 'revealTop', kind: rv[1].toLowerCase(), maxCost: rv[2] ? +rv[2] : null, named: rv[3] || null }];
+    }
+    if (/^look at the top card of your deck\.?\s*put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1 }];
+    if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
+    if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
     const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw\b|gain\b|deal\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
@@ -406,7 +425,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
         else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
-        else if (/^return this (?:card|character) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
+        else if (/^return this (?:card|character|item) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if ((m = p.match(/^your characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', resist: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^this character gets ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffSelf', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });

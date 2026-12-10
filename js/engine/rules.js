@@ -101,6 +101,8 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.played = 0;
     pl.songs = 0;
     pl.challenges = 0;
+    pl.actions = 0;
+    s.chBanished = [false, false];
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
@@ -201,7 +203,7 @@ function banish(s, who, inst) {
         inst.leaving = true;
         triggerEffects(s, who, inst.card, 'banished', null, inst);
         fireEvent(s, who, 'allyBanished', inst);
-        if (s.inChallenge) triggerEffects(s, who, inst.card, 'banishedChallenge', null, inst);
+        if (s.inChallenge) { s.chBanished = (s.chBanished || [false, false]).map((v, k) => v || k === who); triggerEffects(s, who, inst.card, 'banishedChallenge', null, inst); }
         if (s.challengeDefender === inst) triggerEffects(s, who, inst.card, 'challengedBanished', null, inst);
     }
     // Les personnages qui se trouvaient dans ce lieu le quittent
@@ -322,8 +324,34 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 runOps(s, who, op.ops, targetId, self);
                 break;
             }
+            case 'revealTop': {
+                const pl = s.p[who];
+                const c = pl.deck.shift();
+                if (!c) break;
+                const ok = (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && (op.maxCost == null || c.cost <= op.maxCost || (op.named && c.name === op.named)) && (!op.named || op.maxCost != null || c.name === op.named);
+                if (ok) pl.hand.push(c); else pl.deck.push(c);
+                lastOk = ok;
+                break;
+            }
+            case 'scry': {
+                const pl = s.p[who];
+                const top = pl.deck.splice(0, op.n);
+                const val = c => c.lore + c.strength + c.cost + (c.type === 'Character' ? 2 : 0);
+                top.sort((a, b) => val(b) - val(a));
+                const keep = top.slice(0, op.top).filter(c => op.n > 1 || val(c) >= 6); // une carte seule : on la garde si elle est bonne
+                const rest = top.filter(c => !keep.includes(c));
+                pl.deck.unshift(...keep);
+                pl.deck.push(...rest);
+                break;
+            }
+            case 'if': {
+                if (condOk(s, who, op.cond, self?.card, null, self)) { const r = runOps(s, who, op.ops, targetId, self, lastIn); if (r) lastOk = true; }
+                else lastOk = false;
+                break;
+            }
             case 'returnSelf': {
                 const pl = s.p[who];
+                if (self && pl.play.includes(self)) { pl.play.splice(pl.play.indexOf(self), 1); pl.hand.push(self.card); break; }
                 const idx = pl.discard.lastIndexOf(self?.card);
                 if (idx >= 0) pl.hand.push(pl.discard.splice(idx, 1)[0]);
                 break;
@@ -477,6 +505,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.oppMoreLore && !(s.p[opp(who)].lore > pl.lore)) return false;
+    if (cond.oppMoreChars && !(s.p[opp(who)].play.filter(isCharacter).length > pl.play.filter(isCharacter).length)) return false;
+    if (cond.playedActionThisTurn && !(pl.actions > 0)) return false;
+    if (cond.playedAtLeast != null && !(pl.played >= cond.playedAtLeast)) return false;
+    if (cond.banishedInChallenge === 'any' && !(s.chBanished && (s.chBanished[0] || s.chBanished[1]))) return false;
+    if (cond.banishedInChallenge === 'opp' && !(s.chBanished && s.chBanished[opp(who)])) return false;
     if (cond.oppTurn && s.active === who) return false;
     if (cond.noChallenge && pl.challenges > 0) return false;
     if (cond.oppLoreAtMost != null && s.p[opp(who)].lore > cond.oppLoreAtMost) return false;
@@ -755,6 +789,7 @@ export function applyAction(s, a) {
         case 'play': case 'sing': {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
+            if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             if (a.t === 'play') { payInk(pl, costOf(s, who, c)); if (discountFor(pl, c)) pl.discount = null; }
             else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; }
             s.payNow = !!a.pay;
