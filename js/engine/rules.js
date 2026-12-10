@@ -737,6 +737,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (self) banish(s, who, self);
                 break;
             }
+            case 'chDmgSplash': {   // Wasabi / Mulan - Elite Archer : dégâts supplémentaires sur d'autres personnages adverses (les plus fragiles d'abord)
+                const amount = op.mode === 'strength' ? (self ? strengthOf(self) : 0) : (s.chDmgAmount || 0);
+                const foes = effectTargets(s, who).filter(i => i !== s.chDmgDef).sort((a, b) => (willpowerOf(a) - a.damage) - (willpowerOf(b) - b.damage));
+                for (const t of foes.slice(0, op.count)) damage(s, opp(who), t, amount, true);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
@@ -1694,6 +1700,7 @@ export function applyAction(s, a) {
             s.challengeDefender = def; s.challengeAttacker = att;
             damage(s, opp(who), def, toDefFinal, true);
             damage(s, who, att, toAttFinal, true);
+            if (toDefFinal > 0 && s.p[who].play.includes(att) && att.card.effects?.some(e => e.trigger === 'dealtChDamage')) { s.chDmgAmount = toDefFinal; s.chDmgDef = def; triggerEffects(s, who, att.card, 'dealtChDamage', null, att); s.chDmgDef = null; }
             s.inChallenge = false;
             s.challengeDefender = null; s.challengeAttacker = null;
             if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) { triggerEffects(s, who, att.card, 'challengeBanish', null, att); fireEvent(s, who, 'allyBanishChallenge', att); }
