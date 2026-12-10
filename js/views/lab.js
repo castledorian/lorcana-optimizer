@@ -16,14 +16,14 @@ import { matchupMatrix, overall, compareVersions, swapCard, cardContributions } 
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = x => `${(x * 100).toFixed(1)} %`;
-const BTN = 'class="clear-filters-btn" style="font-size:14px; padding:8px 16px;"';
+const BTN = 'class="btn btn--primary"';
+const BTN2 = 'class="btn"';
 
 function bar(p, lo, hi) {
-    const color = p >= 0.55 ? '#4caf50' : p <= 0.45 ? '#f44336' : '#f2b634';
-    return `<div style="position:relative; background:var(--surface-card); height:10px; border-radius:5px; width:180px; display:inline-block; vertical-align:middle;">
-        <div style="position:absolute; left:${lo * 100}%; width:${Math.max(1, (hi - lo) * 100)}%; height:100%; background:${color}; opacity:.35; border-radius:5px;"></div>
-        <div style="position:absolute; left:calc(${p * 100}% - 2px); width:4px; height:100%; background:${color}; border-radius:2px;"></div>
-        <div style="position:absolute; left:50%; width:1px; height:100%; background:var(--text-muted); opacity:.6;"></div></div>`;
+    const tone = p >= 0.55 ? 'good' : p <= 0.45 ? 'bad' : 'mid';
+    return `<span class="ci-bar ci-bar--${tone}" role="img" aria-label="${pct(p)}, intervalle ${pct(lo)} à ${pct(hi)}">
+        <span class="ci-bar-range" style="left:${lo * 100}%; width:${Math.max(1, (hi - lo) * 100)}%"></span>
+        <span class="ci-bar-point" style="left:${p * 100}%"></span><span class="ci-bar-mid"></span></span>`;
 }
 
 export function createLabView() {
@@ -31,37 +31,57 @@ export function createLabView() {
     let destroyed = false, busy = false;
 
     root.innerHTML = `
-        <div class="lab-tabs" style="display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;"></div>
-        <div class="lab-body"></div>`;
+        <div class="tabs lab-tabs" role="tablist" aria-label="Outils du laboratoire"></div>
+        <section class="panel lab-body" role="tabpanel"></section>`;
     const tabsEl = root.querySelector('.lab-tabs');
     const body = root.querySelector('.lab-body');
 
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
-        { id: 'synergies', label: 'Synergies', render: renderSynergies },
-        { id: 'collection', label: 'Ma collection', render: renderCollection },
-        { id: 'versions', label: 'Versions du deck', render: renderVersions },
-        { id: 'replay', label: 'Rejouer une partie', render: renderReplay },
         { id: 'contrib', label: 'Contribution des cartes', render: renderContrib },
-        { id: 'hands', label: 'Main de départ & pioche', render: renderHands }
+        { id: 'hands', label: 'Main de départ & pioche', render: renderHands },
+        { id: 'replay', label: 'Rejouer une partie', render: renderReplay },
+        { id: 'synergies', label: 'Synergies', render: renderSynergies },
+        { id: 'versions', label: 'Versions & partage', render: renderVersions },
+        { id: 'collection', label: 'Ma collection', render: renderCollection }
     ];
     let current = TABS[0].id;
 
     function drawTabs() {
-        tabsEl.innerHTML = TABS.map(t => `<button type="button" data-tab="${t.id}" class="clear-filters-btn" style="font-size:14px; padding:8px 16px; ${t.id === current ? 'border-color:var(--accent-gold); color:var(--accent-gold);' : ''}">${esc(t.label)}</button>`).join('');
+        tabsEl.innerHTML = TABS.map(t => `<button type="button" role="tab" id="tab-${t.id}" data-tab="${t.id}" class="tab" aria-selected="${t.id === current}" tabindex="${t.id === current ? 0 : -1}">${esc(t.label)}</button>`).join('');
+        body.setAttribute('aria-labelledby', `tab-${current}`);
     }
     tabsEl.addEventListener('click', e => {
         const b = e.target.closest('[data-tab]');
         if (!b || busy) return;
         current = b.dataset.tab; drawTabs(); show();
     });
+    tabsEl.addEventListener('keydown', e => {
+        const keys = { ArrowRight: 1, ArrowLeft: -1, Home: 'first', End: 'last' };
+        if (!(e.key in keys) || busy) return;
+        e.preventDefault();
+        const i = TABS.findIndex(t => t.id === current), k = keys[e.key];
+        const n = k === 'first' ? 0 : k === 'last' ? TABS.length - 1 : (i + k + TABS.length) % TABS.length;
+        current = TABS[n].id; drawTabs(); tabsEl.querySelector(`#tab-${current}`).focus(); show();
+    });
+    function notice(html) {
+        body.className = 'lab-body';
+        body.innerHTML = `<div class="notice">${html}</div>`;
+    }
     function show() {
         const deck = store.currentDeck;
         const ready = store.cardDB && store.cardDB.ready;
-        if (!ready) { body.innerHTML = '<p style="color:var(--text-muted);">Chargement des cartes…</p>'; return; }
-        if (!deck || (deck.getTotalCards() < 40 && current !== 'collection' && current !== 'versions')) { body.innerHTML = '<p style="color:var(--text-muted);">Construisez un deck d’au moins 40 cartes dans le Deck Builder (ou chargez un deck méta depuis l’onglet Analyse) pour utiliser le laboratoire.</p>'; return; }
-        if (!metaStore.hasDecks) { body.innerHTML = '<p style="color:var(--text-muted);">Aucun deck méta réel disponible (meta/decks.json).</p>'; return; }
+        if (!ready) { notice('<p>Chargement des cartes…</p>'); return; }
+        const needsDeck = current !== 'collection' && current !== 'versions';
+        if (!deck || (deck.getTotalCards() < 40 && needsDeck)) {
+            notice(`<p><strong>Il faut un deck d’au moins 40 cartes pour utiliser cet outil.</strong></p>
+                <p>Construisez-le dans le Deck Builder, ou chargez un deck méta depuis l’onglet Analyse.</p>
+                <p class="toolbar"><a class="btn btn--primary" href="#deck">Ouvrir le Deck Builder</a><a class="btn" href="#analyze">Charger un deck méta</a></p>`);
+            return;
+        }
+        if (!metaStore.hasDecks) { notice('<p>Aucun deck méta réel disponible (meta/decks.json).</p>'); return; }
+        body.className = 'panel lab-body';
         TABS.find(t => t.id === current).render(deck);
     }
 
@@ -75,24 +95,25 @@ export function createLabView() {
         })).filter(o => o.deck.length >= 40);
     }
     const controlsHtml = () => `
-        <label style="font-size:13px; color:var(--text-muted);">Adversaires
-            <select id="lab-count" style="margin:0 12px 0 6px;">${[5, 10, 20, metaStore.decks.length].filter((v, i, a) => v <= metaStore.decks.length && a.indexOf(v) === i).map(v => `<option value="${v}">${v === metaStore.decks.length ? `les ${v}` : `${v} premiers`}</option>`).join('')}</select></label>
-        <label style="font-size:13px; color:var(--text-muted);">Parties par adversaire
-            <select id="lab-games" style="margin:0 12px 0 6px;"><option value="20">20 (rapide)</option><option value="40" selected>40</option><option value="100">100 (précis)</option></select></label>`;
-    const disclaimer = `<p style="color:var(--text-muted); font-size:12px; margin-top:12px;">Résultats simulés par le moteur (le premier joueur alterne). Ils indiquent une tendance : le bot n’est pas un joueur expert et l’intervalle de confiance à 95 % est affiché. Un écart « non significatif » veut dire qu’il faut plus de parties.</p>`;
+        <label class="field">Adversaires
+            <select id="lab-count">${[5, 10, 20, metaStore.decks.length].filter((v, i, a) => v <= metaStore.decks.length && a.indexOf(v) === i).map(v => `<option value="${v}">${v === metaStore.decks.length ? `les ${v}` : `${v} premiers`}</option>`).join('')}</select></label>
+        <label class="field">Parties par adversaire
+            <select id="lab-games"><option value="20">20 (rapide)</option><option value="40" selected>40</option><option value="100">100 (précis)</option></select></label>`;
+    const disclaimer = `<p class="fineprint">Résultats simulés par le moteur (le premier joueur alterne). Ils indiquent une tendance : le bot n’est pas un joueur expert et l’intervalle de confiance à 95 % est affiché. Un écart « non significatif » veut dire qu’il faut plus de parties.</p>`;
 
     // ---------- Matchups ----------
     function renderMatchups(deck) {
-        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Matrice de matchups</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Votre deck contre les decks méta réels collés dans <code>meta/decks.json</code>. La barre montre le taux de victoire et son intervalle de confiance ; le trait central marque 50 %.</p>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="lab-run" type="button" ${BTN}>⚡ Lancer</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>
-            <div id="lab-out" style="margin-top:16px;"></div>${disclaimer}`;
+        body.innerHTML = `<h2 class="panel-title">Matrice de matchups</h2>
+            <p class="lead">Votre deck contre les decks méta réels collés dans <code>meta/decks.json</code>. La barre montre le taux de victoire et son intervalle de confiance ; le trait central marque 50 %.</p>
+            <div class="toolbar">${controlsHtml()}<button id="lab-run" type="button" ${BTN}>Lancer</button><span id="lab-progress" class="toolbar-status" role="status"></span></div>
+            <div id="lab-out" aria-live="polite"></div>${disclaimer}`;
         const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress'), btn = body.querySelector('#lab-run');
         btn.addEventListener('click', async () => {
             busy = true; btn.disabled = true; out.innerHTML = '';
             try {
                 await store.cardDB.ensureEnglish();
                 const mine = toEngineDeck(deck.cards, store.cardDB);
+                if (mine.length < 40) throw new Error('deck illisible');
                 const fid = deckFidelity(mine);
                 const opps = metaOpponents(Number(body.querySelector('#lab-count').value));
                 const rows = await matchupMatrix(mine, opps, {
@@ -103,12 +124,12 @@ export function createLabView() {
                 prog.textContent = '';
                 const sorted = rows.slice().sort((a, b) => a.p - b.p);
                 const total = overall(rows);
-                out.innerHTML = `<p><strong>Global : ${pct(total.p)}</strong> <span style="color:var(--text-muted);">(${pct(total.lo)} – ${pct(total.hi)}, ${total.games} parties)</span>
-                    ${fid.ratio < 1 ? `<span style="color:var(--text-muted);"> · ${Math.round(fid.ratio * 100)} % des cartes du deck sont entièrement modélisées</span>` : ''}</p>
-                    <table style="width:100%; border-collapse:collapse; margin-top:8px; font-size:14px;"><thead><tr style="text-align:left; color:var(--text-muted);"><th>Adversaire</th><th>Victoires</th><th></th></tr></thead><tbody>${
-                        sorted.map(r => `<tr><td>${esc(r.name)}</td><td>${pct(r.p)} <span style="color:var(--text-muted); font-size:12px;">(${pct(r.lo)} – ${pct(r.hi)})</span></td><td>${bar(r.p, r.lo, r.hi)}</td></tr>`).join('')}</tbody></table>
-                    <p style="margin-top:12px; font-size:13px;"><strong>Pire matchup :</strong> ${esc(sorted[0].name)} (${pct(sorted[0].p)}) · <strong>Meilleur :</strong> ${esc(sorted[sorted.length - 1].name)} (${pct(sorted[sorted.length - 1].p)})</p>`;
-            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+                out.innerHTML = `<p><strong>Global : ${pct(total.p)}</strong> <span class="hint">(${pct(total.lo)} – ${pct(total.hi)}, ${total.games} parties)</span>
+                    ${fid.ratio < 1 ? `<span class="muted"> · ${Math.round(fid.ratio * 100)} % des cartes du deck sont entièrement modélisées</span>` : ''}</p>
+                    <table class="data-table"><thead><tr><th scope="col">Adversaire</th><th scope="col">Victoires</th><th scope="col"></th></tr></thead><tbody>${
+                        sorted.map(r => `<tr><td>${esc(r.name)}</td><td>${pct(r.p)} <span class="hint">(${pct(r.lo)} – ${pct(r.hi)})</span></td><td>${bar(r.p, r.lo, r.hi)}</td></tr>`).join('')}</tbody></table>
+                    <p class="hint"><strong>Pire matchup :</strong> ${esc(sorted[0].name)} (${pct(sorted[0].p)}) · <strong>Meilleur :</strong> ${esc(sorted[sorted.length - 1].name)} (${pct(sorted[sorted.length - 1].p)})</p>`;
+            } catch (e) { console.error(e); out.innerHTML = '<p class="notice notice--error">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
     }
@@ -117,17 +138,17 @@ export function createLabView() {
     function renderAB(deck) {
         const db = store.cardDB;
         const names = deck.cards.map(c => c.fullName).sort((a, b) => a.localeCompare(b));
-        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Test A/B d’une carte</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Remplacez un exemplaire par une autre carte et mesurez le gain ou la perte de taux de victoire contre les decks méta, avec les mêmes graines pour les deux versions.</p>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                <label style="font-size:13px; color:var(--text-muted);">Retirer
-                    <select id="ab-out" style="margin:0 12px 0 6px; max-width:220px;">${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>
-                <label style="font-size:13px; color:var(--text-muted);">Ajouter
-                    <input id="ab-in" list="ab-list" placeholder="Nom de la carte" style="margin:0 12px 0 6px; width:240px;"></label>
+        body.innerHTML = `<h2 class="panel-title">Test A/B d’une carte</h2>
+            <p class="lead">Remplacez un exemplaire par une autre carte et mesurez le gain ou la perte de taux de victoire contre les decks méta, avec les mêmes graines pour les deux versions.</p>
+            <div class="toolbar">
+                <label class="field">Retirer
+                    <select id="ab-out">${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>
+                <label class="field field--wide">Ajouter
+                    <input id="ab-in" list="ab-list" placeholder="Nom de la carte" autocomplete="off"></label>
                 <datalist id="ab-list"></datalist>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ab-run" type="button" ${BTN}>⚡ Comparer</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>
-            <div id="lab-out" style="margin-top:16px;"></div>${disclaimer}`;
+            <div class="toolbar">${controlsHtml()}<button id="ab-run" type="button" ${BTN}>Comparer</button><span id="lab-progress" class="toolbar-status" role="status"></span></div>
+            <div id="lab-out" aria-live="polite"></div>${disclaimer}`;
         const input = body.querySelector('#ab-in'), list = body.querySelector('#ab-list');
         input.addEventListener('input', () => {
             const q = input.value.trim().toLowerCase();
@@ -139,10 +160,10 @@ export function createLabView() {
         btn.addEventListener('click', async () => {
             const outName = body.querySelector('#ab-out').value, inName = input.value.trim();
             const inCard = db.getCardById(inName);
-            if (!inCard) { out.innerHTML = '<p style="color:var(--text-muted);">Choisissez une carte existante à ajouter.</p>'; return; }
+            if (!inCard) { out.innerHTML = '<p class="notice">Choisissez une carte existante à ajouter.</p>'; return; }
             const entries = swapCard(deck.cards, outName, inName);
-            if (!entries) { out.innerHTML = '<p style="color:var(--text-muted);">Carte à retirer introuvable.</p>'; return; }
-            if ((entries.find(e => e.fullName === inName)?.quantity || 0) > 4) { out.innerHTML = '<p style="color:var(--text-muted);">Maximum 4 exemplaires par carte.</p>'; return; }
+            if (!entries) { out.innerHTML = '<p class="notice">Carte à retirer introuvable.</p>'; return; }
+            if ((entries.find(e => e.fullName === inName)?.quantity || 0) > 4) { out.innerHTML = '<p class="notice">Maximum 4 exemplaires par carte.</p>'; return; }
             busy = true; btn.disabled = true; out.innerHTML = '';
             try {
                 await db.ensureEnglish();
@@ -157,9 +178,9 @@ export function createLabView() {
                 const d = r.diff * 100;
                 const verdict = !r.significant ? 'Écart non significatif : relancez avec plus de parties.' : d > 0 ? `✅ ${esc(inName)} améliore le deck.` : `❌ ${esc(inName)} dégrade le deck.`;
                 out.innerHTML = `<p>Deck actuel : <strong>${pct(r.b.p)}</strong> · Avec le changement : <strong>${pct(r.a.p)}</strong></p>
-                    <p style="font-size:18px;"><strong style="color:var(--accent-gold);">${d >= 0 ? '+' : ''}${d.toFixed(1)} points</strong>
-                    <span style="color:var(--text-muted); font-size:13px;">(${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}, ${r.a.games} parties par version)</span></p><p>${verdict}</p>`;
-            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+                    <p class="result"><strong class="result-main">${d >= 0 ? '+' : ''}${d.toFixed(1)} points</strong>
+                    <span class="hint">(${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}, ${r.a.games} parties par version)</span></p><p>${verdict}</p>`;
+            } catch (e) { console.error(e); out.innerHTML = '<p class="notice notice--error">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
     }
@@ -167,20 +188,20 @@ export function createLabView() {
     // ---------- Synergies ----------
     async function renderSynergies(deck) {
         const db = store.cardDB;
-        body.innerHTML = '<p style="color:var(--text-muted);">Analyse…</p>';
+        body.innerHTML = '<p class="notice">Analyse…</p>';
         await db.ensureEnglish();
         if (destroyed || current !== 'synergies') return;
         const entries = deck.cards.map(({ fullName, quantity }) => ({ card: db.englishCard(db.getCardById(fullName)), quantity })).filter(e => e.card);
         const r = analyzeSynergies(entries);
         const nm = n => esc(db.translateFullName(n, 'en', db.language));
-        const ul = (arr, f, empty) => arr.length ? `<ul style="margin:4px 0 0 18px; font-size:14px;">${arr.map(f).join('')}</ul>` : `<p style="color:var(--text-muted); font-size:14px; margin:4px 0;">${empty}</p>`;
-        const h = s => `<h4 style="color:var(--accent-gold); margin:16px 0 4px;">${s}</h4>`;
-        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Synergies du deck</h3>
-            <p style="color:var(--text-muted); font-size:14px;">Détection sur le texte des cartes : classifications partagées, chaînes de Shift, chansons et chanteurs, objets, lieux et personnages nommés. Ce sont des pistes, pas des verdicts.</p>
+        const ul = (arr, f, empty) => arr.length ? `<ul class="bullet-list">${arr.map(f).join('')}</ul>` : `<p class="muted">${empty}</p>`;
+        const h = s => `<h3 class="panel-sub">${s}</h3>`;
+        body.innerHTML = `<h2 class="panel-title">Synergies du deck</h2>
+            <p class="lead">Détection sur le texte des cartes : classifications partagées, chaînes de Shift, chansons et chanteurs, objets, lieux et personnages nommés. Ce sont des pistes, pas des verdicts.</p>
             ${h('Classifications fortes')}${ul(r.groups, g => `<li><strong>${esc(g.trait)}</strong> : ${g.count} cartes</li>`, 'Aucune classification partagée par 6 cartes ou plus.')}
             ${h('Chaînes de Shift')}${ul(r.chains, c => `<li>${c.ok ? '✅' : '⚠️'} ${nm(c.name)} : ${c.bases} carte(s) de base disponible(s)${c.ok ? '' : ' (trop peu pour la poser régulièrement)'}</li>`, 'Aucune carte avec Shift.')}
             ${h('Cartes qui récompensent une classification')}${ul(r.payoffs, p => `<li>${nm(p.card)} → ${esc(p.need)} (${p.supply} partenaire${p.supply > 1 ? 's' : ''})</li>`, 'Aucune.')}
-            ${r.songs ? `${h('Chansons et chanteurs')}<p style="font-size:14px;">${r.songs.songs} chanson(s) · ${r.songs.singers} carte(s) avec Singer</p>` : ''}
+            ${r.songs ? `${h('Chansons et chanteurs')}<p>${r.songs.songs} chanson(s) · ${r.songs.singers} carte(s) avec Singer</p>` : ''}
             ${h('⚠️ Cartes ou groupes orphelins')}${ul(r.orphans, o => `<li><strong>${nm(o.card)}</strong> : ${esc(o.reason)}</li>`, 'Aucun problème détecté.')}`;
     }
 
@@ -194,19 +215,19 @@ export function createLabView() {
             const mine = missingFor(toEn(deck.cards), owned);
             const ranked = rankDecks(metaStore.decks, owned).slice(0, 12);
             const nm = n => esc(db.translateFullName(n, 'en', db.language));
-            const miss = m => m.missing.length ? `<details style="font-size:13px;"><summary style="cursor:pointer; color:var(--text-muted);">voir les ${m.missingTotal} cartes manquantes</summary><ul style="margin:4px 0 0 18px;">${m.missing.map(x => `<li>${x.quantity} × ${nm(x.fullName)}</li>`).join('')}</ul></details>` : '';
-            body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Ma collection</h3>
-                <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Collez votre collection (une carte par ligne : « 4 Nom de la carte », comme l’export de duels.ink) ou ajoutez le deck en cours. Le site dit ensuite combien de cartes il vous manque pour chaque deck méta. Elle reste dans ce navigateur.</p>
-                <textarea id="col-text" rows="5" placeholder="4 Elsa - Snow Queen&#10;3 Mickey Mouse - Brave Little Tailor" style="width:100%; max-width:560px;"></textarea>
-                <div style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px;">
-                    <button id="col-add" type="button" ${BTN}>➕ Ajouter</button>
-                    <button id="col-replace" type="button" ${BTN}>♻️ Remplacer ma collection</button>
-                    <button id="col-deck" type="button" ${BTN}>🃏 Ajouter le deck en cours</button>
-                    <button id="col-clear" type="button" ${BTN}>🗑️ Vider</button></div>
-                <p style="font-size:13px; color:var(--text-muted);">${msg || `Collection : ${kinds} cartes différentes, ${copies} exemplaires.`}</p>
-                ${kinds ? `<h4 style="color:var(--accent-gold); margin:16px 0 4px;">Deck en cours</h4><p>${mine.missingTotal === 0 ? '✅ Vous avez toutes les cartes.' : `Il vous manque <strong>${mine.missingTotal}</strong> cartes sur ${mine.total}.`}</p>${miss(mine)}
-                <h4 style="color:var(--accent-gold); margin:16px 0 4px;">Decks méta les plus proches de votre collection</h4>
-                <table style="width:100%; border-collapse:collapse; font-size:14px;"><tbody>${ranked.map((r, i) => `<tr><td style="padding:4px 0; vertical-align:top;"><strong>${esc(r.deck.archetype)}</strong> <span style="color:var(--text-muted); font-size:12px;">${r.deck.winrate != null ? r.deck.winrate + ' % de victoires' : ''}</span>${miss(r)}</td><td style="text-align:right; vertical-align:top; white-space:nowrap;">${r.missingTotal === 0 ? '✅ complet' : `${r.missingTotal} manquantes (${Math.round(r.ratio * 100)} %)`}</td></tr>`).join('')}</tbody></table>` : ''}`;
+            const miss = m => m.missing.length ? `<details class="details"><summary class="hint">voir les ${m.missingTotal} cartes manquantes</summary><ul class="bullet-list">${m.missing.map(x => `<li>${x.quantity} × ${nm(x.fullName)}</li>`).join('')}</ul></details>` : '';
+            body.innerHTML = `<h2 class="panel-title">Ma collection</h2>
+                <p class="lead">Collez votre collection (une carte par ligne : « 4 Nom de la carte », comme l’export de duels.ink) ou ajoutez le deck en cours. Le site dit ensuite combien de cartes il vous manque pour chaque deck méta. Elle reste dans ce navigateur.</p>
+                <div class="toolbar"><label class="field field--wide">Liste de cartes<textarea id="col-text" rows="5" placeholder="4 Elsa - Snow Queen&#10;3 Mickey Mouse - Brave Little Tailor"></textarea></label></div>
+                <div class="toolbar">
+                    <button id="col-add" type="button" ${BTN}>Ajouter</button>
+                    <button id="col-replace" type="button" ${BTN2}>Remplacer ma collection</button>
+                    <button id="col-deck" type="button" ${BTN2}>Ajouter le deck en cours</button>
+                    <button id="col-clear" type="button" ${BTN2}>Vider</button></div>
+                <p class="hint">${msg || `Collection : ${kinds} cartes différentes, ${copies} exemplaires.`}</p>
+                ${kinds ? `<h3 class="panel-sub">Deck en cours</h3><p>${mine.missingTotal === 0 ? '✅ Vous avez toutes les cartes.' : `Il vous manque <strong>${mine.missingTotal}</strong> cartes sur ${mine.total}.`}</p>${miss(mine)}
+                <h3 class="panel-sub">Decks méta les plus proches de votre collection</h3>
+                <table class="data-table"><tbody>${ranked.map((r, i) => `<tr><td><strong>${esc(r.deck.archetype)}</strong> <span class="hint">${r.deck.winrate != null ? r.deck.winrate + ' % de victoires' : ''}</span>${miss(r)}</td><td class="num">${r.missingTotal === 0 ? '✅ complet' : `${r.missingTotal} manquantes (${Math.round(r.ratio * 100)} %)`}</td></tr>`).join('')}</tbody></table>` : ''}`;
             const text = () => body.querySelector('#col-text').value;
             const doImport = async replace => {
                 const r = await importDeckFromText(text(), db);
@@ -228,14 +249,14 @@ export function createLabView() {
         const toLocal = cards => cards.map(c => ({ fullName: db.translateFullName(c.fullName, 'en', db.language), quantity: c.quantity }));
         const draw = () => {
             const versions = listVersions();
-            body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Versions du deck</h3>
-                <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Enregistrez des versions nommées de votre deck, chargez-les, et comparez deux versions : différences de cartes et test de taux de victoire contre les decks méta. Les versions restent dans ce navigateur (30 maximum).</p>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
-                    <input id="ver-name" placeholder="Nom de la version" style="width:220px;"><button id="ver-save" type="button" ${BTN}>💾 Enregistrer le deck actuel</button></div>
-                <div style="margin-bottom:16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><input id="ver-link" readonly style="width:min(420px,100%);" value="${esc(shareUrl(location.href, deck.cards.map(c => ({ print: db.getCardById(c.fullName)?.id, quantity: c.quantity }))))}"><button id="ver-copy" type="button" ${BTN}>🔗 Copier le lien de partage</button></div>
-                ${versions.length ? `<table style="width:100%; border-collapse:collapse; font-size:14px;"><tbody>${versions.map(v => `<tr><td style="width:24px;"><input type="checkbox" data-ver-pick="${esc(v.id)}"></td><td><strong>${esc(v.name)}</strong> <span style="color:var(--text-muted); font-size:12px;">${new Date(v.date).toLocaleDateString('fr-FR')} · ${v.cards.reduce((s, c) => s + c.quantity, 0)} cartes</span></td><td style="text-align:right;"><button type="button" data-ver-load="${esc(v.id)}" class="clear-filters-btn" style="font-size:12px; padding:3px 10px;">Charger</button> <button type="button" data-ver-del="${esc(v.id)}" class="clear-filters-btn" style="font-size:12px; padding:3px 10px;">Supprimer</button></td></tr>`).join('')}</tbody></table>
-                    <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ver-cmp" type="button" ${BTN}>⚖️ Comparer les 2 cochées</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>` : '<p style="color:var(--text-muted);">Aucune version enregistrée.</p>'}
-                <div id="lab-out" style="margin-top:16px;"></div>`;
+            body.innerHTML = `<h2 class="panel-title">Versions du deck</h2>
+                <p class="lead">Enregistrez des versions nommées de votre deck, chargez-les, et comparez deux versions : différences de cartes et test de taux de victoire contre les decks méta. Les versions restent dans ce navigateur (30 maximum).</p>
+                <div class="toolbar">
+                    <label class="field field--wide">Nom de la version<input id="ver-name" placeholder="Ex. : Version tournoi"></label><button id="ver-save" type="button" ${BTN}>Enregistrer le deck actuel</button></div>
+                <div class="toolbar"><label class="field field--wide">Lien de partage<input id="ver-link" readonly value="${esc(shareUrl(location.href, deck.cards.map(c => ({ print: db.getCardById(c.fullName)?.id, quantity: c.quantity }))))}"></label><button id="ver-copy" type="button" ${BTN2}>Copier le lien de partage</button></div>
+                ${versions.length ? `<table class="data-table"><tbody>${versions.map(v => `<tr><td><input type="checkbox" aria-label="Comparer cette version" data-ver-pick="${esc(v.id)}"></td><td><strong>${esc(v.name)}</strong> <span class="hint">${new Date(v.date).toLocaleDateString('fr-FR')} · ${v.cards.reduce((s, c) => s + c.quantity, 0)} cartes</span></td><td class="num"><button type="button" data-ver-load="${esc(v.id)}" class="btn btn--sm">Charger</button> <button type="button" data-ver-del="${esc(v.id)}" class="btn btn--sm">Supprimer</button></td></tr>`).join('')}</tbody></table>
+                    <div class="toolbar">${controlsHtml()}<button id="ver-cmp" type="button" ${BTN}>Comparer les 2 cochées</button><span id="lab-progress" class="toolbar-status" role="status"></span></div>` : '<p class="notice">Aucune version enregistrée.</p>'}
+                <div id="lab-out" aria-live="polite"></div>`;
             body.querySelector('#ver-copy').addEventListener('click', async () => {
                 const inp = body.querySelector('#ver-link');
                 try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand?.('copy'); }
@@ -256,17 +277,17 @@ export function createLabView() {
             cmp.addEventListener('click', async () => {
                 const picks = [...body.querySelectorAll('[data-ver-pick]:checked')].map(c => versions.find(v => v.id === c.dataset.verPick));
                 const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress');
-                if (picks.length !== 2) { out.innerHTML = '<p style="color:var(--text-muted);">Cochez exactement deux versions.</p>'; return; }
+                if (picks.length !== 2) { out.innerHTML = '<p class="notice">Cochez exactement deux versions.</p>'; return; }
                 const [va, vb] = picks;   // la plus récente est listée en premier
                 const diff = diffCards(vb.cards, va.cards);
-                const li = (arr, f) => arr.length ? `<ul style="margin:4px 0 0 18px;">${arr.map(f).join('')}</ul>` : '<p style="color:var(--text-muted); margin:4px 0;">—</p>';
+                const li = (arr, f) => arr.length ? `<ul class="bullet-list">${arr.map(f).join('')}</ul>` : '<p class="muted">—</p>';
                 const nm = n => esc(db.translateFullName(n, 'en', db.language));
-                out.innerHTML = `<p style="font-size:14px;"><strong>${esc(vb.name)}</strong> → <strong>${esc(va.name)}</strong></p>
-                    <div style="display:flex; gap:24px; flex-wrap:wrap; font-size:13px;">
-                        <div><h4 style="color:var(--accent-gold);">Ajouts</h4>${li(diff.added, c => `<li>+${c.quantity} ${nm(c.fullName)}</li>`)}</div>
-                        <div><h4 style="color:var(--accent-gold);">Retraits</h4>${li(diff.removed, c => `<li>−${c.quantity} ${nm(c.fullName)}</li>`)}</div>
-                        <div><h4 style="color:var(--accent-gold);">Quantités</h4>${li(diff.changed, c => `<li>${nm(c.fullName)} : ${c.from} → ${c.to}</li>`)}</div></div>
-                    <div id="ver-res" style="margin-top:12px; color:var(--text-muted);">Simulation…</div>`;
+                out.innerHTML = `<p><strong>${esc(vb.name)}</strong> → <strong>${esc(va.name)}</strong></p>
+                    <div class="columns">
+                        <div><h3 class="panel-sub">Ajouts</h3>${li(diff.added, c => `<li>+${c.quantity} ${nm(c.fullName)}</li>`)}</div>
+                        <div><h3 class="panel-sub">Retraits</h3>${li(diff.removed, c => `<li>−${c.quantity} ${nm(c.fullName)}</li>`)}</div>
+                        <div><h3 class="panel-sub">Quantités</h3>${li(diff.changed, c => `<li>${nm(c.fullName)} : ${c.from} → ${c.to}</li>`)}</div></div>
+                    <div id="ver-res" class="muted" role="status">Simulation…</div>`;
                 busy = true; cmp.disabled = true;
                 try {
                     await db.ensureEnglish();
@@ -278,7 +299,7 @@ export function createLabView() {
                     if (destroyed) return;
                     prog.textContent = '';
                     const d = r.diff * 100;
-                    body.querySelector('#ver-res').innerHTML = `<p style="color:var(--text-main, inherit);">« ${esc(vb.name)} » : <strong>${pct(r.b.p)}</strong> · « ${esc(va.name)} » : <strong>${pct(r.a.p)}</strong> — écart <strong style="color:var(--accent-gold);">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts</strong> (${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}) ${r.significant ? '' : '· non significatif, relancez avec plus de parties'}</p>`;
+                    body.querySelector('#ver-res').innerHTML = `<p>« ${esc(vb.name)} » : <strong>${pct(r.b.p)}</strong> · « ${esc(va.name)} » : <strong>${pct(r.a.p)}</strong> — écart <strong class="accent">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts</strong> (${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}) ${r.significant ? '' : '· non significatif, relancez avec plus de parties'}</p>`;
                 } catch (e) { console.error(e); body.querySelector('#ver-res').textContent = 'Erreur pendant la simulation.'; }
                 busy = false; cmp.disabled = false;
             });
@@ -289,16 +310,16 @@ export function createLabView() {
     // ---------- Rejouer une partie ----------
     function renderReplay(deck) {
         const sorted = metaStore.decks.slice();
-        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Rejouer une partie simulée</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Une partie complète, tour par tour, entre votre deck (joueur 1) et un deck méta (joueur 2). Utile pour voir pourquoi un matchup se perd : mains lentes, manque d’encre, défis perdus…</p>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                <label style="font-size:13px; color:var(--text-muted);">Adversaire <select id="rp-opp" style="margin:0 12px 0 6px; max-width:240px;">${sorted.map((d, i) => `<option value="${i}">${esc(d.archetype)}</option>`).join('')}</select></label>
-                <label style="font-size:13px; color:var(--text-muted);">Je joue <select id="rp-first" style="margin:0 12px 0 6px;"><option value="0">en premier</option><option value="1">en second</option></select></label>
-                <button id="rp-run" type="button" ${BTN}>▶ Jouer une partie</button></div>
-            <div id="lab-out" style="margin-top:16px;"></div>`;
+        body.innerHTML = `<h2 class="panel-title">Rejouer une partie simulée</h2>
+            <p class="lead">Une partie complète, tour par tour, entre votre deck (joueur 1) et un deck méta (joueur 2). Utile pour voir pourquoi un matchup se perd : mains lentes, manque d’encre, défis perdus…</p>
+            <div class="toolbar">
+                <label class="field">Adversaire <select id="rp-opp">${sorted.map((d, i) => `<option value="${i}">${esc(d.archetype)}</option>`).join('')}</select></label>
+                <label class="field">Je joue <select id="rp-first"><option value="0">en premier</option><option value="1">en second</option></select></label>
+                <button id="rp-run" type="button" ${BTN}>Jouer une partie</button></div>
+            <div id="lab-out" aria-live="polite"></div>`;
         const out = body.querySelector('#lab-out'), btn = body.querySelector('#rp-run');
         btn.addEventListener('click', async () => {
-            busy = true; btn.disabled = true; out.innerHTML = '<p style="color:var(--text-muted);">Partie en cours…</p>';
+            busy = true; btn.disabled = true; out.innerHTML = '<p class="notice">Partie en cours…</p>';
             await new Promise(r => setTimeout(r, 30));
             try {
                 const db = store.cardDB; await db.ensureEnglish();
@@ -311,20 +332,20 @@ export function createLabView() {
                 const who = w => w === 0 ? 'Vous' : esc(meta.archetype);
                 const verdict = result.winner === 0 ? '🏆 Vous gagnez' : result.winner === 1 ? '💀 Vous perdez' : 'Match nul';
                 const moments = keyMoments(log).slice(0, 8);
-                out.innerHTML = `<p style="font-size:16px;"><strong>${verdict}</strong> ${result.lore[0]} – ${result.lore[1]} de lore en ${result.turns} tours (${esc(result.reason)})</p>
-                    ${moments.length ? `<p style="font-size:13px; color:var(--text-muted);">Moments clés : ${moments.map(m => `tour ${m.entry.turn} ${esc(m.text)}`).join(' · ')}</p>` : ''}
-                    ${[...byTurn.values()].map(es => { const last = es[es.length - 1]; return `<details style="margin-bottom:4px;"><summary style="cursor:pointer;"><strong>Tour ${es[0].turn}</strong> — ${who(es[0].who)} <span style="color:var(--text-muted); font-size:13px;">(lore ${last.lore[0]} – ${last.lore[1]})</span></summary><ul style="margin:6px 0 6px 20px; font-size:14px;">${es.map(e => `<li>${esc(e.text)}${e.snap ? ` <span style="color:var(--text-muted); font-size:12px;">· ${e.snap[e.who].board.length} cartes en jeu, ${e.snap[e.who].ink} encre</span>` : ''}</li>`).join('')}</ul></details>`; }).join('')}`;
-            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la partie.</p>'; }
+                out.innerHTML = `<p class="result-verdict"><strong>${verdict}</strong> ${result.lore[0]} – ${result.lore[1]} de lore en ${result.turns} tours (${esc(result.reason)})</p>
+                    ${moments.length ? `<p class="hint">Moments clés : ${moments.map(m => `tour ${m.entry.turn} ${esc(m.text)}`).join(' · ')}</p>` : ''}
+                    ${[...byTurn.values()].map(es => { const last = es[es.length - 1]; return `<details class="details"><summary><strong>Tour ${es[0].turn}</strong> — ${who(es[0].who)} <span class="hint">(lore ${last.lore[0]} – ${last.lore[1]})</span></summary><ul class="bullet-list">${es.map(e => `<li>${esc(e.text)}${e.snap ? ` <span class="hint">· ${e.snap[e.who].board.length} cartes en jeu, ${e.snap[e.who].ink} encre</span>` : ''}</li>`).join('')}</ul></details>`; }).join('')}`;
+            } catch (e) { console.error(e); out.innerHTML = '<p class="notice notice--error">Erreur pendant la partie.</p>'; }
             busy = false; btn.disabled = false;
         });
     }
 
     // ---------- Contribution des cartes ----------
     function renderContrib(deck) {
-        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Contribution de chaque carte</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Pour chaque carte, on retire un exemplaire et on mesure la perte (ou le gain) de taux de victoire contre les decks méta. Les cartes en bas du classement sont des candidates à remplacer. L’analyse joue beaucoup de parties : comptez quelques minutes.</p>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ct-run" type="button" ${BTN}>⚡ Analyser</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>
-            <div id="lab-out" style="margin-top:16px;"></div>${disclaimer}`;
+        body.innerHTML = `<h2 class="panel-title">Contribution de chaque carte</h2>
+            <p class="lead">Pour chaque carte, on retire un exemplaire et on mesure la perte (ou le gain) de taux de victoire contre les decks méta. Les cartes en bas du classement sont des candidates à remplacer. L’analyse joue beaucoup de parties : comptez quelques minutes.</p>
+            <div class="toolbar">${controlsHtml()}<button id="ct-run" type="button" ${BTN}>Analyser</button><span id="lab-progress" class="toolbar-status" role="status"></span></div>
+            <div id="lab-out" aria-live="polite"></div>${disclaimer}`;
         const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress'), btn = body.querySelector('#ct-run');
         body.querySelector('#lab-games').value = '20'; body.querySelector('#lab-count').value = '5';
         btn.addEventListener('click', async () => {
@@ -338,12 +359,12 @@ export function createLabView() {
                 });
                 if (destroyed) return;
                 prog.textContent = '';
-                out.innerHTML = `<p>Deck complet : <strong>${pct(r.base.p)}</strong> <span style="color:var(--text-muted);">(${r.base.games} parties)</span></p>
-                    <table style="width:100%; border-collapse:collapse; font-size:14px;"><thead><tr style="text-align:left; color:var(--text-muted);"><th>Carte</th><th>Apport</th><th></th></tr></thead><tbody>${r.cards.map(c => {
+                out.innerHTML = `<p>Deck complet : <strong>${pct(r.base.p)}</strong> <span class="muted">(${r.base.games} parties)</span></p>
+                    <table class="data-table"><thead><tr><th scope="col">Carte</th><th scope="col">Apport</th><th scope="col"></th></tr></thead><tbody>${r.cards.map(c => {
                         const d = c.delta * 100;
-                        return `<tr><td>${esc(c.fullName)} <span style="color:var(--text-muted);">×${c.quantity}</span></td><td style="color:${c.significant ? (d > 0 ? '#4caf50' : '#f44336') : 'var(--text-muted)'};">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts${c.significant ? '' : ' (non significatif)'}</td><td></td></tr>`;
+                        return `<tr><td>${esc(c.fullName)} <span class="muted">×${c.quantity}</span></td><td class="${c.significant ? (d > 0 ? 'good' : 'bad') : 'muted'}">${d >= 0 ? '+' : ''}${d.toFixed(1)} pts${c.significant ? '' : ' (non significatif)'}</td><td></td></tr>`;
                     }).join('')}</tbody></table>`;
-            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+            } catch (e) { console.error(e); out.innerHTML = '<p class="notice notice--error">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
     }
@@ -358,24 +379,24 @@ export function createLabView() {
         const first = simulateHands(cards, { trials: 5000, useMulligan: true });
         const table = drawTable(deck.cards.slice().sort((a, b) => b.quantity - a.quantity || a.fullName.localeCompare(b.fullName)), { maxTurn: 6, onPlay: true });
         const tableD = drawTable(deck.cards, { maxTurn: 6, onPlay: false });
-        const cell = p => `<td style="text-align:right; padding:2px 8px; ${p >= 0.9 ? 'color:#4caf50;' : p < 0.5 ? 'color:var(--text-muted);' : ''}">${Math.round(p * 100)} %</td>`;
-        const head = Array.from({ length: 6 }, (_, i) => `<th style="text-align:right; padding:2px 8px;">T${i + 1}</th>`).join('');
-        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Main de départ</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">5 000 mains simulées. Une main est « bonne » avec au moins 2 cartes encrables et 2 cartes de coût ≤ 3. Mulligan simulé : on remet les cartes de coût ≥ 5 et les encrables au-delà de 3.</p>
+        const cell = p => `<td class="num ${p >= 0.9 ? 'good' : p < 0.5 ? 'muted' : ''}">${Math.round(p * 100)} %</td>`;
+        const head = Array.from({ length: 6 }, (_, i) => `<th scope="col" class="num">T${i + 1}</th>`).join('');
+        body.innerHTML = `<h2 class="panel-title">Main de départ</h2>
+            <p class="lead">5 000 mains simulées. Une main est « bonne » avec au moins 2 cartes encrables et 2 cartes de coût ≤ 3. Mulligan simulé : on remet les cartes de coût ≥ 5 et les encrables au-delà de 3.</p>
             <p><strong>Bonne main d’emblée : ${pct(first.goodBefore)}</strong> · après mulligan : <strong>${pct(first.good)}</strong> (mulligan dans ${pct(first.mulliganRate)} des cas)</p>
-            <p style="color:var(--text-muted); font-size:13px;">En moyenne, main finale : ${first.avgInkable.toFixed(1)} cartes encrables et ${first.avgCheap.toFixed(1)} cartes de coût ≤ 3.</p>
-            <div style="margin:12px 0;"><button id="hand-draw" type="button" ${BTN}>🃏 Tirer une main</button></div>
-            <div id="hand-out" style="margin-bottom:24px;"></div>
-            <h3 style="color:var(--accent-gold); margin-bottom:8px;">Probabilité d’avoir vu chaque carte</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:8px;">Au moins un exemplaire parmi les cartes vues au tour N, en jouant en premier (pas de pioche au tour 1). <label><input type="checkbox" id="hand-draw-first"> en jouant en second</label></p>
-            <table id="hand-table" style="font-size:13px; border-collapse:collapse;"></table>`;
+            <p class="hint">En moyenne, main finale : ${first.avgInkable.toFixed(1)} cartes encrables et ${first.avgCheap.toFixed(1)} cartes de coût ≤ 3.</p>
+            <div class="toolbar"><button id="hand-draw" type="button" ${BTN}>Tirer une main</button></div>
+            <div id="hand-out"></div>
+            <h3 class="panel-sub">Probabilité d’avoir vu chaque carte</h3>
+            <p class="lead">Au moins un exemplaire parmi les cartes vues au tour N, en jouant en premier (pas de pioche au tour 1). <label><input type="checkbox" id="hand-draw-first"> en jouant en second</label></p>
+            <table id="hand-table" class="data-table"></table>`;
         const tbl = body.querySelector('#hand-table');
-        const fill = rows => { tbl.innerHTML = `<thead><tr style="color:var(--text-muted);"><th style="text-align:left; padding:2px 8px;">Carte (exemplaires)</th>${head}</tr></thead><tbody>${rows.map(r => `<tr><td style="padding:2px 8px;">${esc(r.fullName)} <span style="color:var(--text-muted);">×${r.quantity}</span></td>${r.byTurn.map(cell).join('')}</tr>`).join('')}</tbody>`; };
+        const fill = rows => { tbl.innerHTML = `<thead><tr><th scope="col">Carte (exemplaires)</th>${head}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${esc(r.fullName)} <span class="muted">×${r.quantity}</span></th>${r.byTurn.map(cell).join('')}</tr>`).join('')}</tbody>`; };
         fill(table);
         body.querySelector('#hand-draw-first').addEventListener('change', e => fill(e.target.checked ? tableD : table));
         body.querySelector('#hand-draw').addEventListener('click', () => {
             const shuffled = cards.slice().sort(() => Math.random() - 0.5), hand = shuffled.slice(0, 7);
-            body.querySelector('#hand-out').innerHTML = `<p style="font-size:14px;">${isGoodHand(hand) ? '✅ Bonne main' : '⚠️ Main à mulligan'}</p><ul style="list-style:none; padding:0; font-size:14px;">${hand.sort((a, b) => a.cost - b.cost).map(c => `<li>${c.cost} ⬡ — ${esc(c.fullName)}${c.inkwell ? ' <span style="color:var(--text-muted);">(encrable)</span>' : ''}</li>`).join('')}</ul>`;
+            body.querySelector('#hand-out').innerHTML = `<p>${isGoodHand(hand) ? '✅ Bonne main' : '⚠️ Main à mulligan'}</p><ul class="plain-list">${hand.sort((a, b) => a.cost - b.cost).map(c => `<li>${c.cost} ⬡ — ${esc(c.fullName)}${c.inkwell ? ' <span class="muted">(encrable)</span>' : ''}</li>`).join('')}</ul>`;
         });
     }
 
