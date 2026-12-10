@@ -274,6 +274,9 @@ function parseStatic(s) {
     else if ((m = s.match(/^If you've played a song this turn, (this character gains \w+) this turn$/i))) { cond = { playedSong: true }; rest = m[1]; }
     else if ((m = s.match(/^(\w+)(?: and (\w+))? characters can't (quest)$/i)) && /^[A-Z]/.test(s)) { return { cond: null, scope: 'anyTrait', traits: [m[1].toLowerCase(), m[2] && m[2].toLowerCase()].filter(Boolean), kw: {}, cant: { quest: true } }; }
     else if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
+    else if ((m = s.match(/^During (?:an opponent's turn|each opponent's turn|opponents' turns), while (.+?), (.*)$/i)) && parseCond(m[1])) { cond = { oppTurn: true, ...parseCond(m[1]) }; rest = m[2]; }
+    else if ((m = s.match(/^While you have only 1 character here, they (gets?) (.*)$/i))) { cond = { oneHere: true }; rest = `${m[1]} ${m[2]}`; here = true; rest = `characters ${rest}`; }
+    else if ((m = s.match(/^While this character is at a location, all characters at that location (gets?|gains?) (.*)$/i))) { cond = { atLocation: true }; rest = `characters ${m[1]} ${m[2]}`; var sameLoc = true; }
     else if ((m = s.match(/^During (?:each opponent's turn|opponents' turns), (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^While being challenged, (.*)$/i))) { cond = { beingChallenged: true }; rest = m[1]; }
     else if ((m = s.match(/^(?:While|If) (.+?), ((?:this character|he|she|it) (?:gets?|gains?) (?!.*(?:this turn|until)).*)$/i)) || (m = s.match(/^While (.+?), (.*)$/i))) {
@@ -294,6 +297,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
     else if ((m = rest.match(/^Your (other )?(exerted )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[3])) { rest = `${m[5]} ${m[6]}`; subject = 'trait'; var staticTrait = m[3].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[4] ? +m[4] : null; var staticExerted = !!m[2]; }
+    else if (typeof sameLoc !== 'undefined' && (m = rest.match(/^characters (.*)$/i))) { rest = m[1]; subject = 'sameLoc'; }
     else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;

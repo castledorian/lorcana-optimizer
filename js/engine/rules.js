@@ -888,6 +888,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.oppLoreAtMost != null && s.p[opp(who)].lore > cond.oppLoreAtMost) return false;
     if (cond.oppReadyAtLeast != null && s.p[opp(who)].play.filter(i => isCharacter(i) && !i.exerted).length < cond.oppReadyAtLeast) return false;
     if (cond.charHere && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id))) return false;
+    if (cond.oneHere && !(inst && pl.play.filter(i => isCharacter(i) && i.at === inst.id).length === 1)) return false;
     if (cond.atLocation && !(inst && inst.at != null)) return false;
     if (cond.handAtLeast != null && pl.hand.length < cond.handAtLeast) return false;
     if (cond.handAtMost != null && pl.hand.length > cond.handAtMost) return false;
@@ -949,6 +950,7 @@ export function refreshStatics(s) {
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'oppDamaged' ? s.p[opp(who)].play.filter(i => isCharacter(i) && i.damage > 0)
                     : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTrI(i, tr))))
+                    : st.scope === 'sameLoc' ? pl.play.filter(i => isCharacter(i) && src.at != null && i.at === src.at)
                     : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)

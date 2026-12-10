@@ -1858,3 +1858,20 @@ test('lot 84 : classifications accordées (Chief Bogo, Thunderquack)', () => {
     const cond = C('Fan', { fullText: 'Whenever this character quests, if you have another Detective character in play, gain 1 lore.' });
     assert.equal(cond.complete, true, JSON.stringify(cond.unparsed));
 });
+
+test('lot 85 : statiques de lieu (Andy\'s Room), personnages au même lieu, Gopher', () => {
+    const andy = toEngineCard({ fullName: 'Andy', name: 'Andy', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1, fullText: 'While you have only 1 character here, they get +2 ⛉ and +1 ◊.' });
+    assert.equal(andy.complete, true, JSON.stringify(andy.unparsed));
+    const carl = C('Carl', { fullText: 'While this character is at a location, all characters at that location get +1 ◊ and gain Evasive.' });
+    assert.equal(carl.complete, true, JSON.stringify(carl.unparsed));
+    const gopher = C('Gopher', { fullText: "During an opponent's turn, while this character is exerted, your other Hunny characters gain Resist +1." });
+    assert.equal(gopher.complete, true, JSON.stringify(gopher.unparsed));
+    const s = game(); const loc = put(s, 0, andy); const a = put(s, 0, C('A')); const b = put(s, 0, C('B'));
+    a.at = loc.id; refreshStatics(s);
+    assert.equal(a.st.willpower, 2); assert.equal(a.st.lore, 1);
+    b.at = loc.id; refreshStatics(s);
+    assert.ok(!a.st || !a.st.willpower);
+    const s2 = game(); const l2 = put(s2, 0, toEngineCard({ fullName: 'L', name: 'L', type: 'Location', cost: 1, willpower: 5, lore: 1, moveCost: 1 }));
+    const c = put(s2, 0, carl); const d = put(s2, 0, C('D')); c.at = l2.id; d.at = l2.id; refreshStatics(s2);
+    assert.ok(d.st.kw.evasive); assert.equal(d.st.lore, 1);
+});
