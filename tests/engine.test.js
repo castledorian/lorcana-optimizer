@@ -2852,3 +2852,17 @@ test('lot 151 : Motunui, Institute of Technology, Island of Nomanisan', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(s.p[0].inkwell.length, before + 1);
 });
+
+test('lot 152 : Graveyard of Christmas Future, Bitterwood, Vine Entrance (événements de déplacement)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Graveyard of Christmas Future - Lonely Resting Place', 'The Bitterwood - Underground Forest', 'Vine Entrance - Ominous Passageway']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 10);
+    const loc = put(s, 0, get('Graveyard of Christmas Future - Lonely Resting Place'));
+    const ch = put(s, 0, C('Voyageur')); ch.dry = true;
+    s.p[0].deck = [C('a'), C('b')];
+    const mv = legalActions(s).find(x => x.t === 'move' && x.id === ch.id && x.loc === loc.id);
+    assert.ok(mv, 'déplacement possible');
+    applyAction(s, mv);
+    assert.equal(loc.under, 1);
+});

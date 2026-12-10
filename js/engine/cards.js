@@ -376,6 +376,7 @@ function parseStatic(s) {
 function parseEvent(s) {
     let text = s, once = false, myTurn = false, m;
     if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; myTurn = true; text = m[1]; }
+    if ((m = text.match(/^The first time (.+?) each turn,\s*(.*)$/i))) { once = true; text = `Whenever ${m[1]}, ${m[2]}`; }   // « première fois par tour » (une fois par tour)
     if ((m = text.match(/^During your turn,\s*(.*)$/i))) { myTurn = true; text = m[1]; }
     let oppTurn = false;
     if ((m = text.match(/^During (?:an opponent's|each opponent's|opponents') turns?,\s*(.*)$/i))) { oppTurn = true; text = m[1]; }
@@ -402,6 +403,8 @@ function parseEvent(s) {
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
         return { trigger: 'cardPlayed', filter: { other: /^another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase(), ...(pl[4] ? { minStr: +pl[4] } : {}) }, once, myTurn, oppTurn, body };
     }
+    { const mv = phrase.match(/^(?:an? (\w+) character moves here|you move a character(?: with (\d+) ¤ or more)? here)$/i);
+      if (mv && !/^a$/i.test(mv[1] || '')) return { trigger: 'charMoved', filter: { here: true, ...(mv[1] ? { trait: mv[1].toLowerCase() } : {}), ...(mv[2] ? { minStr: +mv[2] } : {}) }, once, myTurn, oppTurn, body }; }
     const hq = phrase.match(/^an? (\w+) character quests while here$/i);
     if (hq && !/^a$/i.test(hq[1])) return { trigger: 'allyQuest', filter: { here: true, trait: hq[1].toLowerCase() }, once, myTurn, oppTurn, body };
     if (/^a character is banished while here$/i.test(phrase)) return { trigger: 'charBanished', filter: { here: true, side: 'any' }, once, myTurn, oppTurn, body };
@@ -752,6 +755,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^(?:you may )?put all cards from under this location into your hand\.? if you do, banish this location\.?$/i.test(body)) return [{ op: 'underToHandBanishSelf' }];
     if (/^(?:you may )?put that card into your inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'inkSubj' }];
     if (/^put this character facedown under one of your characters or locations with boost\.?$/i.test(body)) return [{ op: 'selfUnderBoost' }];
     if (/^reveal a number of cards from the top of your deck equal to the number of cards under (?:him|her|it|this character)\.? put all revealed character cards into your hand\.? put the rest on the bottom of your deck in any order\.?$/i.test(body)) return [{ op: 'dig', n: 0, nFromUnder: true, take: [{ kind: 'character', max: 99 }], rest: 'bottom' }];
@@ -965,7 +969,7 @@ function parseOps(body) {
         else if ((m = p.match(/^remove up to (\d+) damage total from any number of your characters$/i))) ops.push({ op: 'healSpread', n: +m[1] });
         else if (/^each opponent plays with the top card of their deck faceup$/i.test(p)) ops.push({ op: 'noop' });
         else if (/^(?:chosen player|you) draws? a card for each different ink type of characters you have in play$/i.test(p)) ops.push({ op: 'drawPerInk' });
-        else if ((m = p.match(/^put the top card of your deck (?:facedown )?under (one of your characters or locations with Boost|him|her|it|this character|them)(?: facedown)?$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]), subj: /them/i.test(m[1]) });
+        else if ((m = p.match(/^put the top card of your deck (?:facedown )?under (one of your characters or locations with Boost|him|her|it|this character|this location|them)(?: facedown)?$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]), subj: /them/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^put (\d+) damage counters? on each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
