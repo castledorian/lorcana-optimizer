@@ -3635,3 +3635,17 @@ test('lot 186 : Chief Tui - Weaving a Tale', () => {
     assert.equal(s.p[0].deck[0].name, 'Bon');
     assert.equal(s.p[0].deck[1].name, 'Cher');
 });
+
+test('lot 187 : Bobby Zimuruski donne une capacité aux objets nommés', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const bob = toEngineCard(en.cards.find(x => x.fullName === 'Bobby Zimuruski - Soundboard Whiz'));
+    assert.equal(bob.complete, true);
+    const s = game(); put(s, 0, bob);
+    const tower = put(s, 0, C('Leaning Tower of Cheese-a', { type: 'Item', cost: 1 })); tower.dry = true;
+    ink(s, 0, 3); refreshStatics(s);
+    const acts = legalActions(s).filter(a => a.t === 'activate');
+    assert.ok(acts.length >= 1);
+    const before = s.p[0].drops || 0;
+    applyAction(s, acts[0]);
+    assert.equal((s.p[0].drops || 0), before + 1);
+});

@@ -346,6 +346,7 @@ function parseStatic(s) {
     else if (/^All characters lose Rush and can't gain Rush$/i.test(rest)) { return { cond, scope: 'everyone', kw: {}, noRush: true }; }
     else if (/^Your characters' ¤ can't be reduced below their printed value$/i.test(rest)) { return { cond, scope: 'all', kw: {}, floorStr: true }; }
     else if ((m = rest.match(/^Your characters not named (.+?) can't ready at the start of your turn$/i))) { return { cond, scope: 'allNotNamed', notNamed: m[1], kw: {}, cant: { ready: true } }; }
+    else if ((m = rest.match(/^Your items named (.+?) (gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'namedItems'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged|can't be dealt damage unless they're being challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
     else if ((m = rest.match(/^Your (other )?(exerted )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[3])) { rest = `${m[5]} ${m[6]}`; subject = 'trait'; var staticTrait = m[3].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[4] ? +m[4] : null; var staticExerted = !!m[2]; }

@@ -1556,6 +1556,7 @@ export function refreshStatics(s) {
                 if (st.whenChallenged && !(s.p[s.active].challenges > 0)) continue;
                 const targets = st.scope === 'self' ? [src]
                     : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
+                    : st.scope === 'namedItems' ? pl.play.filter(i => i.card.type === 'Item' && i.card.name === st.named)
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'oppDamaged' ? s.p[opp(who)].play.filter(i => isCharacter(i) && i.damage > 0)
                     : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTrI(i, tr))))
