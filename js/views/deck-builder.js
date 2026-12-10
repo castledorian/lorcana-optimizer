@@ -8,6 +8,7 @@ import { importDeckFromText, exportDeckToText } from '../core/deck-io.js';
 import Deck from '../core/deck.js';
 import metaStore from '../core/meta-store.js';
 import { buildCandidateDecks, toEngineCards, standings } from '../optimizer/meta-deck.js';
+import { sourceLabel } from '../core/meta-decks.js';
 import { runTournament } from '../engine/simulate.js';
 
 export function createDeckBuilderView() {
@@ -156,6 +157,7 @@ export function createDeckBuilderView() {
             <h3>Deck méta automatique</h3>
             <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Le meilleur taux de victoire donne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (toutes les cartes ne sont pas encore modélisées).</p>
             <label class="meta-option"><input type="checkbox" class="meta-modelled" checked> Uniquement des cartes dont tout le texte est modélisé (résultats fiables, decks plus simples)</label>
+            <label class="meta-option meta-real-option" hidden><input type="checkbox" class="meta-real" checked> <span class="meta-real-label"></span></label>
             <div class="meta-progress" hidden><div class="meta-progress-fill"></div></div>
             <div class="meta-status"></div>
             <div class="meta-results"></div>
@@ -177,6 +179,12 @@ export function createDeckBuilderView() {
     metaArea.addEventListener('click', e => { if (e.target === metaArea) closeMeta(); });
     metaBtn.addEventListener('click', () => {
         metaArea.hidden = false;
+        const realOption = metaArea.querySelector('.meta-real-option');
+        realOption.hidden = !metaStore.hasDecks;
+        if (metaStore.hasDecks) {
+            realOption.querySelector('.meta-real-label').textContent =
+                `Ajouter au tournoi les ${metaStore.decks.length} decks méta réels (${sourceLabel(metaStore.decksInfo)}) : les decks construits les affrontent, et leur classement simulé se compare à leur taux de victoire réel`;
+        }
         if (!store.cardDB || !store.cardDB.ready) metaStatus.textContent = 'Base de cartes en cours de chargement…';
     });
     const loadMetaDeck = index => {
@@ -205,7 +213,10 @@ export function createDeckBuilderView() {
             await store.cardDB.ensureEnglish();
             metaDecks = buildCandidateDecks(store.cardDB.englishCards(), getWinrate, { onlyModelled: metaArea.querySelector('.meta-modelled').checked });
             const FR_INK = { Amber: 'Ambre', Amethyst: 'Améthyste', Emerald: 'Émeraude', Ruby: 'Rubis', Sapphire: 'Saphir', Steel: 'Acier' };
-            const names = metaDecks.map(d => d.inks.map(i => FR_INK[i] || i).join(' / '));
+            if (metaStore.hasDecks && metaArea.querySelector('.meta-real').checked) {
+                metaDecks = metaDecks.concat(metaStore.decks.map(d => ({ inks: d.colors, entries: d.entries, real: d })));
+            }
+            const names = metaDecks.map(d => d.real ? `Méta : ${d.real.archetype}` : d.inks.map(i => FR_INK[i] || i).join(' / '));
             const decks = metaDecks.map(d => toEngineCards(d, store.cardDB));
             metaStatus.textContent = 'Tournoi en cours…';
             const { wins, games } = await runTournament(decks, {
@@ -214,8 +225,11 @@ export function createDeckBuilderView() {
             });
             const ranking = standings(names, wins, games);
             metaStatus.textContent = `${ranking[0].games} parties pour le meilleur deck. Écart de quelques points = simple hasard : seuls les grands écarts comptent.`;
-            metaResults.innerHTML = `<table class="meta-table"><thead><tr><th>#</th><th>Encres</th><th>Victoires</th><th></th></tr></thead><tbody>${
-                ranking.map((r, i) => `<tr><td>${i + 1}</td><td>${r.name}</td><td>${Math.round(r.winrate * 100)} %</td><td><button type="button" class="clear-filters-btn" data-load="${r.index}">Charger</button></td></tr>`).join('')
+            const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const hasReal = metaDecks.some(d => d.real);
+            const realWr = d => d.real && d.real.winrate != null ? `${d.real.winrate} %` : '';
+            metaResults.innerHTML = `<table class="meta-table"><thead><tr><th>#</th><th>Deck</th><th>Victoires (simulées)</th>${hasReal ? '<th>Réel</th>' : ''}<th></th></tr></thead><tbody>${
+                ranking.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${Math.round(r.winrate * 100)} %</td>${hasReal ? `<td>${realWr(metaDecks[r.index])}</td>` : ''}<td><button type="button" class="clear-filters-btn" data-load="${r.index}">Charger</button></td></tr>`).join('')
             }</tbody></table>`;
         } catch (err) {
             console.error(err);

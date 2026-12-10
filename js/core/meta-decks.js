@@ -70,3 +70,37 @@ export async function importMetaDecks(text, cardDB) {
 
 /** Problèmes qui empêchent l'enregistrement (une carte corrigée est seulement signalée). */
 export const isBlocking = p => p.kind === 'inconnue' || p.kind === 'ambiguë' || /contient \d+ cartes/.test(p.detail);
+
+/** Part de cartes communes entre deux listes { fullName, quantity } (0 à 1, sur 60). */
+export function deckSimilarity(a, b) {
+    const qty = new Map(b.map(e => [e.fullName, e.quantity]));
+    const shared = a.reduce((s, e) => s + Math.min(e.quantity, qty.get(e.fullName) || 0), 0);
+    const size = Math.max(60, a.reduce((s, e) => s + e.quantity, 0), b.reduce((s, e) => s + e.quantity, 0));
+    return shared / size;
+}
+
+/**
+ * Decks méta les plus proches d'une liste (noms anglais), du plus proche au moins proche,
+ * avec les cartes de la liste méta qui manquent et celles en trop.
+ */
+export function closestMetaDecks(entries, metaDecks, count = 3) {
+    return metaDecks
+        .map(meta => {
+            const mine = new Map(entries.map(e => [e.fullName, e.quantity]));
+            const theirs = new Map(meta.entries.map(e => [e.fullName, e.quantity]));
+            const missing = meta.entries.filter(e => (mine.get(e.fullName) || 0) < e.quantity)
+                .map(e => ({ fullName: e.fullName, quantity: e.quantity - (mine.get(e.fullName) || 0) }));
+            const extra = entries.filter(e => (theirs.get(e.fullName) || 0) < e.quantity)
+                .map(e => ({ fullName: e.fullName, quantity: e.quantity - (theirs.get(e.fullName) || 0) }));
+            return { deck: meta, similarity: deckSimilarity(entries, meta.entries), missing, extra };
+        })
+        .sort((x, y) => y.similarity - x.similarity)
+        .slice(0, count);
+}
+
+/** « duels.ink · Infinity BO1 · collecté le 10/12/2026 » */
+export function sourceLabel(info) {
+    if (!info) return '';
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(info.collected || '') ? info.collected.split('-').reverse().join('/') : info.collected;
+    return [info.source, info.format, date && `collecté le ${date}`].filter(Boolean).join(' · ');
+}
