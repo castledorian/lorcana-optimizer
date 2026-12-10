@@ -220,7 +220,7 @@ const hasTr = (c, w) => (c.traits || []).includes(w) || (c.color || '').split('-
 export const willpowerOf = inst => inst.card.willpower + (inst.st?.willpower || 0) + (inst.tmp?.willpower || 0) + (inst.ext?.willpower || 0);
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
 
-const singVal = i => (i.card.singer ?? ((i.st?.singer || 0) > i.card.cost ? i.st.singer : i.card.cost)) + (i.st?.singBonus || 0);
+const singVal = i => (i.card.singer ?? ((i.st?.singer || 0) > i.card.cost ? i.st.singer : i.card.cost)) + (i.st?.singBonus || 0) + (i.tmp?.singBonus || 0);
 export const isCharacter = i => i.card.type === 'Character';
 export const isLocation = i => i.card.type === 'Location';
 
@@ -1187,6 +1187,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (op.op === 'buff') {
                         if (op.ccr) cur.ccr = { trait: null };
                         if (op.noChDmg) cur.noChDmg = true;
+                        if (op.singBonus) cur.singBonus = (cur.singBonus || 0) + op.singBonus;
                         if (op.gainLoreEqual) addLore(s, who, loreOf(t));
                         if (op.strengthFrom === 'selfWillpower' && self) cur.strength = (cur.strength || 0) + willpowerOf(self);
                         if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);

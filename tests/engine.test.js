@@ -3214,3 +3214,25 @@ test('lot 174 : Scrooge McDuck - Ebenezer Scrooge', () => {
     applyAction(s2, legalActions(s2).find(a => a.t === 'quest'));
     assert.equal(s2.p[0].hand.length, 0);
 });
+
+test('lot 175 : Ancestral Guitar et Mamá Imelda\'s Blessing', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const gt = toEngineCard(en.cards.find(x => x.fullName === 'Ancestral Guitar'));
+    const bl = toEngineCard(en.cards.find(x => x.fullName === 'Mamá Imelda\'s Blessing'));
+    assert.equal(gt.complete, true); assert.equal(bl.complete, true);
+    // Guitare : un personnage de coût 1 peut chanter une chanson de coût 3
+    const s = game(); ink(s, 0, 3);
+    put(s, 0, gt); const singer = put(s, 0, C('Petit', { cost: 1 })); singer.dry = true;
+    const song = C('Chant', { type: 'Action', cost: 3, subtypes: ['Song'], fullText: 'Gain 1 lore.' }); song.isSong = true;
+    s.p[0].hand = [song];
+    assert.equal(legalActions(s).some(a => a.t === 'sing'), false);
+    applyAction(s, legalActions(s).find(a => a.t === 'activate'));
+    assert.equal(legalActions(s).some(a => a.t === 'sing'), true);
+    // Bénédiction : -1 ¤ et ne peut plus chanter
+    const s2 = game(); ink(s2, 0, 3);
+    put(s2, 0, bl);
+    const v = put(s2, 1, C('Cible', { cost: 1, strength: 3 }));
+    applyAction(s2, legalActions(s2).find(a => a.t === 'activate'));
+    assert.equal(strengthOf(v), 2);
+    assert.equal(cant(v, 'sing'), true);
+});
