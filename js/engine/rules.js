@@ -409,7 +409,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'lorePerRemoved': addLore(s, who, s.removed || 0); break;
             case 'drops': {
                 const sides = op.both ? [0, 1] : [who];
-                for (const sd of sides) { s.p[sd].drops = (s.p[sd].drops || 0) + op.n; s.p[sd].dropsGot = (s.p[sd].dropsGot || 0) + op.n; }
+                for (const sd of sides) gainDrops(s, sd, op.n);
                 break;
             }
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
@@ -654,8 +654,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const o = s.p[opp(who)];
                 const cheap = !o.hand.length || Math.max(...o.hand.map(c => c.cost)) <= 2;
                 if (cheap && o.hand.length) { const best = o.hand.reduce((a, b) => (b.cost + b.lore > a.cost + a.lore ? b : a)); o.hand.splice(o.hand.indexOf(best), 1); o.discard.push(best); }
-                if (cheap) { o.drops = (o.drops || 0) + 2; o.dropsGot = (o.dropsGot || 0) + 2; }
-                else { draw(s, who, 1); const pl = s.p[who]; pl.drops = (pl.drops || 0) + 2; pl.dropsGot = (pl.dropsGot || 0) + 2; }
+                if (cheap) gainDrops(s, opp(who), 2);
+                else { draw(s, who, 1); gainDrops(s, who, 2); }
                 break;
             }
             case 'questRecycle': {   // Anna : lore = ◊ du meilleur personnage de la défausse, qui part sous le paquet
@@ -885,7 +885,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'ccrLastIfTrait': if (lastTarget && hasTrI(lastTarget.inst, op.trait)) { const cur = lastTarget.inst.tmp || (lastTarget.inst.tmp = {}); cur.ccr = { trait: null }; } break;
             case 'oppDiscardOrDrop': {   // Shere Khan : l'adversaire défausse s'il a une carte (choix qui minimise sa perte), sinon j'obtiens 1 ink drop
                 if (s.p[opp(who)].hand.length) runOps(s, who, [{ op: 'oppDiscard', n: 1 }], null, null);
-                else { s.p[who].drops = (s.p[who].drops || 0) + 1; s.p[who].dropsGot = (s.p[who].dropsGot || 0) + 1; }
+                else gainDrops(s, who, 1);
                 break;
             }
             case 'moveEachDamageToOpp': {   // Morgana Macawber : 1 dégât de chaque autre personnage vers un adverse (celui qu'on peut achever)
@@ -1611,6 +1611,15 @@ export function refreshStatics(s) {
 }
 
 /** Événement vu par toutes les cartes de `who` en jeu (« Whenever one of your characters quests… »). */
+/** Donne n ink drops ; SUPERCHARGE (Baymax) : la carte du dessus du paquet va plutôt dans la réserve d'encre, face cachée et épuisée. */
+function gainDrops(s, who, n) {
+    const pl = s.p[who];
+    for (let k = 0; k < n; k++) {
+        if (pl.play.some(i => i.card.supercharge) && pl.deck.length) { pl.inkwell.push({ card: pl.deck.shift(), ready: false }); fireEvent(s, who, 'inkAdded', null); }
+        else { pl.drops = (pl.drops || 0) + 1; pl.dropsGot = (pl.dropsGot || 0) + 1; }
+    }
+}
+
 function fireEvent(s, who, name, subject = null, subjSide = who) {
     for (const fx of s.p[who].fx || []) if (fx.trigger === name) { s.evSubject = subject; runOps(s, who, fx.ops, null, null); s.evSubject = null; }   // « For the rest of this turn, whenever … »
     for (const src of s.p[who].play.slice()) {
@@ -1800,6 +1809,10 @@ export function legalActions(s) {
         if (c.type === 'Character' && c.altShift && pl.discard.filter(d => d.type === 'Character').length >= c.altShift.n) {
             const [n1, n2] = String(c.name).split(' & ');
             for (const base of pl.play) if (isCharacter(base) && (base.card.name === n1 || base.card.name === n2)) actions.push({ t: 'shift', h, on: base.id, alt: true });   // Maleficent & Diablo
+        }
+        if (c.type === 'Character' && c.shiftDrops && (pl.drops || 0) >= c.shiftDrops) {
+            const seenD = new Set();
+            for (const base of pl.play) if (isCharacter(base) && base.card.name === c.name) { const k = `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`; if (!seenD.has(k)) { seenD.add(k); actions.push({ t: 'shift', h, on: base.id, drops: true }); } }   // Baymax : Shift = retirer 2 ink drops
         }
         // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
         if (c.type === 'Character' && c.shift != null && scost(s, c) - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) - (pl.shiftNext || 0) <= ink) {
@@ -1991,7 +2004,8 @@ function applyActionInner(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
             const base = findInst(s, who, a.on);
-            if (a.alt) { for (let k = 0; k < c.altShift.n; k++) { const j = pl.discard.findIndex(d => d.type === 'Character'); if (j >= 0) pl.deck.push(pl.discard.splice(j, 1)[0]); } }
+            if (a.drops) { pl.drops -= c.shiftDrops; pl.dropsUsed = (pl.dropsUsed || 0) + c.shiftDrops; fireEvent(s, who, 'dropRemoved', null); }
+            else             if (a.alt) { for (let k = 0; k < c.altShift.n; k++) { const j = pl.discard.findIndex(d => d.type === 'Character'); if (j >= 0) pl.deck.push(pl.discard.splice(j, 1)[0]); } }
             else { payInk(pl, Math.max(0, scost(s, c) - (base?.card.shiftDisc || 0) - (pl.shiftNext || 0))); pl.shiftNext = 0; }
             if (base) {
                 const base2 = a.on2 != null ? findInst(s, who, a.on2) : null;
