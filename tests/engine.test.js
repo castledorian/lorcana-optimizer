@@ -2212,3 +2212,19 @@ test('lot 111 : soin réparti avec gain de lore (I’m Never Not by Your Side), 
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(a.damage + b.damage, 1); assert.equal(s.p[0].lore, 4);
 });
+
+test('lot 112 : 3e action jouée, lieux +⛉ par classification, 4 items nommés, lieu avec Evasive ici', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Belle - Exceptional Writer', 'Hyperia City Express', 'Leaning Tower of Cheese-a', 'Game Preserve - Protected Land']) assert.equal(get(n).complete, true, n);
+    // 3e action : +3 lore
+    const s = game(); ink(s, 0, 10); put(s, 0, get('Belle - Exceptional Writer'));
+    const act = () => C('Act' + Math.random(), { type: 'Action', cost: 0, fullText: 'Gain 0 lore.' });
+    s.p[0].hand = [act(), act(), act()];
+    for (let k = 0; k < 3; k++) applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].lore, 3);
+    // 4 items nommés : Ward aux items
+    const s2 = game(); const lt = get('Leaning Tower of Cheese-a');
+    const i1 = put(s2, 0, lt); put(s2, 0, lt); put(s2, 0, lt); refreshStatics(s2); assert.ok(!kw(i1, 'ward'));
+    put(s2, 0, lt); refreshStatics(s2); assert.ok(kw(i1, 'ward'));
+});
