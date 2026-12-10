@@ -1725,3 +1725,19 @@ test('lot 75 : déplacements gratuits (Voyage, Touch the Sky, Moana)', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
     assert.equal([a, b, c].filter(i => i.at === loc.id).length, 2);
 });
+
+test('lot 76 : Mor\'du, Max Goof (défausse puis pioche), Hiro (payer pour donner Evasive)', () => {
+    const md = C('Mor\'du', { fullText: "When you play this character, exert all your characters not named Mor'du.\nYour characters not named Mor'du can't ready at the start of your turn." });
+    assert.equal(md.complete, true, JSON.stringify(md.unparsed));
+    const mg = C('Max', { fullText: 'When you play this character, you may choose and discard a song card. If you do, draw 2 cards.' });
+    assert.equal(mg.complete, true, JSON.stringify(mg.unparsed));
+    const hi = C('Hiro', { fullText: 'When you play this character, you may pay 1 ⬡ to give chosen character of yours Evasive until the start of your next turn.' });
+    assert.equal(hi.complete, true, JSON.stringify(hi.unparsed));
+    const s = game(); ink(s, 0, 5);
+    const a = put(s, 0, C('Ami'));
+    s.p[0].hand = [md];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.ok(a.exerted);
+    refreshStatics(s);
+    assert.ok(a.st && a.st.cant && a.st.cant.ready);
+});
