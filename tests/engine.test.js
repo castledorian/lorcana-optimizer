@@ -2091,3 +2091,14 @@ test('lot 102 : capacités activées accordées par une statique (Dumbo, Great I
     applyAction(s, act);
     assert.equal(s.p[0].hand.length, 1); assert.equal(s.p[0].lore, 1);
 });
+
+test('lot 103 : Megara – Secret Keeper (déclencheur accordé tant qu\'une carte est dessous)', () => {
+    const m = C('Megara', { lore: 1, strength: 1, willpower: 3, fullText: "While there's a card under this character, she gets +1 ◊ and gains “Whenever this character is challenged, each opponent chooses and discards a card.”" });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const s = game(); const i = put(s, 0, m); i.exerted = true; i.under = 1; i.underCards = [C('x')];
+    refreshStatics(s); assert.equal(loreOf(i), 2);
+    const att = put(s, 1, C('Att', { strength: 1, willpower: 5 })); att.dry = true; s.active = 1;
+    s.p[1].hand = [C('Carte')];
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id));
+    assert.equal(s.p[1].hand.length, 0);
+});

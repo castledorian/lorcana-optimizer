@@ -980,6 +980,7 @@ export function refreshStatics(s) {
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
+                    if (st.grantEffects) cur.effects = (cur.effects || []).concat(st.grantEffects);
                     if (st.grantAbilities) cur.abilities = (cur.abilities || []).concat(st.grantAbilities);
                     if (st.singBonus) cur.singBonus = (cur.singBonus || 0) + st.singBonus;
                     if (st.grantTraits) cur.traits = (cur.traits || []).concat(st.grantTraits);
@@ -1030,7 +1031,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
 }
 
 function triggerEffects(s, who, card, trigger, targetId, inst = null) {
-    for (const e of card.effects) {
+    for (const e of inst?.st?.effects ? card.effects.concat(inst.st.effects) : card.effects) {
         if (e.trigger !== trigger) continue;
         if (trigger === 'banished' && inst?.bouncing && !e.leaves) continue;   // renvoyée en main : pas « bannie »
         if (e.myTurn && s.active !== who) continue;
