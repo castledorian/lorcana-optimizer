@@ -945,6 +945,7 @@ function parseOps(body) {
         else if (/^(?:you )?gain 1 lore for each 1 damage removed(?: this way)?$/i.test(p)) ops.push({ op: 'lorePerRemoved' });
         else if (/^draw a card for each 1 damage removed this way$/i.test(p)) ops.push({ op: 'drawPerRemoved' });
         else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
+        else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next character you shift this turn$/i))) ops.push({ op: 'discountShift', n: +m[1] });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (?:([A-Z][\w']*(?: or [A-Z][\w']*)*) character|character named (.+?)) you play this turn$/))) ops.push({ op: 'discountNext', n: +m[1], kind: 'character', traits: m[2] ? m[2].toLowerCase().split(' or ') : null, named: m[3] || null });
         else if ((m = p.match(/^choose and discard (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) });
