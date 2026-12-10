@@ -2762,3 +2762,17 @@ test('lot 145 : Rapunzel - Escaping the Tower, Goliath - Transformed Warrior', (
     assert.ok(kw(r, 'evasive'));
     assert.equal(s.p[0].hand.length, 0);
 });
+
+test('lot 146 : Quackerjack - Loony Toymaker', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const qj = toEngineCard(en.cards.find(x => x.fullName === 'Quackerjack - Loony Toymaker'));
+    assert.equal(qj.complete, true);
+    const s = game(); ink(s, 0, 10);
+    const foe = put(s, 1, C('Cible', { willpower: 9 }));
+    const item = () => toEngineCard({ fullName: 'Obj', name: 'Obj', type: 'Item', cost: 1, fullText: '' });
+    s.p[0].deck = [item(), item(), C('x'), C('y'), C('reste')];
+    s.p[0].hand = [qj];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(foe.damage, 2);
+    assert.equal(s.p[0].deck.length, 1);
+});
