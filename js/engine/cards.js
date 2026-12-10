@@ -18,7 +18,7 @@ function stripReminders(text) {
     return String(text || '').replace(/\([^)]*\)/g, ' ');
 }
 
-const KEYWORD_LINE = /^(?:(?:evasive|rush|bodyguard|ward|reckless|vanish|support|resist \+?\d+|challenger \+?\d+|singer \d+|shift \d+(?:\s*⬡)?|boost \d+(?:\s*⬡)?)(?:\s*,\s*)?)+\.?$/i;
+const KEYWORD_LINE = /^(?:(?:alert|evasive|rush|bodyguard|ward|reckless|vanish|support|resist \+?\d+|challenger \+?\d+|singer \d+|shift \d+(?:\s*⬡)?|boost \d+(?:\s*⬡)?)(?:\s*,\s*)?)+\.?$/i;
 
 /**
  * Découpe le texte d'une carte : les lignes de mots-clés sont isolées, le reste
@@ -61,7 +61,7 @@ function sentences(text) {
     return merged;
 }
 
-const KEYWORD_ONLY = /^(evasive|rush|bodyguard|ward|reckless|vanish|support)\.?$/i;
+const KEYWORD_ONLY = /^(alert|evasive|rush|bodyguard|ward|reckless|vanish|support)\.?$/i;
 
 /**
  * Reconnaît les effets simples. Retourne { effects, unparsed } où chaque effet est
@@ -166,6 +166,7 @@ export function toEngineCard(raw) {
         ward: !!keywords.ward,
         reckless: !!keywords.reckless,
         vanish: !!keywords.vanish,
+        alert: !!keywords.alert,
         support: !!keywords.support,
         resist: keywords.resist,
         challenger: keywords.challenger,

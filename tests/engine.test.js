@@ -343,3 +343,10 @@ test('mélange : chaque carte a autant de chances d\'être à chaque position (k
     // 25 degrés de liberté : seuil à 0,1 % ≈ 52,6
     assert.ok(chi < 52.6, `khi-deux = ${chi.toFixed(1)}`);
 });
+
+test('Alert : peut défier un personnage Evasive', () => {
+    const s = game();
+    put(s, 0, toEngineCard({ fullName: 'Veilleur', name: 'Veilleur', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'Alert (This character can challenge as if they had Evasive.)' }));
+    put(s, 1, toEngineCard({ fullName: 'Ev', name: 'Ev', type: 'Character', cost: 2, strength: 1, willpower: 2, lore: 1, fullText: 'Evasive' }), { exerted: true });
+    assert.equal(acts(s, 'challenge').length, 1);
+});
