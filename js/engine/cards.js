@@ -25,7 +25,7 @@ const KEYWORD_LINE = /^(?:(?:alert|evasive|rush|bodyguard|ward|reckless|vanish|s
  * (retours à la ligne de mise en page) est recollé puis découpé en phrases.
  */
 function sentences(text) {
-    text = String(text).replace(/\s*\.\.\.AND BEYOND!/g, '');   // nom de capacité de Woody & Buzz
+    text = typeof text === 'string' ? text.replace(/\s*\.\.\.AND BEYOND!/g, '') : text;   // nom de capacité de Woody & Buzz
     const out = [];
     let buffer = [];
     const flush = () => {
