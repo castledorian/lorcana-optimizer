@@ -134,6 +134,9 @@ export function parseEffects(card) {
         const triggers = [];
         let body = s;
         let ev = null, eventMeta = null;
+        let preCond = null;
+        if ((m = s.match(/^During (?:an opponent's|each opponent's) turn, ((?:when|whenever) .*)$/i)) && !/^(?:when|whenever) one of your/i.test(m[1])) { preCond = { oppTurn: true }; s = m[1]; body = s; }
+        else if ((m = s.match(/^During your turn, ((?:when|whenever) this (?:character|item|location) .*)$/i)) && !parseEvent(s)) { preCond = { myTurn: true }; s = m[1]; body = s; }
         if (card.type === 'Action') triggers.push('play');
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
@@ -150,11 +153,12 @@ export function parseEffects(card) {
         else if (card.type !== 'Action') { unparsed.push(raw); continue; }
 
         // Condition « if … , … » puis choix facultatif « you may » (on suppose qu'un effet utile est toujours accepté)
-        let cond = null;
+        let cond = preCond;
         const cm = body.match(/^if (.+?),\s*(.*)$/i);
         if (cm) {
-            cond = parseCond(cm[1]);
-            if (!cond) { unparsed.push(raw); continue; }
+            const c2 = parseCond(cm[1]);
+            if (!c2) { unparsed.push(raw); continue; }
+            cond = { ...(preCond || {}), ...c2 };
             body = cm[2];
         }
         body = body.replace(/^you may\s+/i, '');
@@ -169,7 +173,7 @@ export function parseEffects(card) {
         let ops = parseOps(body);
         if (ops && payCost != null) ops = [{ op: 'payThen', cost: payCost, ops }];
         if (cond?.underAtLeast) keywords.usesUnder = true;
-        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn } : {}), ops });
+        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn } : {}), ops });
         else unparsed.push(raw);
     }
     return { effects, unparsed, keywords, statics, abilities };
@@ -223,6 +227,8 @@ function parseEvent(s) {
     let text = s, once = false, myTurn = false, m;
     if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; text = m[1]; }
     if ((m = text.match(/^During your turn,\s*(.*)$/i))) { myTurn = true; text = m[1]; }
+    let oppTurn = false;
+    if ((m = text.match(/^During (?:an opponent's|each opponent's|opponents') turns?,\s*(.*)$/i))) { oppTurn = true; text = m[1]; }
     if (!(m = text.match(/^(?:When|Whenever) (.+?)[,:]\s*(.*)$/i))) return null;
     const phrase = m[1], body = m[2];
     const who = '^one of your (other )?(?:(\\w+) )?characters? ';
@@ -236,14 +242,14 @@ function parseEvent(s) {
         const k = phrase.match(re);
         if (!k) continue;
         const trait = k[2] && !/^(of|your)$/i.test(k[2]) ? k[2].toLowerCase() : null;
-        return { trigger, filter: { other: !!k[1], trait }, once, myTurn, body };
+        return { trigger, filter: { other: !!k[1], trait }, once, myTurn, oppTurn, body };
     }
     const pl = phrase.match(/^you play (another |an? )(?:(\w+) )?(character|item|location)$/i);
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
-        return { trigger: 'cardPlayed', filter: { other: /another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, body };
+        return { trigger: 'cardPlayed', filter: { other: /another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, oppTurn, body };
     }
-    if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, body };
-    if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, body };
+    if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, oppTurn, body };
+    if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, oppTurn, body };
     return null;
 }
 
@@ -277,6 +283,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more items in play$/i))) return { itemsAtLeast: +m[1] };
     if (/^a character of yours quested this turn$/i.test(t)) return { questedThisTurn: true };
     if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
+    if ((m = t.match(/^(\d+) or more cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
     if (/^this character has no damage$/i.test(t)) return { noDamage: true };
     if (/^this character has damage$/i.test(t)) return { hasDamage: true };
@@ -385,7 +392,7 @@ const KINDS = 'character|item|action|location|song';
 
 /** « Look at the top N cards of your deck. You may reveal … and put it into your hand. Put the rest … » → op 'dig', ou null. */
 function parseDig(body) {
-    const m = body.match(/^look at the top (\d+|a|one|two|three|four|five|six|seven) cards? of your deck\.?\s*(.*)$/i);
+    const m = body.match(/^look at the top (\d+|a|one|two|three|four|five|six|seven) cards? of your deck[.,]?\s*(?:then\s+)?(.*)$/i);
     if (!m) return null;
     const n = num(m[1].toLowerCase()) || 1;
     let tail = m[2].trim().replace(/\.$/, '');
@@ -393,6 +400,7 @@ function parseDig(body) {
     // Le reste : fond du deck, défausse, encrier
     if (/\s*put the rest on the bottom of your deck in any order$/i.test(tail)) tail = tail.replace(/\.?\s*put the rest on the bottom of your deck in any order$/i, '');
     else if (/\s*put the rest into your discard$/i.test(tail)) { rest = 'discard'; tail = tail.replace(/\.?\s*put the rest into your discard$/i, ''); }
+    else if (/^put one into your hand and the rest on the bottom of your deck(?: in any order)?$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
     else if (/^put one into your hand and the other on the bottom of the deck$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'bottom', must: true };
     else if (/^put one into your hand and the other into your inkwell facedown and exerted$/i.test(tail)) return { op: 'dig', n, take: [{ kind: null, max: 1 }], rest: 'inkwell', must: true };
     else if (tail === '') return null;
@@ -474,6 +482,12 @@ function parseOps(body) {
         }
         else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
         else if ((m = p.match(/^play (?:a|an) (character|item|location)(?: card)?(?: with cost (\d+) or less)?(?: from your (hand|discard))? for free$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand' });
+        else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
+        else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
+        else if ((m = p.match(/^put (\d+) damage counters? on each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
+        else if ((m = p.match(/^each player puts the top (a|one|two|three|\d+) cards? of their deck into their inkwell facedown and exerted$/i))) { ops.push({ op: 'ramp', n: num(m[1].toLowerCase()) || 1 }); ops.push({ op: 'oppRamp', n: num(m[1].toLowerCase()) || 1 }); }
+        else if ((m = p.match(/^banish this (item|character|location) to (.+)$/i))) { const inner = parseOps(m[2]); if (!inner) return null; ops.push({ op: 'banishSelf' }, ...inner); }
+        else if (/^remove all damage from this character$/i.test(p)) ops.push({ op: 'healSelf', n: 99 });
         else if ((m = p.match(/^move up to (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i)) || (m = p.match(/^move (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i))) ops.push({ op: 'moveDamage', n: +m[1] });
         else if (/^banish all opposing damaged characters$/i.test(p)) ops.push({ op: 'banishAll', side: 'opp', damaged: true });
         else if ((m = p.match(/^banish all (characters|items|locations)$/i))) ops.push({ op: 'banishAll', side: 'both', kind: m[1].toLowerCase().replace(/s$/, '') });
