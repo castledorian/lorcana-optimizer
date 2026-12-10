@@ -508,6 +508,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const ok = c => (op.kind === 'card' || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.named || c.name === op.named) && (op.maxCost == null || c.cost <= op.maxCost) && (!op.minStat || c[op.minStat.stat] >= op.minStat.n);
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
+                s.lastRecurred = cands[0] || null;
                 if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
                 break;
             }
@@ -660,6 +661,13 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'buffLastIfUnder': if (lastTarget && lastTarget.inst.under > 0) { const slot = op.duration === 'next' ? 'ext' : 'tmp'; const cur = lastTarget.inst[slot] || (lastTarget.inst[slot] = slot === 'ext' ? { until: who } : {}); cur.resist = (cur.resist || 0) + op.resist; } break;
+            case 'drawBanishedUnder': if (lastTarget && s.p[lastTarget.side] === s.p[who]) draw(s, who, lastTarget.inst.under > 0 ? op.nUnder : op.n); break;
+            case 'playRecurredIfNamed': {
+                const c = s.lastRecurred; const pl = s.p[who];
+                if (c && c.name === op.named && pl.hand.includes(c)) { pl.hand.splice(pl.hand.indexOf(c), 1); const placed = putIntoPlay(s, who, c, {}); triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }
+                break;
+            }
             case 'drawIfLastTrait': if (lastTarget && hasTrI(lastTarget.inst, op.trait)) draw(s, who, op.n); break;
             case 'drawLastLore': if (lastTarget) draw(s, who, lastTarget.inst.card.lore + (lastTarget.inst.st?.lore || 0)); break;
             case 'rampLastOwner': if (lastTarget) { const pl2 = s.p[lastTarget.side]; if (pl2.deck.length) pl2.inkwell.push({ card: pl2.deck.shift(), ready: true }); } break;
@@ -1199,11 +1207,12 @@ export function legalActions(s) {
         if (!isCharacter(inst) || inst.exerted) continue;
         const ready = inst.dry || kw(inst, 'rush');
         const sig = `${inst.card.id}|${inst.damage}|${inst.dry}|${inst.at}`;
-        if ((inst.dry || inst.card.questNow) && !kw(inst, 'reckless') && !cant(inst, 'quest') && !seenQuest.has(sig)) {
+        const payOk = !inst.card.actCost || readyInk(pl) >= inst.card.actCost;
+        if (payOk && (inst.dry || inst.card.questNow) && !kw(inst, 'reckless') && !cant(inst, 'quest') && !seenQuest.has(sig)) {
             seenQuest.add(sig);
             actions.push({ t: 'quest', id: inst.id });
         }
-        if (ready && !cant(inst, 'challenge') && !seenChallenge.has(sig)) {
+        if (payOk && ready && !cant(inst, 'challenge') && !seenChallenge.has(sig)) {
             seenChallenge.add(sig);
             const seenT = new Set();
             for (const tg of challengeTargets(s, who, inst)) {
@@ -1288,7 +1297,7 @@ export function applyAction(s, a) {
     switch (a.t) {
         case 'ink': {
             const [c] = (a.from === 'discard' ? pl.discard : pl.hand).splice(a.h, 1);
-            pl.inkwell.push({ card: c, ready: true });
+            pl.inkwell.push({ card: c, ready: !s.p[opp(who)].play.some(i => i.exerted && i.card.oppInkExerted) });
             pl.inked = true;
             fireEvent(s, who, 'inked', null);
             break;
@@ -1335,6 +1344,7 @@ export function applyAction(s, a) {
         case 'quest': {
             const inst = findInst(s, who, a.id);
             if (!inst) break;
+            if (inst.card.actCost) payInk(pl, inst.card.actCost);
             inst.exerted = true;
             addLore(s, who, loreOf(inst));
             if (kw(inst, 'support')) {
@@ -1352,6 +1362,7 @@ export function applyAction(s, a) {
             const att = findInst(s, who, a.id);
             const def = findInst(s, opp(who), a.target);
             if (!att || !def) break;
+            if (att.card.actCost) payInk(pl, att.card.actCost);
             att.exerted = true;
             s.beingChallenged = def; refreshStatics(s);   // « While being challenged, … »
             const attStr = (s.p[who].play.some(i => i.card.dmgWillpower) ? willpowerOf(att) : strengthOf(att)) + numKw(att, 'challenger');
