@@ -1546,3 +1546,13 @@ test('lot 61 : cibles « avec une carte dessous » / « avec Boost »', () => {
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
     assert.equal(a.effects[0].ops[0].target.hasUnder, true);
 });
+
+test('lot 62 : défausser ou se bannir, encrier depuis la défausse, capacité « Once during your turn » sans « may »', () => {
+    const a = C('Meeko', { fullText: 'At the end of your turn, if this character is exerted, choose and discard a card or banish him.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Willow', { fullText: 'Once during your turn, you pay 1 ⬡ less for the next character you play this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    assert.equal(b.abilities.length, 1);
+    const c = C('Jiminy', { fullText: 'Whenever you put a card under this character, you may put a card from your discard into your inkwell facedown and exerted.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});

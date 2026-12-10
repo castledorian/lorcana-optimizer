@@ -667,6 +667,20 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 }
                 break;
             }
+            case 'discardOrBanishSelf': {
+                // Choix : on défausse la carte la moins utile si on en a une, sinon on bannit
+                const pl = s.p[who];
+                if (pl.hand.length) { const w = pl.hand.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
+                else if (self) banish(s, who, self);
+                break;
+            }
+            case 'inkFromDiscard': {
+                const pl = s.p[who];
+                if (!pl.discard.length) break;
+                const c = pl.discard.slice().sort((a, b) => (a.cost + a.lore) - (b.cost + b.lore))[0];   // la moins utile
+                pl.discard.splice(pl.discard.indexOf(c), 1); pl.inkwell.push({ card: c, ready: false });
+                break;
+            }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
