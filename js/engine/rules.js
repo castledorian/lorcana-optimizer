@@ -170,6 +170,12 @@ function banish(s, who, inst) {
     if (idx < 0) return;
     pl.play.splice(idx, 1);
     pl.discard.push(...inst.stack);
+    if (isCharacter(inst) && !inst.leaving) {
+        inst.leaving = true;
+        triggerEffects(s, who, inst.card, 'banished', null, inst);
+        if (s.inChallenge) triggerEffects(s, who, inst.card, 'banishedChallenge', null, inst);
+        if (s.challengeDefender === inst) triggerEffects(s, who, inst.card, 'challengedBanished', null, inst);
+    }
     // Les personnages qui se trouvaient dans ce lieu le quittent
     if (isLocation(inst)) pl.play.forEach(c => { if (c.at === inst.id) c.at = null; });
 }
@@ -240,11 +246,17 @@ function autoTarget(s, who, op) {
 /* Effets                                                               */
 /* ------------------------------------------------------------------ */
 
-function runOps(s, who, ops, targetId) {
+function runOps(s, who, ops, targetId, self = null) {
     for (const op of ops) {
         if (s.winner !== null) return;
         switch (op.op) {
             case 'draw': draw(s, who, op.n); break;
+            case 'returnSelf': {
+                const pl = s.p[who];
+                const idx = pl.discard.lastIndexOf(self?.card);
+                if (idx >= 0) pl.hand.push(pl.discard.splice(idx, 1)[0]);
+                break;
+            }
             case 'lore': addLore(s, who, op.n); break;
             case 'oppLoseLore': s.p[opp(who)].lore = Math.max(0, s.p[opp(who)].lore - op.n); break;
             case 'oppDiscard': {
@@ -366,7 +378,7 @@ function triggerEffects(s, who, card, trigger, targetId, inst = null) {
     for (const e of card.effects) {
         if (e.trigger !== trigger) continue;
         if (e.cond && !condOk(s, who, e.cond, card, trigger, inst)) continue;
-        runOps(s, who, e.ops, targetId);
+        runOps(s, who, e.ops, targetId, inst);
     }
 }
 
@@ -483,6 +495,27 @@ export function legalActions(s) {
         }
     }
 
+    // Capacités activées (⟳) : épuiser, payer, appliquer l'effet
+    for (const inst of pl.play) {
+        const list = inst.card.abilities;
+        if (!list || !list.length || inst.exerted) continue;
+        if (isCharacter(inst) && !inst.dry) continue;
+        list.forEach((ab, k) => {
+            if (ab.cost > ink) return;
+            const op = ab.ops.find(o => o.target && typeof o.target === 'object');
+            if (!op) { actions.push({ t: 'activate', id: inst.id, k, target: null }); return; }
+            const seenT = new Set();
+            const cands = specCandidates(s, who, op.target).filter(i => i !== inst);
+            if (!cands.length) return;
+            for (const t of cands) {
+                const key = `${t.card.id}|${t.damage}|${t.exerted}|${s.p[who].play.includes(t) ? 'm' : 'o'}`;
+                if (seenT.has(key)) continue;
+                seenT.add(key);
+                actions.push({ t: 'activate', id: inst.id, k, target: t.id });
+            }
+        });
+    }
+
     // Boost : payer N d'encre pour glisser la carte du dessus du deck sous le personnage (une fois par tour)
     const seenBoost = new Set();
     for (const inst of pl.play) {
@@ -575,9 +608,23 @@ export function applyAction(s, a) {
             // Dégâts simultanés (Resist réduit les dégâts subis)
             const toDef = Math.max(0, attStr - ((def.card.resist || 0) + (def.st?.resist || 0)));
             const toAtt = Math.max(0, defStr - ((att.card.resist || 0) + (att.st?.resist || 0)));
+            triggerEffects(s, opp(who), def.card, 'challenged', null, def);
+            s.inChallenge = true;
+            s.challengeDefender = def;
             damage(s, opp(who), def, toDef);
             damage(s, who, att, toAtt);
+            s.inChallenge = false;
+            s.challengeDefender = null;
             if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) triggerEffects(s, who, att.card, 'challengeBanish', null, att);
+            break;
+        }
+        case 'activate': {
+            const inst = findInst(s, who, a.id);
+            const ab = inst?.card.abilities?.[a.k];
+            if (!inst || !ab) break;
+            inst.exerted = true;
+            payInk(pl, ab.cost);
+            runOps(s, who, ab.ops, a.target, inst);
             break;
         }
         case 'boost': {

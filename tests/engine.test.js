@@ -472,3 +472,43 @@ test('« vos autres personnages gagnent +N force tant que celui-ci est épuisé 
     assert.equal(strengthOf(b), 3);
     assert.equal(strengthOf(a), 2);
 });
+
+test('capacité activée (⟳) : épuise, paie et applique l\'effet', () => {
+    const mirror = toEngineCard({ fullName: 'Miroir', name: 'Miroir', type: 'Item', cost: 3, inkwell: true, fullText: '⟳, 4 ⬡ — Draw a card.' });
+    assert.equal(mirror.complete, true, JSON.stringify(mirror.unparsed));
+    const s = game();
+    ink(s, 0, 3);
+    const inst = put(s, 0, mirror);
+    s.p[0].deck = [C('x'), C('y')];
+    assert.equal(legalActions(s).some(a => a.t === 'activate'), false, 'pas assez d\'encre');
+    ink(s, 0, 1);
+    const act = legalActions(s).find(a => a.t === 'activate');
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(s.p[0].hand.length, 1);
+    assert.equal(inst.exerted, true);
+    assert.equal(legalActions(s).some(a => a.t === 'activate'), false, 'épuisé');
+});
+
+test('déclencheur « est banni » : pioche ; « banni en défi » : revient en main', () => {
+    const kuzco = C('Kuzco', { fullText: 'When this character is banished, you may draw a card.' });
+    assert.equal(kuzco.complete, true, JSON.stringify(kuzco.unparsed));
+    const nibs = C('Nibs', { fullText: 'When this character is banished in a challenge, return this card to your hand.' });
+    assert.equal(nibs.complete, true, JSON.stringify(nibs.unparsed));
+    const s = game();
+    s.p[0].deck = [C('x')];
+    const a = put(s, 0, kuzco, { exerted: false });
+    const att = put(s, 1, C('Att', { strength: 5 }));
+    s.active = 1;
+    s.p[1].inked = false;
+    a.exerted = true;
+    applyAction(s, { t: 'challenge', id: att.id, target: a.id });
+    assert.equal(s.p[0].hand.length, 1);
+    const s2 = game();
+    const n = put(s2, 0, nibs, { exerted: true });
+    const att2 = put(s2, 1, C('Att2', { strength: 5 }));
+    s2.active = 1;
+    applyAction(s2, { t: 'challenge', id: att2.id, target: n.id });
+    assert.equal(s2.p[0].hand.some(c => c.name === 'Nibs'), true);
+    assert.equal(s2.p[0].play.length, 0);
+});
