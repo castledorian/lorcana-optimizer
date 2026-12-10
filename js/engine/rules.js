@@ -105,6 +105,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.charsPlayed = 0;
     pl.playedTraits = [];
     pl.putUnder = 0;
+    pl.dropsGot = 0;
     pl.healed = 0;
     pl.quests = 0;
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
@@ -175,13 +176,16 @@ export function costOf(s, who, c) {
     return Math.max(0, c.cost - off - d - per);
 }
 
-export const readyInk = pl => pl.inkwell.reduce((n, i) => n + (i.ready ? 1 : 0), 0);
+export const readyInk = pl => pl.inkwell.reduce((n, i) => n + (i.ready ? 1 : 0), 0) + (pl.drops || 0);   // les « ink drops » paient 1 ⬡ chacun
 
 function payInk(pl, n) {
+    pl.dropsUsed = 0;
     for (const i of pl.inkwell) {
         if (n === 0) break;
         if (i.ready) { i.ready = false; n--; }
     }
+    // Il manque de l'encre prête : on retire des ink drops (ils cessent d'exister)
+    while (n > 0 && (pl.drops || 0) > 0) { pl.drops--; pl.dropsUsed++; n--; }
 }
 
 /** Mot-clé effectif : imprimé sur la carte ou donné par un effet (ce tour / jusqu'au prochain tour). */
@@ -353,6 +357,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'healSelf': if (self) self.damage = Math.max(0, self.damage - op.n); break;
             case 'lorePerRemoved': addLore(s, who, s.removed || 0); break;
+            case 'drops': {
+                const sides = op.both ? [0, 1] : [who];
+                for (const sd of sides) { s.p[sd].drops = (s.p[sd].drops || 0) + op.n; s.p[sd].dropsGot = (s.p[sd].dropsGot || 0) + op.n; }
+                break;
+            }
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
             case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind, traits: op.traits || null, named: op.named || null }; break;
@@ -399,7 +408,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'ifElse': {
-                const ok = condOk(s, who, op.cond, self?.card, null, self);
+                const tgt = targetId != null ? findAny(s, targetId)?.inst : null;
+                const ok = op.cond.targetNamed ? tgt?.card.name === op.cond.targetNamed : condOk(s, who, op.cond, self?.card, null, self);
                 const r = runOps(s, who, ok ? op.ops : op.else, targetId, self, lastIn);
                 if (r) lastOk = true;
                 break;
@@ -786,6 +796,9 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.hasDrop && !(pl.drops > 0)) return false;
+    if (cond.gotDropTurn && !(pl.dropsGot > 0)) return false;
+    if (cond.removedDrop && !s.dropRemoved) return false;
     if (cond.removedSome && !(s.removed > 0)) return false;
     if (cond.beingChallenged && !(inst && s.beingChallenged === inst)) return false;
     if (cond.defStrMax != null && !(s.chDef && strengthOf(s.chDef) <= cond.defStrMax)) return false;
@@ -1096,7 +1109,8 @@ export function applyAction(s, a) {
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             s.paid = a.t === 'play' ? costOf(s, who, c) : null; s.paidType = c.type;
-            if (a.t === 'play') { payInk(pl, costOf(s, who, c)); if (discountFor(pl, c)) pl.discount = null; }
+            s.dropRemoved = false;
+            if (a.t === 'play') { payInk(pl, costOf(s, who, c)); s.dropRemoved = pl.dropsUsed > 0; if (discountFor(pl, c)) pl.discount = null; }
             else { const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
@@ -1111,7 +1125,7 @@ export function applyAction(s, a) {
                 fireEvent(s, who, 'cardPlayed', placed);
             }
             if (s.paid != null) fireEvent(s, who, 'paidPlay', null);
-            s.paid = null;
+            s.paid = null; s.dropRemoved = false;
             s.payNow = false;
             break;
         }

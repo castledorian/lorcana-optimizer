@@ -360,6 +360,10 @@ function parseCond(text) {
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
     if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
     if (/^you removed damage this way$/i.test(t)) return { removedSome: true };
+    if (/^you have an ink drop$/i.test(t)) return { hasDrop: true };
+    if (/^you got an ink drop this turn$/i.test(t)) return { gotDropTurn: true };
+    if (/^you removed an ink drop to play this action$/i.test(t)) return { removedDrop: true };
+    if ((m = t.match(/^an? (?:\w+ )?character named (.+?) is chosen$/i))) return { targetNamed: m[1] };
     if (/^you have a song card in your discard$/i.test(t)) return { songInDiscard: true };
     if (/^an opponent has a song card in their discard$/i.test(t)) return { oppSongInDiscard: true };
     if (/^you have more cards in your inkwell than each opposing player$/i.test(t)) return { moreInk: true };
@@ -701,6 +705,8 @@ function parseOps(body) {
         else if (/^ready (?:this character|him|her|it)$/i.test(p)) ops.push({ op: 'readySelf' });
         else if (/^put this card on the top of your deck$/i.test(p)) ops.push({ op: 'selfTopdeck' });
         else if ((m = p.match(/^put (?:up to )?(a|one|two|three|\d+) (?:\w+ )?cards? from chosen player's discard on the bottom of their deck(?: in any order)?$/i)) || (m = p.match(/^shuffle (a) card from chosen player's discard into their deck$/i))) ops.push({ op: 'oppDiscardBottom', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^(?:you )?(?:get|gets) (a|an|one|two|three|\d+) ink drops?$/i))) ops.push({ op: 'drops', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^each player gets (a|an|one|two|three|\d+) ink drops?$/i)) || (m = p.match(/^you and (?:another )?chosen player each get (a|an|one|two|three|\d+) ink drops?$/i))) ops.push({ op: 'drops', n: num(m[1].toLowerCase()), both: true });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
@@ -734,7 +740,6 @@ function parseOps(body) {
             if (!inner) return null;
             ops.push({ op: 'discardThen', kind: /^(song|character|action|item|location)$/i.test(m[1] || '') ? m[1].toLowerCase() : null, ops: inner });
         }
-        else if ((m = p.match(/^you and another chosen player each get (\d+) ink drops?$/i))) { ops.push({ op: 'ramp', n: +m[1] }); ops.push({ op: 'oppRamp', n: +m[1] }); }
         else if (/^(?:look at chosen opponent's hand|chosen player reveals their hand)$/i.test(p)) ops.push({ op: 'noop' });
         else if ((m = p.match(/^remove up to (\d+) damage from each of your characters$/i))) ops.push({ op: 'healAll', n: +m[1] });
         else if (/^each opponent chooses and banishes one of their characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'banish' });
@@ -743,7 +748,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each opponent gains (\d+) lore$/i))) ops.push({ op: 'oppGainLore', n: +m[1] });
         else if ((m = p.match(/^return (?:a|an) (?:(\w+) )?(character|item|action|location|song) card(?: named (.+?))?(?: with cost (\d+) or less)?(?: with (\d+) (⛉|¤) or more)? from your discard to your hand$/i))) ops.push({ op: 'recur', minStat: m[5] ? { stat: m[6] === '⛉' ? 'willpower' : 'strength', n: +m[5] } : null, kind: m[2].toLowerCase(), trait: m[1] && !/^(a|an)$/i.test(m[1]) ? m[1].toLowerCase() : null, named: m[3] || null, maxCost: m[4] ? +m[4] : null });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
-        else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
+        else if ((m = p.match(/^put the top card of your deck into your inkwell facedown and exerted$/i))) ops.push({ op: 'ramp', n: 1 });
         else return null;
     }
     return ops;
