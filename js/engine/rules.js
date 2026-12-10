@@ -609,6 +609,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 }
                 break;
             }
+            case 'shuffleSelfIn': if (self && s.p[who].play.includes(self)) { const pl = s.p[who]; pl.play.splice(pl.play.indexOf(self), 1); const d = pl.deck; d.splice(Math.floor(s.rng() * (d.length + 1)), 0, self.card); } break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -802,6 +803,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
                     if (op.op === 'buff') {
                         if (op.ccr) cur.ccr = { trait: null };
+                        if (op.strengthFrom === 'selfWillpower' && self) cur.strength = (cur.strength || 0) + willpowerOf(self);
                         if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);
                         if (op.strengthPerSong) cur.strength = (cur.strength || 0) + op.strengthPerSong * s.p[who].discard.filter(c => c.isSong).length;
                         if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
