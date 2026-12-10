@@ -13,6 +13,11 @@ const PAGES = {
         title: 'Deck Builder',
         desc: 'Cliquez sur une carte pour l’ajouter. Visez 60 cartes, 4 exemplaires maximum par carte.'
     },
+    lab: {
+        eyebrow: 'Laboratoire',
+        title: 'Théorie & matchups',
+        desc: 'Testez votre deck contre les decks méta réels, mesurez l’effet d’une carte et préparez vos choix.'
+    },
     analyze: {
         eyebrow: 'Laboratoire',
         title: 'Analyse & simulation',
