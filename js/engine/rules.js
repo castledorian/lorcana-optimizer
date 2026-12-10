@@ -541,7 +541,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'playFree': {
                 const pl = s.p[who];
                 const zone = op.from === 'discard' ? pl.discard : pl.hand;
-                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost;
+                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost && (!op.sameAsLast || (lastTarget && lastTarget.inst.card.name === c.name));
                 const cand = zone.filter(ok).sort((a, b) => b.cost - a.cost)[0];
                 lastOk = !!cand;
                 if (cand) {
@@ -662,6 +662,13 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'noop': break;
             case 'underToHand': if (self && self.under) { s.p[who].hand.push(...(self.underCards || [])); self.underCards = []; self.under = 0; } break;
             case 'drawPerInk': { const cs = new Set(); for (const c of s.p[who].play) if (c.card.type === 'Character') for (const k of (c.card.color || '').split('-')) if (k) cs.add(k); if (cs.size) draw(s, who, cs.size); break; }
+            case 'healSpread': {
+                let left = op.n, total = 0;
+                for (const t of s.p[who].play.filter(i => isCharacter(i) && i.damage > 0).sort((x, y) => y.damage - x.damage)) { const d = Math.min(left, t.damage); t.damage -= d; left -= d; total += d; if (!left) break; }
+                s.removed = total; lastOk = total > 0; if (total) s.p[who].healed = (s.p[who].healed || 0) + total;
+                break;
+            }
+            case 'noop': break;
             case 'drawPerUnder': if (self && self.under) draw(s, who, self.under); break;
             case 'readySelf': if (self) { self.exerted = false; if (op.noQuest) { const cur = self.tmp || (self.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'selfToInk': {
