@@ -159,9 +159,9 @@ export function parseEffects(card) {
             else unparsed.push(raw);
             continue;
         }
-        if ((m = s.match(/^Once (?:during your turn|per turn), (?:you may )?(?:pay (\d+) to )?(?!whenever)(.+)$/i)) && !/^(?:move|play)\b/i.test(m[2])) {
-            const ops = parseOps(m[2].replace(/\.$/, ''));
-            if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ops }); continue; }
+        if ((m = s.match(/^Once (?:during your turn|per turn), (?:you may )?(?:pay (\d+) to |(?:choose and )?(discard a card) to )?(?!whenever)(.+)$/i)) && !/^(?:move(?! up to)|play)\b/i.test(m[3])) {
+            const ops = parseOps(m[3].replace(/\.$/, ''));
+            if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ...(m[2] ? { discard: 1 } : {}), ops }); continue; }
         }
         if ((m = s.match(/^For each location you have in play, this character gains Resist \+(\d+) and gets \+(\d+) ◊$/i))) {
             statics.push({ cond: null, scope: 'self', kw: {}, resistPer: { n: +m[1], what: 'location' }, lorePer: { n: +m[2], what: 'location' } });
@@ -747,6 +747,8 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if ((rv = body.match(/^move up to (\d+) damage from this character to chosen opposing character\.?$/i))) return [{ op: 'moveDamageToOpp', n: +rv[1] }];
+    if ((rv = body.match(/^give this character \+(\d+) ◊ and (evasive|ward|bodyguard|rush|reckless) until the start of your next turn\.?$/i))) return [{ op: 'buffSelf', lore: +rv[1], kw: { [rv[2].toLowerCase()]: true }, duration: 'next' }];
     if ((rv = body.match(/^(chosen character) gains resist \+(\d+) until the start of your next turn\.? if an? (\w+) character is chosen, (?:they|he|she) may also challenge ready characters this turn\.?$/i)) && parseTarget(rv[1])) return [{ op: 'buff', target: parseTarget(rv[1]), resist: +rv[2], duration: 'next' }, { op: 'ccrLastIfTrait', trait: rv[3].toLowerCase() }];
     if (/^each opponent may choose and discard a card\.? for each opponent who doesn't, get 1 ink drop\.?$/i.test(body)) return [{ op: 'oppDiscardOrDrop' }];
     if ((rv = body.match(/^(?:you may )?banish any number of chosen opposing characters with total ¤ (\d+) or less\.?$/i))) return [{ op: 'banishTotal', max: +rv[1] }];
