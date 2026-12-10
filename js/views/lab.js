@@ -1,0 +1,159 @@
+// js/views/lab.js
+// Laboratoire de théorie : matrice de matchups et test A/B d'une carte contre les decks méta réels.
+import { store } from '../store.js';
+import metaStore from '../core/meta-store.js';
+import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { matchupMatrix, overall, compareVersions, swapCard } from '../lab/stats.js';
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = x => `${(x * 100).toFixed(1)} %`;
+const BTN = 'class="clear-filters-btn" style="font-size:14px; padding:8px 16px;"';
+
+function bar(p, lo, hi) {
+    const color = p >= 0.55 ? '#4caf50' : p <= 0.45 ? '#f44336' : '#f2b634';
+    return `<div style="position:relative; background:var(--surface-card); height:10px; border-radius:5px; width:180px; display:inline-block; vertical-align:middle;">
+        <div style="position:absolute; left:${lo * 100}%; width:${Math.max(1, (hi - lo) * 100)}%; height:100%; background:${color}; opacity:.35; border-radius:5px;"></div>
+        <div style="position:absolute; left:calc(${p * 100}% - 2px); width:4px; height:100%; background:${color}; border-radius:2px;"></div>
+        <div style="position:absolute; left:50%; width:1px; height:100%; background:var(--text-muted); opacity:.6;"></div></div>`;
+}
+
+export function createLabView() {
+    const root = document.createElement('div');
+    let destroyed = false, busy = false;
+
+    root.innerHTML = `
+        <div class="lab-tabs" style="display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;"></div>
+        <div class="lab-body"></div>`;
+    const tabsEl = root.querySelector('.lab-tabs');
+    const body = root.querySelector('.lab-body');
+
+    const TABS = [
+        { id: 'matchups', label: 'Matchups', render: renderMatchups },
+        { id: 'ab', label: 'Test A/B d’une carte', render: renderAB }
+    ];
+    let current = TABS[0].id;
+
+    function drawTabs() {
+        tabsEl.innerHTML = TABS.map(t => `<button type="button" data-tab="${t.id}" class="clear-filters-btn" style="font-size:14px; padding:8px 16px; ${t.id === current ? 'border-color:var(--accent-gold); color:var(--accent-gold);' : ''}">${esc(t.label)}</button>`).join('');
+    }
+    tabsEl.addEventListener('click', e => {
+        const b = e.target.closest('[data-tab]');
+        if (!b || busy) return;
+        current = b.dataset.tab; drawTabs(); show();
+    });
+    function show() {
+        const deck = store.currentDeck;
+        const ready = store.cardDB && store.cardDB.ready;
+        if (!ready) { body.innerHTML = '<p style="color:var(--text-muted);">Chargement des cartes…</p>'; return; }
+        if (!deck || deck.getTotalCards() < 40) { body.innerHTML = '<p style="color:var(--text-muted);">Construisez un deck d’au moins 40 cartes dans le Deck Builder (ou chargez un deck méta depuis l’onglet Analyse) pour utiliser le laboratoire.</p>'; return; }
+        if (!metaStore.hasDecks) { body.innerHTML = '<p style="color:var(--text-muted);">Aucun deck méta réel disponible (meta/decks.json).</p>'; return; }
+        TABS.find(t => t.id === current).render(deck);
+    }
+
+    /** Decks méta → decks moteur (noms traduits dans la langue de la base). */
+    function metaOpponents(count) {
+        const db = store.cardDB;
+        const list = metaStore.decks.slice().sort((a, b) => (b.winrate ?? -1) - (a.winrate ?? -1)).slice(0, count);
+        return list.map(d => ({
+            name: d.archetype,
+            deck: toEngineDeck(d.entries.map(e => ({ fullName: db.translateFullName(e.fullName, 'en', db.language), quantity: e.quantity })), db)
+        })).filter(o => o.deck.length >= 40);
+    }
+    const controlsHtml = () => `
+        <label style="font-size:13px; color:var(--text-muted);">Adversaires
+            <select id="lab-count" style="margin:0 12px 0 6px;">${[5, 10, 20, metaStore.decks.length].filter((v, i, a) => v <= metaStore.decks.length && a.indexOf(v) === i).map(v => `<option value="${v}">${v === metaStore.decks.length ? `les ${v}` : `${v} premiers`}</option>`).join('')}</select></label>
+        <label style="font-size:13px; color:var(--text-muted);">Parties par adversaire
+            <select id="lab-games" style="margin:0 12px 0 6px;"><option value="20">20 (rapide)</option><option value="40" selected>40</option><option value="100">100 (précis)</option></select></label>`;
+    const disclaimer = `<p style="color:var(--text-muted); font-size:12px; margin-top:12px;">Résultats simulés par le moteur (le premier joueur alterne). Ils indiquent une tendance : le bot n’est pas un joueur expert et l’intervalle de confiance à 95 % est affiché. Un écart « non significatif » veut dire qu’il faut plus de parties.</p>`;
+
+    // ---------- Matchups ----------
+    function renderMatchups(deck) {
+        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Matrice de matchups</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Votre deck contre les decks méta réels collés dans <code>meta/decks.json</code>. La barre montre le taux de victoire et son intervalle de confiance ; le trait central marque 50 %.</p>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="lab-run" type="button" ${BTN}>⚡ Lancer</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>
+            <div id="lab-out" style="margin-top:16px;"></div>${disclaimer}`;
+        const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress'), btn = body.querySelector('#lab-run');
+        btn.addEventListener('click', async () => {
+            busy = true; btn.disabled = true; out.innerHTML = '';
+            try {
+                await store.cardDB.ensureEnglish();
+                const mine = toEngineDeck(deck.cards, store.cardDB);
+                const fid = deckFidelity(mine);
+                const opps = metaOpponents(Number(body.querySelector('#lab-count').value));
+                const rows = await matchupMatrix(mine, opps, {
+                    games: Number(body.querySelector('#lab-games').value),
+                    onProgress: r => { if (!destroyed) prog.textContent = `Simulation… ${Math.round(r * 100)} %`; }
+                });
+                if (destroyed) return;
+                prog.textContent = '';
+                const sorted = rows.slice().sort((a, b) => a.p - b.p);
+                const total = overall(rows);
+                out.innerHTML = `<p><strong>Global : ${pct(total.p)}</strong> <span style="color:var(--text-muted);">(${pct(total.lo)} – ${pct(total.hi)}, ${total.games} parties)</span>
+                    ${fid.ratio < 1 ? `<span style="color:var(--text-muted);"> · ${Math.round(fid.ratio * 100)} % des cartes du deck sont entièrement modélisées</span>` : ''}</p>
+                    <table style="width:100%; border-collapse:collapse; margin-top:8px; font-size:14px;"><thead><tr style="text-align:left; color:var(--text-muted);"><th>Adversaire</th><th>Victoires</th><th></th></tr></thead><tbody>${
+                        sorted.map(r => `<tr><td>${esc(r.name)}</td><td>${pct(r.p)} <span style="color:var(--text-muted); font-size:12px;">(${pct(r.lo)} – ${pct(r.hi)})</span></td><td>${bar(r.p, r.lo, r.hi)}</td></tr>`).join('')}</tbody></table>
+                    <p style="margin-top:12px; font-size:13px;"><strong>Pire matchup :</strong> ${esc(sorted[0].name)} (${pct(sorted[0].p)}) · <strong>Meilleur :</strong> ${esc(sorted[sorted.length - 1].name)} (${pct(sorted[sorted.length - 1].p)})</p>`;
+            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+            busy = false; btn.disabled = false;
+        });
+    }
+
+    // ---------- Test A/B ----------
+    function renderAB(deck) {
+        const db = store.cardDB;
+        const names = deck.cards.map(c => c.fullName).sort((a, b) => a.localeCompare(b));
+        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Test A/B d’une carte</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Remplacez un exemplaire par une autre carte et mesurez le gain ou la perte de taux de victoire contre les decks méta, avec les mêmes graines pour les deux versions.</p>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                <label style="font-size:13px; color:var(--text-muted);">Retirer
+                    <select id="ab-out" style="margin:0 12px 0 6px; max-width:220px;">${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>
+                <label style="font-size:13px; color:var(--text-muted);">Ajouter
+                    <input id="ab-in" list="ab-list" placeholder="Nom de la carte" style="margin:0 12px 0 6px; width:240px;"></label>
+                <datalist id="ab-list"></datalist>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ab-run" type="button" ${BTN}>⚡ Comparer</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>
+            <div id="lab-out" style="margin-top:16px;"></div>${disclaimer}`;
+        const input = body.querySelector('#ab-in'), list = body.querySelector('#ab-list');
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            if (q.length < 2) { list.innerHTML = ''; return; }
+            const found = db.searchCards(q).slice(0, 20).map(c => c.fullName);
+            list.innerHTML = found.map(n => `<option value="${esc(n)}"></option>`).join('');
+        });
+        const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress'), btn = body.querySelector('#ab-run');
+        btn.addEventListener('click', async () => {
+            const outName = body.querySelector('#ab-out').value, inName = input.value.trim();
+            const inCard = db.getCardById(inName);
+            if (!inCard) { out.innerHTML = '<p style="color:var(--text-muted);">Choisissez une carte existante à ajouter.</p>'; return; }
+            const entries = swapCard(deck.cards, outName, inName);
+            if (!entries) { out.innerHTML = '<p style="color:var(--text-muted);">Carte à retirer introuvable.</p>'; return; }
+            if ((entries.find(e => e.fullName === inName)?.quantity || 0) > 4) { out.innerHTML = '<p style="color:var(--text-muted);">Maximum 4 exemplaires par carte.</p>'; return; }
+            busy = true; btn.disabled = true; out.innerHTML = '';
+            try {
+                await db.ensureEnglish();
+                const a = toEngineDeck(deck.cards, db), b = toEngineDeck(entries, db);
+                const opps = metaOpponents(Number(body.querySelector('#lab-count').value));
+                const r = await compareVersions(b, a, opps, {
+                    games: Number(body.querySelector('#lab-games').value),
+                    onProgress: x => { if (!destroyed) prog.textContent = `Simulation… ${Math.round(x * 100)} %`; }
+                });
+                if (destroyed) return;
+                prog.textContent = '';
+                const d = r.diff * 100;
+                const verdict = !r.significant ? 'Écart non significatif : relancez avec plus de parties.' : d > 0 ? `✅ ${esc(inName)} améliore le deck.` : `❌ ${esc(inName)} dégrade le deck.`;
+                out.innerHTML = `<p>Deck actuel : <strong>${pct(r.b.p)}</strong> · Avec le changement : <strong>${pct(r.a.p)}</strong></p>
+                    <p style="font-size:18px;"><strong style="color:var(--accent-gold);">${d >= 0 ? '+' : ''}${d.toFixed(1)} points</strong>
+                    <span style="color:var(--text-muted); font-size:13px;">(${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}, ${r.a.games} parties par version)</span></p><p>${verdict}</p>`;
+            } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
+            busy = false; btn.disabled = false;
+        });
+    }
+
+    const onChange = () => { if (!busy && !destroyed) show(); };
+    store.on('deck-changed', onChange);
+    store.on('data-loaded', onChange);
+    metaStore.onReady(onChange);
+    drawTabs(); show();
+    root.destroy = () => { destroyed = true; store.off('deck-changed', onChange); store.off('data-loaded', onChange); };
+    return root;
+}

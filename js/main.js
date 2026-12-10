@@ -5,6 +5,7 @@ import Deck from './core/deck.js';
 import { createCardBrowserView } from './views/card-browser.js';
 import { createDeckBuilderView } from './views/deck-builder.js';
 import { createDeckAnalyzerView } from './views/deck-analyzer.js';
+import { createLabView } from './views/lab.js';
 import metaStore from './core/meta-store.js';
 import { initShell } from './ui/shell.js';
 import { saveDeck, loadDeck } from './core/deck-storage.js';
@@ -38,3 +39,4 @@ cardDB.load(store.language).then(() => {
 registerRoute('cards', createCardBrowserView);
 registerRoute('deck', createDeckBuilderView);
 registerRoute('analyze', createDeckAnalyzerView);
+registerRoute('lab', createLabView);

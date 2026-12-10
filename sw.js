@@ -1,6 +1,6 @@
 // Service worker de Lorcana Optimizer : installation sur téléphone et mode hors ligne.
 // VERSION doit être identique au ?v= de index.html (vérifié par tests/pwa.test.js).
-const VERSION = '2026121181';
+const VERSION = '2026121182';
 const SHELL_CACHE = `shell-${VERSION}`;
 const DATA_CACHE = 'data-v1';
 const ASSET_CACHE = 'assets-v1';
@@ -41,6 +41,7 @@ const SHELL = [
     'js/engine/simulate.js',
     'js/engine/worker.js',
     'js/i18n.js',
+    'js/lab/stats.js',
     'js/main.js',
     'js/optimizer/copy-optimizer.js',
     'js/optimizer/meta-deck.js',
@@ -55,6 +56,7 @@ const SHELL = [
     'js/ui/toast.js',
     'js/views/card-browser.js',
     'js/views/deck-analyzer.js',
+    'js/views/lab.js',
     'js/views/deck-builder.js'
 ];
 
