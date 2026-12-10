@@ -1465,3 +1465,18 @@ test('lot 56 : déplacement gratuit vers un lieu, « si des dégâts ont été r
     const a = C('Soin', { type: 'Action', cost: 1, fullText: 'Remove up to 2 damage from chosen character. If you removed damage this way, you may draw a card.' });
     assert.equal(a.complete, true, JSON.stringify(a.unparsed));
 });
+
+test('lot 57 : effets de masse sur les adversaires (mot-clé, ◊, fond du deck, encrier)', () => {
+    const a = C('Potion', { type: 'Action', cost: 1, fullText: 'Each opposing damaged character gains Reckless until the start of your next turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 2); const d = put(s, 1, C('Blessé')), n = put(s, 1, C('Sain')); d.damage = 1;
+    s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(kw(d, 'reckless')); assert.ok(!kw(n, 'reckless'));
+    const b = C('Mer', { type: 'Action', cost: 8, subtypes: ['Song'], fullText: 'Sing Together 8 Put all opposing characters with 2 ¤ or less on the bottom of their players\' decks in any order.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Spooky', { type: 'Action', cost: 4, fullText: 'Put all characters with cost 3 or less into their players\' inkwells facedown and exerted.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const e = C('Trust', { type: 'Action', cost: 3, fullText: 'Each opposing character gets -1 ◊ until the start of your next turn.' });
+    assert.equal(e.complete, true, JSON.stringify(e.unparsed));
+});
