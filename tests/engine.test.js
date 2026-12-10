@@ -2897,3 +2897,15 @@ test('lot 154 : Illuminary Tunnels', () => {
     const loc3 = toEngineCard({ fullName: 'Lieu3', name: 'Lieu3', type: 'Location', cost: 3, willpower: 5, lore: 1, moveCost: 1 });
     assert.equal(costOf(s, 0, loc3), 2);      // 1 de moins pour jouer un lieu
 });
+
+test('lot 155 : Yama - Notorious Criminal', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const yama = toEngineCard(en.cards.find(x => x.fullName === 'Yama - Notorious Criminal'));
+    assert.equal(yama.complete, true);
+    const s = game(); ink(s, 0, 6);
+    const y = put(s, 0, yama); y.dry = true;
+    const foe = put(s, 1, C('Cible', { willpower: 9 })); foe.exerted = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'activate' && x.id === y.id));
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === y.id));
+    assert.equal(s.p[0].drops, 1);
+});
