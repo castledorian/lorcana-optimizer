@@ -320,6 +320,7 @@ function parseEvent(s) {
     if ((ev = phrase.match(/^another (?:(\w+) )?character is banished( in a challenge)?$/i))) return { trigger: 'charBanished', filter: { side: 'any', other: true, trait: ev[1] ? ev[1].toLowerCase() : null, ...(ev[2] ? { inChallenge: true } : {}) }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an opposing (?:(\w+) )?character is banished$/i))) return { trigger: 'charBanished', filter: { side: 'opp', trait: ev[1] && !/^(a|an)$/i.test(ev[1]) ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an? (?:(\w+) )?character is banished$/i)) && !/^(opposing|another)$/i.test(ev[1] || '')) return { trigger: 'charBanished', filter: { side: 'any', trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
+    if ((ev = phrase.match(/^one of your other (?:(\w+) )?characters is challenged and banished$/i))) return { trigger: 'allyChallengedBanished', filter: { other: true, trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if (/^an item is banished$/i.test(phrase)) return { trigger: 'itemBanished', filter: {}, once, myTurn, oppTurn, body };
     if (/^a card is put into your inkwell$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
     if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
@@ -494,6 +495,7 @@ function parseTargetedOpInner(p, ops) {
     }
     else if ((m = p.match(new RegExp(`^${T} gets? \\+¤ equal to (?:their|his|her|its) ⛉(?: this turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthFrom: 'willpower', duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} gets? \\+(\\d+) ¤ this turn for each song card in your discard$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthPerSong: +m[2], duration: 'turn' });
+    else if ((m = p.match(new RegExp(`^${T} can challenge ready characters this turn$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, ccr: true, duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} can't be challenged(?: until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: 'challenged', duration: /next turn/i.test(p) ? 'next' : 'turn' });
     } else if ((m = p.match(new RegExp(`^${T} (?:gets?|gains?) (.+?)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
@@ -667,6 +669,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each player loses (\d+) lore$/i))) { ops.push({ op: 'loseLoreSelf', n: +m[1] }); ops.push({ op: 'oppLoseLore', n: +m[1] }); }
         else if (/^ready (?:this character|him|her|it)$/i.test(p)) ops.push({ op: 'readySelf' });
         else if (/^put this card on the top of your deck$/i.test(p)) ops.push({ op: 'selfTopdeck' });
+        else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
         else if (/^each player may draw a card$/i.test(p)) ops.push({ op: 'drawAll', n: 1 });

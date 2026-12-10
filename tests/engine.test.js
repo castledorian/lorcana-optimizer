@@ -1373,3 +1373,16 @@ test('lot 49 : « ne peut pas quêter à moins que … »', () => {
     const b = C('Willie', { fullText: 'This character can\'t quest or challenge unless you put a card under him this turn.' });
     assert.equal(b.complete, true, JSON.stringify(b.unparsed));
 });
+
+test('lot 50 : bannir l\'attaquant, défier des personnages prêts, allié défié et banni', () => {
+    const a = C('Kuzco', { strength: 1, willpower: 1, fullText: 'When this character is challenged and banished, you may banish the challenging character.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const k = put(s, 1, a); k.exerted = true;
+    const att = put(s, 0, C('Attaquant', { strength: 3, willpower: 3 })); att.dry = true;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === k.id));
+    assert.ok(!s.p[0].play.includes(att), 'l\'attaquant est banni aussi');
+    const b = C('Goofy', { fullText: 'Whenever one of your other Emerald characters is challenged and banished, banish the challenging character.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Ordre', { fullText: 'When you play this character, chosen character can challenge ready characters this turn.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});

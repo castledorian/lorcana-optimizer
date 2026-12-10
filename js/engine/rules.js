@@ -219,7 +219,7 @@ function banish(s, who, inst) {
         fireEvent(s, who, 'allyBanished', inst);
         fireEvent(s, 0, 'charBanished', inst, who); fireEvent(s, 1, 'charBanished', inst, who);
         if (s.inChallenge) { s.chBanished = (s.chBanished || [false, false]).map((v, k) => v || k === who); triggerEffects(s, who, inst.card, 'banishedChallenge', null, inst); }
-        if (s.challengeDefender === inst) triggerEffects(s, who, inst.card, 'challengedBanished', null, inst);
+        if (s.challengeDefender === inst) { triggerEffects(s, who, inst.card, 'challengedBanished', null, inst); fireEvent(s, who, 'allyChallengedBanished', inst); }
     }
     // Les personnages qui se trouvaient dans ce lieu le quittent
     if (isLocation(inst)) pl.play.forEach(c => { if (c.at === inst.id) c.at = null; });
@@ -601,6 +601,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
+            case 'banishChallenger': { const a = s.challengeAttacker; if (a) { const side = s.p[0].play.includes(a) ? 0 : s.p[1].play.includes(a) ? 1 : -1; if (side >= 0) banish(s, side, a); } break; }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
             case 'discardThen': {
@@ -673,6 +674,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const slot = op.duration === 'next' ? 'ext' : 'tmp';
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
                     if (op.op === 'buff') {
+                        if (op.ccr) cur.ccr = { trait: null };
                         if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);
                         if (op.strengthPerSong) cur.strength = (cur.strength || 0) + op.strengthPerSong * s.p[who].discard.filter(c => c.isSong).length;
                         if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
@@ -874,7 +876,7 @@ function canSing(inst, song) {
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
 export function challengeTargets(s, who, attacker) {
     const enemy = s.p[opp(who)].play;
-    const cr = attacker.card.canChallengeReady;
+    const cr = attacker.card.canChallengeReady || attacker.tmp?.ccr || attacker.ext?.ccr || attacker.st?.ccr;
     const chars = enemy.filter(i => isCharacter(i) && (i.exerted || (cr && (!cr.trait || (i.card.traits || []).includes(cr.trait)))) && !cant(i, 'challenged') && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
     const guards = chars.filter(i => kw(i, 'bodyguard'));
     const targets = guards.length ? guards : chars;
@@ -1105,11 +1107,11 @@ export function applyAction(s, a) {
             fireEvent(s, who, 'allyChallenge', att);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;
-            s.challengeDefender = def;
+            s.challengeDefender = def; s.challengeAttacker = att;
             damage(s, opp(who), def, toDef);
             damage(s, who, att, toAtt);
             s.inChallenge = false;
-            s.challengeDefender = null;
+            s.challengeDefender = null; s.challengeAttacker = null;
             if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) { triggerEffects(s, who, att.card, 'challengeBanish', null, att); fireEvent(s, who, 'allyBanishChallenge', att); }
             break;
         }
