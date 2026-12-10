@@ -277,6 +277,7 @@ function parseStatic(s) {
         else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }
+        else if ((k = piece.match(/^(?:gains? )?Singer (\d+)$/i))) { out.singer = +k[1]; any = true; }
         else return null;
     }
     return any ? out : null;
@@ -345,6 +346,9 @@ function parseCond(text) {
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
+    if (/^you have a song card in your discard$/i.test(t)) return { songInDiscard: true };
+    if (/^an opponent has a song card in their discard$/i.test(t)) return { oppSongInDiscard: true };
+    if (/^you have more cards in your inkwell than each opposing player$/i.test(t)) return { moreInk: true };
     if ((m = t.match(/^you have an item named (.+?) in play$/i))) return { namedItem: m[1] };
     if ((m = t.match(/^you have a location named (.+?) in play$/i))) return { namedLocation: m[1] };
     if (/^none of your characters challenged this turn$/i.test(t)) return { noChallenge: true };
@@ -396,7 +400,7 @@ function parseCond(text) {
     if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };
     if (/^this character is exerted$/i.test(t)) return { selfExerted: true };
     if ((m = t.match(/^you have (\d+) or more cards in your discard$/i))) return { discardAtLeast: +m[1] };
-    if ((m = t.match(/^you have a character with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) in play$/i))) return { charWithKw: m[1].toLowerCase() };
+    if ((m = t.match(/^you have (a|another) character with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) in play$/i))) return { charWithKw: m[2].toLowerCase(), other: /another/i.test(m[1]) };
     if (/ and /.test(t) && !/ named /i.test(t)) {
         const parts = t.split(/ and /i).map(parseCond);
         if (parts.every(Boolean)) return Object.assign({}, ...parts);

@@ -187,6 +187,7 @@ const hasTr = (c, w) => (c.traits || []).includes(w) || (c.color || '').split('-
 export const willpowerOf = inst => inst.card.willpower + (inst.st?.willpower || 0) + (inst.tmp?.willpower || 0) + (inst.ext?.willpower || 0);
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
 
+const singVal = i => i.card.singer ?? ((i.st?.singer || 0) > i.card.cost ? i.st.singer : i.card.cost);
 export const isCharacter = i => i.card.type === 'Character';
 export const isLocation = i => i.card.type === 'Location';
 
@@ -743,7 +744,10 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.usedShift && !(inst && inst.shiftedNow)) return false;
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
-    if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && !(cond.other && i.card === card) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.songInDiscard && !pl.discard.some(c => c.isSong)) return false;
+    if (cond.oppSongInDiscard && !s.p[opp(who)].discard.some(c => c.isSong)) return false;
+    if (cond.moreInk && !(pl.inkwell.length > s.p[opp(who)].inkwell.length)) return false;
     if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTrait))) return false;
@@ -780,6 +784,7 @@ export function refreshStatics(s) {
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
                     cur.resist += (st.resist || 0) + per(st.resistPer);
+                    if (st.singer) cur.singer = Math.max(cur.singer || 0, st.singer);
                     cur.challenger += st.challenger || 0;
                     Object.assign(cur.kw, st.kw);
                 }
@@ -855,7 +860,7 @@ function targetChoices(s, who, card, trigger) {
 /* ------------------------------------------------------------------ */
 
 function canSing(inst, song) {
-    return isCharacter(inst) && inst.dry && !inst.exerted && (inst.card.singer ?? inst.card.cost) >= song.cost;
+    return isCharacter(inst) && inst.dry && !inst.exerted && singVal(inst) >= song.cost;
 }
 
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
@@ -900,7 +905,7 @@ export function legalActions(s) {
         }
         if (c.type === 'Action' && c.isSong && c.singTogether) {
             const pool = pl.play.filter(i => isCharacter(i) && i.dry && !i.exerted);
-            const val = i => i.card.singer ?? i.card.cost;
+            const val = singVal;
             const groups = new Map();
             const build = order => {
                 const team = []; let sum = 0;
