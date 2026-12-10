@@ -1538,3 +1538,11 @@ test('lot 60 : récupérer jusqu\'à N cartes, dégâts multi-cibles personnages
     refreshStatics(s);
     assert.equal(loreOf(v), 1); assert.equal(loreOf(w), 2);
 });
+
+test('lot 61 : cibles « avec une carte dessous » / « avec Boost »', () => {
+    const a = C('Scrooge', { fullText: 'When you play this character, chosen character with a card under them gets +1 ◊ this turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Della', { fullText: 'When you play this character, you may ready chosen character with Boost. If you do, they can\'t quest or challenge for the rest of this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    assert.equal(a.effects[0].ops[0].target.hasUnder, true);
+});
