@@ -356,7 +356,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'buffAll': case 'buffSelf': {
-                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => isCharacter(i) && !(op.other && i === self) && (!op.damaged || i.damage > 0) && (!op.trait || hasTr(i.card, op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
+                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => (isCharacter(i) || (op.locs && isLocation(i))) && !(op.other && i === self) && (!op.damaged || i.damage > 0) && (!op.trait || hasTr(i.card, op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
                 const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
@@ -980,7 +980,7 @@ export function refreshStatics(s) {
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
                 for (const t of targets) {
                     const cur = t.st || (t.st = { strength: 0, lore: 0, willpower: 0, resist: 0, challenger: 0, kw: {} });
-                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
+                    const per = p => (!p ? 0 : p.n * (p.what === 'hand' ? pl.hand.length : p.what === 'oppHand' ? s.p[opp(who)].hand.length : p.what === 'inkTypes' ? new Set(pl.play.filter(isCharacter).flatMap(i => (i.card.color || '').split('-').filter(Boolean))).size : p.what === 'charsHere' ? pl.play.filter(i => isCharacter(i) && i.at === src.id).length : p.what === 'location' ? pl.play.filter(isLocation).length : p.what === 'otherTrait' ? pl.play.filter(i => isCharacter(i) && i !== src && hasTrI(i, p.trait)).length : pl.play.filter(i => isCharacter(i) && i !== src).length));
                     cur.strength += (st.strength || 0) + (st.strengthPerUnder || 0) * (src.under || 0) + per(st.strengthPer);
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
@@ -1108,8 +1108,9 @@ export function legalActions(s) {
     // Encrier : une carte encrable par tour
     if (!pl.inked) {
         const seen = new Set();
+        const allInk = pl.play.some(i => i.card.allInkable);
         pl.hand.forEach((c, h) => {
-            if (c.inkable && !seen.has(c.id)) { seen.add(c.id); actions.push({ t: 'ink', h }); }
+            if ((c.inkable || allInk) && !seen.has(c.id)) { seen.add(c.id); actions.push({ t: 'ink', h }); }
         });
         if (pl.play.some(i => i.card.inkFromDiscard)) pl.discard.forEach((c, h) => { if (c.inkable && !seen.has('d' + c.id)) { seen.add('d' + c.id); actions.push({ t: 'ink', h, from: 'discard' }); } });
     }

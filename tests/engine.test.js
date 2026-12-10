@@ -2168,3 +2168,17 @@ test('lot 108 : pioche selon les types d’encre différents (With a Few Good Fr
     assert.ok(act); applyAction(s, act);
     assert.equal(before - s.p[0].deck.length, 2);
 });
+
+test('lot 109 : types d’encre différents, Résistance aux lieux, cartes de la main encrables (Mim)', () => {
+    const w = C('Pooh', { fullText: 'This character gets +1 ◊ for each different ink type of characters you have in play.', lore: 1, color: 'Amber' });
+    assert.equal(w.complete, true, JSON.stringify(w.unparsed));
+    const s = game(); const i = put(s, 0, w); put(s, 0, C('R', { color: 'Ruby' })); put(s, 0, C('S', { color: 'Sapphire' }));
+    refreshStatics(s);
+    assert.equal(loreOf(i), 4);
+    const a = C('WS', { type: 'Action', fullText: 'Your characters and locations gain Resist +1 until the start of your next turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const mim = C('Mim', { fullText: 'All cards in your hand count as having ◉.' });
+    assert.equal(mim.complete, true, JSON.stringify(mim.unparsed));
+    const s2 = game(); put(s2, 0, mim); s2.p[0].hand = [C('NonInk', { inkable: false })]; s2.p[0].inked = false;
+    assert.ok(legalActions(s2).some(x => x.t === 'ink'));
+});
