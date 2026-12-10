@@ -90,7 +90,7 @@ function stateKey(s) {
     const o = s.p[opp(s.active)];
     const hand = pl.hand.map(c => c.id).sort().join(',');
     const board = x => x.play.map(i => `${i.card.id}:${i.damage}${i.under ? 'u' + i.under : ''}${i.boosted ? 'b' : ''}${i.exerted ? 'e' : ''}${i.dry ? 'd' : ''}${i.at ?? ''}:${i.tmp?.strength || 0}:${i.tmp?.lore || 0}:${i.ext?.strength || 0}:${i.ext?.lore || 0}:${Object.keys({ ...i.tmp?.kw, ...i.ext?.kw }).join('+')}`).sort().join(',');
-    return `${hand}|p${pl.played}|${pl.inkwell.length}.${readyInk(pl)}${pl.inked ? 'i' : ''}|${pl.lore}|${board(pl)}|${o.lore}|${board(o)}|${o.hand.length}`;
+    return `${hand}|p${pl.played}${pl.discount ? "d" + pl.discount.n + (pl.discount.kind || "") : ""}|${pl.inkwell.length}.${readyInk(pl)}${pl.inked ? 'i' : ''}|${pl.lore}|${board(pl)}|${o.lore}|${board(o)}|${o.hand.length}`;
 }
 
 /** Ordre d'exploration : les actions prometteuses d'abord (meilleur élagage du budget). */

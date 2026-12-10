@@ -600,3 +600,69 @@ test('restrictions : « ne peut pas se redresser au début de son prochain tour 
     applyAction(s, { t: 'end' });
     assert.equal(foe.exerted, false, 'redressé ensuite');
 });
+
+test('« vous pouvez payer N pour… » : une action avec et une sans paiement', () => {
+    const f = C('Finnick', { cost: 2, fullText: "When you play this character, you may pay 2 ⬡ to return chosen opposing character with 2 ¤ or less to their player's hand." });
+    assert.equal(f.complete, true, JSON.stringify(f.unparsed));
+    const s = game();
+    ink(s, 0, 4);
+    const foe = put(s, 1, C('Petit', { strength: 2 }));
+    s.p[0].hand = [f];
+    const plays = legalActions(s).filter(a => a.t === 'play');
+    assert.equal(plays.some(a => a.pay), true);
+    assert.equal(plays.some(a => !a.pay), true);
+    applyAction(s, plays.find(a => a.pay && a.target === foe.id));
+    assert.equal(s.p[1].play.length, 0, 'renvoyé en main');
+    assert.equal(s.p[1].hand.some(c => c.name === 'Petit'), true);
+    assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 0, '2 pour jouer + 2 pour l\'effet');
+    // sans encre suffisante : pas de variante avec paiement
+    const s2 = game();
+    ink(s2, 0, 3);
+    s2.p[0].hand = [f];
+    assert.equal(legalActions(s2).some(a => a.t === 'play' && a.pay), false);
+});
+
+test('chaque joueur pioche, défausse ciblée, remise sur la prochaine carte, encrier depuis la main', () => {
+    const a = C('Baloo', { fullText: 'When you play this character, each player draws a card.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const mowgli = C('Mowgli', { fullText: 'When you play this character, chosen opponent reveals their hand and discards a non-character card of their choice.' });
+    assert.equal(mowgli.complete, true, JSON.stringify(mowgli.unparsed));
+    const disc = C('Lanterne', { fullText: 'Whenever this character quests, you pay 1 ⬡ less for the next character you play this turn.' });
+    assert.equal(disc.complete, true, JSON.stringify(disc.unparsed));
+    const pooh = C('Pooh', { fullText: 'Whenever this character quests, you may put a card from your hand into your inkwell facedown.' });
+    assert.equal(pooh.complete, true, JSON.stringify(pooh.unparsed));
+    const s = game();
+    ink(s, 0, 4);
+    s.p[0].deck = [C('x')]; s.p[1].deck = [C('y')];
+    s.p[0].hand = [a];
+    applyAction(s, { t: 'play', h: 0, target: null });
+    assert.equal(s.p[0].hand.length, 1);
+    assert.equal(s.p[1].hand.length, 1);
+    // remise
+    const s2 = game();
+    const q = put(s2, 0, disc);
+    s2.p[0].hand = [C('Cher', { cost: 3 })];
+    ink(s2, 0, 2);
+    assert.equal(legalActions(s2).some(x => x.t === 'play'), false);
+    applyAction(s2, { t: 'quest', id: q.id });
+    assert.equal(legalActions(s2).some(x => x.t === 'play'), true, 'coût réduit de 1');
+});
+
+test('« Shift » : condition « si vous avez utilisé Shift pour la jouer »', () => {
+    const base = C('Mickey', { cost: 2 });
+    const top = C('Mickey', { cost: 5, fullText: 'Shift 3 ⬡\nWhen you play this character, if you used Shift to play her, gain 3 lore.' });
+    assert.equal(top.complete, true, JSON.stringify(top.unparsed));
+    const s = game();
+    put(s, 0, base);
+    ink(s, 0, 5);
+    s.p[0].hand = [top];
+    const sh = legalActions(s).find(x => x.t === 'shift');
+    assert.ok(sh);
+    applyAction(s, sh);
+    assert.equal(s.p[0].lore, 3);
+    const s2 = game();
+    ink(s2, 0, 5);
+    s2.p[0].hand = [top];
+    applyAction(s2, { t: 'play', h: 0, target: null });
+    assert.equal(s2.p[0].lore, 0);
+});
