@@ -660,6 +660,9 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'drawIfLastTrait': if (lastTarget && hasTrI(lastTarget.inst, op.trait)) draw(s, who, op.n); break;
+            case 'drawLastLore': if (lastTarget) draw(s, who, lastTarget.inst.card.lore + (lastTarget.inst.st?.lore || 0)); break;
+            case 'rampLastOwner': if (lastTarget) { const pl2 = s.p[lastTarget.side]; if (pl2.deck.length) pl2.inkwell.push({ card: pl2.deck.shift(), ready: true }); } break;
             case 'underToHand': if (self && self.under) { s.p[who].hand.push(...(self.underCards || [])); self.underCards = []; self.under = 0; } break;
             case 'drawPerInk': { const cs = new Set(); for (const c of s.p[who].play) if (c.card.type === 'Character') for (const k of (c.card.color || '').split('-')) if (k) cs.add(k); if (cs.size) draw(s, who, cs.size); break; }
             case 'healSpread': {
@@ -833,7 +836,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (!found) { lastOk = false; break; }
                 lastTarget = found;
                 const { inst: t, side } = found;
-                if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : op.n, !!op.pierce);
+                if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : (op.nIfDamaged && t.damage > 0 ? op.nIfDamaged : op.n), !!op.pierce);
                 else if (op.op === 'byDamage') {
                     const d = t.damage;
                     if (op.kind === 'oppLose') { const o = s.p[opp(who)]; o.lore = Math.max(0, o.lore - Math.min(d, op.max)); }
@@ -843,7 +846,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'bounce') { t.bouncing = true; banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
                 else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
-                else if (op.op === 'exert') t.exerted = true;
+                else if (op.op === 'exert') { if (op.needReady && t.exerted) { lastOk = false; lastTarget = null; break; } t.exerted = true; }
                 else if (op.op === 'ready') t.exerted = false;
                 else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); s.removed = had - t.damage; lastOk = had > t.damage; if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
                 else {

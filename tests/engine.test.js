@@ -2228,3 +2228,21 @@ test('lot 112 : 3e action jouée, lieux +⛉ par classification, 4 items nommés
     const i1 = put(s2, 0, lt); put(s2, 0, lt); put(s2, 0, lt); refreshStatics(s2); assert.ok(!kw(i1, 'ward'));
     put(s2, 0, lt); refreshStatics(s2); assert.ok(kw(i1, 'ward'));
 });
+
+test('lot 113 : Air Drop, Super Relocation Program, Performance Review, Sudden Scare', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Air Drop', 'Super Relocation Program', 'Performance Review', 'Sudden Scare']) assert.equal(get(n).complete, true, n);
+    // Air Drop : 3 dégâts, 5 si la cible est déjà abîmée
+    const s = game(); ink(s, 0, 10);
+    const e = put(s, 1, C('E', { willpower: 9 })); e.damage = 1;
+    s.p[0].hand = [get('Air Drop')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(e.damage, 6);
+    // Performance Review : pioche = ◊ du personnage prêt
+    const s2 = game(); ink(s2, 0, 10);
+    put(s2, 0, C('Q', { lore: 3 }));
+    s2.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k)); s2.p[0].hand = [get('Performance Review')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[0].hand.length, 3);
+});
