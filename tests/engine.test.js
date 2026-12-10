@@ -3077,3 +3077,15 @@ test('lot 165 : Sprout - Experiment 509', () => {
     assert.equal(s.p[0].discard.some(c => c.type === 'Location'), true);
     assert.equal(v.damage, 2);
 });
+
+test('lot 166 : Magical Hunny Staff', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const st = toEngineCard(en.cards.find(x => x.fullName === 'Magical Hunny Staff'));
+    assert.equal(st.complete, true);
+    const s = game(); ink(s, 0, 10);
+    put(s, 0, st); const ch = put(s, 0, C('Ami'));
+    const act = legalActions(s).find(x => x.t === 'activate');
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(ch.tmp?.traits?.includes('hunny') || ch.ext?.traits?.includes('hunny') || ch.st?.traits?.includes('hunny'), true);
+});
