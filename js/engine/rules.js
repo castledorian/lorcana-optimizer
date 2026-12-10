@@ -173,7 +173,7 @@ export function kw(inst, name) {
 }
 
 /** Restriction temporaire : « ne peut pas quêter / défier / se redresser ». */
-export const cant = (inst, what) => !!(inst.tmp?.cant?.[what] || inst.ext?.cant?.[what]);
+export const cant = (inst, what) => !!(inst.tmp?.cant?.[what] || inst.ext?.cant?.[what] || inst.card.cannot?.[what]);
 
 /** Valeur numérique d'un mot-clé (Resist, Challenger) : carte + statiques + effets. */
 export const numKw = (inst, name) => (inst.card[name] || 0) + (inst.st?.[name] || 0) + (inst.tmp?.[name] || 0) + (inst.ext?.[name] || 0);
@@ -440,6 +440,20 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.deck.push(...top); // le reste au fond du deck
                 break;
             }
+            case 'playFree': {
+                const pl = s.p[who];
+                const zone = op.from === 'discard' ? pl.discard : pl.hand;
+                const ok = c => c.type.toLowerCase() === op.kind && c.cost <= op.maxCost;
+                const cand = zone.filter(ok).sort((a, b) => b.cost - a.cost)[0];
+                lastOk = !!cand;
+                if (cand) {
+                    zone.splice(zone.indexOf(cand), 1);
+                    const placed = putIntoPlay(s, who, cand, {});
+                    triggerEffects(s, who, cand, 'play', null, placed);
+                    fireEvent(s, who, 'cardPlayed', placed);
+                }
+                break;
+            }
             case 'healAll': {
                 for (const t of s.p[who].play.filter(isCharacter)) t.damage = Math.max(0, t.damage - op.n);
                 break;
@@ -632,7 +646,8 @@ function canSing(inst, song) {
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
 export function challengeTargets(s, who, attacker) {
     const enemy = s.p[opp(who)].play;
-    const chars = enemy.filter(i => isCharacter(i) && i.exerted && !cant(i, 'challenged') && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
+    const cr = attacker.card.canChallengeReady;
+    const chars = enemy.filter(i => isCharacter(i) && (i.exerted || (cr && (!cr.trait || (i.card.traits || []).includes(cr.trait)))) && !cant(i, 'challenged') && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
     const guards = chars.filter(i => kw(i, 'bodyguard'));
     const targets = guards.length ? guards : chars;
     return targets.concat(enemy.filter(i => isLocation(i) && !cant(i, 'challenged')));
@@ -696,7 +711,7 @@ export function legalActions(s) {
         if (!isCharacter(inst) || inst.exerted) continue;
         const ready = inst.dry || kw(inst, 'rush');
         const sig = `${inst.card.id}|${inst.damage}|${inst.dry}|${inst.at}`;
-        if (inst.dry && !kw(inst, 'reckless') && !cant(inst, 'quest') && !seenQuest.has(sig)) {
+        if ((inst.dry || inst.card.questNow) && !kw(inst, 'reckless') && !cant(inst, 'quest') && !seenQuest.has(sig)) {
             seenQuest.add(sig);
             actions.push({ t: 'quest', id: inst.id });
         }
@@ -838,6 +853,7 @@ export function applyAction(s, a) {
             const toDef = Math.max(0, attStr - numKw(def, 'resist'));
             const toAtt = Math.max(0, defStr - numKw(att, 'resist'));
             pl.challenges++;
+            triggerEffects(s, who, att.card, 'challenge', null, att);
             fireEvent(s, who, 'allyChallenge', att);
             triggerEffects(s, opp(who), def.card, 'challenged', null, def);
             s.inChallenge = true;

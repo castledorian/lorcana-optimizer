@@ -53,7 +53,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(put |otherwise|if you do|you may reveal|they |he |she |then |return |those |the rest|and )/i;
+    const CONTINUATION = /^(put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (const piece of cleaned) {
         const prev = merged[merged.length - 1];
@@ -120,6 +120,10 @@ export function parseEffects(card) {
 
         // Capacités statiques simples
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
+        if ((m = s.match(/^This character can't (challenge|quest)$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
+        if (/^This character can't ready at the start of your turn$/i.test(s)) { (keywords.cannot ||= {}).ready = true; continue; }
+        if (/^This character can quest the turn (?:he|she|it|they)(?:'s| is) played$/i.test(s)) { keywords.questNow = true; continue; }
+        if ((m = s.match(/^This character can challenge ready (?:(\w+) )?characters$/i))) { keywords.canChallengeReady = { trait: m[1] && !/^other$/i.test(m[1]) ? m[1].toLowerCase() : null }; continue; }
         if ((m = s.match(/^This character enters play with (\d+) damage$/i))) { keywords.entersDamage = +m[1]; continue; }
         if ((m = s.match(/^If you have (\d+) or more cards in your hand, this character can't ready$/i))) { keywords.cantReadyHand = +m[1]; continue; }
         if ((m = s.match(/^If this is your first turn and you're not the first player, you pay (\d+) less to play this character$/i))) { keywords.firstTurnDiscount = +m[1]; continue; }
@@ -133,6 +137,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
@@ -411,6 +416,7 @@ function parseOps(body) {
     for (const part of parts) {
         let m;
         let p = part.replace(/^you may\s+/i, m => m).replace(/\banother chosen\b/i, 'chosen'); // « may » = choix : on l'exécute si utile
+        p = p.replace(/^then,?\s+/i, '').replace(/^you may\s+/i, '');
         const follow = p.match(/^if you do,\s*(.*)$/i);
         if (follow) {
             const inner = parseOps(follow[1].replace(/^you may\s+/i, ''));
@@ -423,7 +429,7 @@ function parseOps(body) {
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
         else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
-        else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^(?:each|chosen) opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
         else if (/^return this (?:card|character|item) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
@@ -440,6 +446,7 @@ function parseOps(body) {
             if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
         }
         else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
+        else if ((m = p.match(/^play (?:a|an) (character|item|location)(?: card)?(?: with cost (\d+) or less)?(?: from your (hand|discard))? for free$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand' });
         else if ((m = p.match(/^remove up to (\d+) damage from each of your characters$/i))) ops.push({ op: 'healAll', n: +m[1] });
         else if (/^each opponent chooses and banishes one of their characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'banish' });
         else if (/^each opponent chooses and exerts one of their ready characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'exert' });
@@ -494,6 +501,9 @@ export function toEngineCard(raw) {
         challenger: keywords.challenger,
         entersExerted: !!keywords.entersExerted,
         entersDamage: keywords.entersDamage || 0,
+        cannot: keywords.cannot || null,
+        questNow: !!keywords.questNow,
+        canChallengeReady: keywords.canChallengeReady || null,
         discountPer: keywords.discountPer || null,
         discountIf: keywords.discountIf || null,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
