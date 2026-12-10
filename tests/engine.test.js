@@ -1754,3 +1754,22 @@ test('lot 77 : Zipper (⛉ ajouté à ¤), Genie (se remélange pour piocher)', 
     assert.equal(s.p[0].hand.length, 3);
     assert.ok(s.p[0].deck.includes(g) || s.p[0].hand.includes(g));
 });
+
+test('lot 78 : Nani\'s Payback, Dinner Bell, Moana (encrer depuis la défausse)', () => {
+    const n = C('Nani', { type: 'Action', fullText: 'Each opponent loses lore equal to the damage on chosen character of yours, to a maximum of 4 lore each.' });
+    assert.equal(n.complete, true, JSON.stringify(n.unparsed));
+    const d = C('Dinner', { type: 'Action', fullText: 'Draw cards equal to the damage on chosen character of yours, then banish them.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const mo = C('Moana', { fullText: 'You can ink cards from your discard.' });
+    assert.equal(mo.complete, true, JSON.stringify(mo.unparsed));
+    const s = game(); put(s, 0, mo);
+    const x = C('Jetée'); s.p[0].discard = [x]; s.p[0].hand = [];
+    const a = legalActions(s).find(t => t.t === 'ink' && t.from === 'discard');
+    assert.ok(a);
+    applyAction(s, a);
+    assert.equal(s.p[0].inkwell.length, 1); assert.equal(s.p[0].discard.length, 0);
+    // Nani
+    const s2 = game(); ink(s2, 0, 5); const v = put(s2, 0, C('Blessé', { willpower: 9 })); v.damage = 6; s2.p[1].lore = 10; s2.p[0].hand = [n];
+    applyAction(s2, legalActions(s2).find(t => t.t === 'play' && t.h === 0));
+    assert.equal(s2.p[1].lore, 6);
+});

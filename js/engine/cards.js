@@ -174,6 +174,7 @@ export function parseEffects(card) {
             else if ((k = m[1].match(/^(?:(\w+) )?(action|item|character|song) card in your discard$/i))) dp = { what: 'discard', kind: k[2].toLowerCase(), trait: k[1] ? k[1].toLowerCase() : null };
             if (dp) { keywords.discountPer = { ...dp, n: +m[2] }; continue; }
         }
+        if (/^You can ink cards from your discard$/i.test(s)) { keywords.inkFromDiscard = true; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
         if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
             const cond = parseCond(m[1]);
@@ -520,7 +521,9 @@ function parseTargetedOpInner(p, ops) {
     let m, spec;
     const T = '(chosen .+?)';
     const duration = txt => (/until the start of your next turn|during their next turn/i.test(txt) ? 'next' : 'turn');
-    if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
+    if ((m = p.match(new RegExp(`^each opponent loses lore equal to the damage on ${T}(?:, to a maximum of (\\d+) lore each)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'byDamage', kind: 'oppLose', max: m[2] ? +m[2] : 99, target: spec });
+    else if ((m = p.match(new RegExp(`^draw cards equal to the damage on ${T}, then banish (?:them|him|her|it)$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'byDamage', kind: 'drawBanish', target: spec });
+    else if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
     else if ((m = p.match(new RegExp(`^give ${T} ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^give ${T} (Challenger|Resist) \\+(\\d+)(?: and (Challenger|Resist) \\+(\\d+))?(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
@@ -647,6 +650,7 @@ function parseOps(body) {
 
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
+    if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];
     const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
@@ -874,6 +878,7 @@ export function toEngineCard(raw) {
         discountPer: keywords.discountPer || null,
         discountIfs: keywords.discountIfs || null,
         playUnless: keywords.playUnless || null,
+        inkFromDiscard: !!keywords.inkFromDiscard,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
         shift: keywords.shift,

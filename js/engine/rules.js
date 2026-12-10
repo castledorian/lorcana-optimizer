@@ -764,7 +764,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (let k = 0; k < op.n && pl.deck.length; k++) pl.inkwell.push({ card: pl.deck.shift(), ready: !!op.ready });
                 break;
             }
-            case 'damage': case 'banish': case 'bounce': case 'inkTarget': case 'bottomTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
+            case 'damage': case 'byDamage': case 'banish': case 'bounce': case 'inkTarget': case 'bottomTarget': case 'exert': case 'ready': case 'heal': case 'buff': case 'grant': {
                 if (op.times > 1 && !op.ref) {
                     const used = new Set();
                     for (let k = 0; k < op.times; k++) {
@@ -791,6 +791,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 lastTarget = found;
                 const { inst: t, side } = found;
                 if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : op.n);
+                else if (op.op === 'byDamage') {
+                    const d = t.damage;
+                    if (op.kind === 'oppLose') { const o = s.p[opp(who)]; o.lore = Math.max(0, o.lore - Math.min(d, op.max)); }
+                    else { draw(s, who, d); banish(s, side, t); }
+                }
                 else if (op.op === 'banish') banish(s, side, t);
                 else if (op.op === 'bounce') { t.bouncing = true; banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
                 else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
@@ -1048,6 +1053,7 @@ export function legalActions(s) {
         pl.hand.forEach((c, h) => {
             if (c.inkable && !seen.has(c.id)) { seen.add(c.id); actions.push({ t: 'ink', h }); }
         });
+        if (pl.play.some(i => i.card.inkFromDiscard)) pl.discard.forEach((c, h) => { if (c.inkable && !seen.has('d' + c.id)) { seen.add('d' + c.id); actions.push({ t: 'ink', h, from: 'discard' }); } });
     }
 
     // Jouer des cartes
@@ -1205,7 +1211,7 @@ export function applyAction(s, a) {
     const pl = s.p[who];
     switch (a.t) {
         case 'ink': {
-            const [c] = pl.hand.splice(a.h, 1);
+            const [c] = (a.from === 'discard' ? pl.discard : pl.hand).splice(a.h, 1);
             pl.inkwell.push({ card: c, ready: true });
             pl.inked = true;
             fireEvent(s, who, 'inked', null);
