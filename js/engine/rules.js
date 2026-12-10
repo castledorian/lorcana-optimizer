@@ -215,7 +215,8 @@ export const isLocation = i => i.card.type === 'Location';
 
 export function strengthOf(inst) {
     const bonus = inst.card.strengthIfUndamaged && inst.damage === 0 ? inst.card.strengthIfUndamaged : 0;
-    return Math.max(0, inst.card.strength + bonus + (inst.tmp?.strength || 0) + (inst.ext?.strength || 0) + (inst.st?.strength || 0));
+    const total = inst.card.strength + bonus + (inst.tmp?.strength || 0) + (inst.ext?.strength || 0) + (inst.st?.strength || 0);
+    return Math.max(0, inst.st?.floorStr ? Math.max(total, inst.card.strength + bonus) : total);   // Elisa Maza : jamais sous la valeur imprimée
 }
 export function loreOf(inst) {
     return Math.max(0, inst.card.lore + (inst.tmp?.lore || 0) + (inst.ext?.lore || 0) + (inst.st?.lore || 0));
@@ -1200,6 +1201,7 @@ export function refreshStatics(s) {
                     if (st.noDamage) cur.noDamage = true;
                     if (st.noDmgUnlessCh) cur.noDmgUnlessCh = true;
                     if (st.noStone) cur.noStone = true;
+                    if (st.floorStr) cur.floorStr = true;
                     if (st.noChallengeDmg) cur.noChallengeDmg = true;
                     if (st.grantEffects) cur.effects = (cur.effects || []).concat(st.grantEffects);
                     if (st.grantAbilities) cur.abilities = (cur.abilities || []).concat(st.grantAbilities);

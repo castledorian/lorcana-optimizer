@@ -2701,3 +2701,15 @@ test('lot 141 : Ichabod Crane, Mulan - Standing Her Ground', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === ich.id));
     assert.equal(s.p[0].inkwell.length, before + 1);
 });
+
+test('lot 142 : Elisa Maza - Transformed Gargoyle (¤ jamais sous la valeur imprimée)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const elisa = toEngineCard(en.cards.find(x => x.fullName === 'Elisa Maza - Transformed Gargoyle'));
+    assert.equal(elisa.complete, true);
+    const s = game();
+    put(s, 0, elisa);
+    const a = put(s, 0, C('A', { strength: 3 }));
+    a.tmp = { strength: -2 };
+    refreshStatics(s);
+    assert.equal(strengthOf(a), 3);
+});
