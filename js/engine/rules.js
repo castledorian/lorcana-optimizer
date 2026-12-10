@@ -1092,6 +1092,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'selfTopdeck': if (self) { const pl = s.p[who]; const i = pl.play.indexOf(self); if (i >= 0) { pl.play.splice(i, 1); pl.deck.unshift(self.card); } } break;
             case 'banishSelf': if (self) banish(s, who, self); break;
+            case 'discardMatch': {
+                const pl = s.p[who];
+                const list = pl.hand.filter(c => (c.type === 'Character' && hasTr(c, op.trait)) || c.type.toLowerCase() === op.kind);
+                if (!list.length) { lastOk = false; break; }
+                const worst = list.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0];
+                pl.hand.splice(pl.hand.indexOf(worst), 1); pl.discard.push(worst);
+                lastOk = true;
+                break;
+            }
             case 'discardThen': {
                 const pl = s.p[who];
                 const ok = c => !op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind);
