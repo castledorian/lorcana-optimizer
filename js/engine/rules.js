@@ -1083,7 +1083,7 @@ function targetChoices(s, who, card, trigger) {
 /* ------------------------------------------------------------------ */
 
 function canSing(inst, song) {
-    return isCharacter(inst) && inst.dry && !inst.exerted && !cant(inst, 'sing') && singVal(inst) >= song.cost;
+    return isCharacter(inst) && inst.dry && !inst.exerted && !cant(inst, 'sing') && !inst.card.singTogetherOnly && singVal(inst) >= song.cost;
 }
 
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
@@ -1093,7 +1093,7 @@ export function challengeTargets(s, who, attacker) {
     const chars = enemy.filter(i => isCharacter(i) && (i.exerted || (cr && (!cr.trait || (i.card.traits || []).includes(cr.trait)))) && !cant(i, 'challenged') && (!kw(i, 'evasive') || kw(attacker, 'evasive') || kw(attacker, 'alert')));
     const guards = chars.filter(i => kw(i, 'bodyguard'));
     const targets = guards.length ? guards : chars;
-    return targets.concat(enemy.filter(i => isLocation(i) && !cant(i, 'challenged')));
+    return targets.concat(enemy.filter(i => isLocation(i) && !cant(i, 'challenged') && !(i.st?.cant?.challengedByCost != null && attacker.card.cost <= i.st.cant.challengedByCost)));
 }
 
 export function legalActions(s) {

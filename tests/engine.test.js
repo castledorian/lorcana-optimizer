@@ -2124,3 +2124,15 @@ test('lot 104 : Alien, Vincenzo, Gizmoduck, If I Didn\'t Have You, Woody & Buzz'
     s2.p[0].hand = [C('x')]; refreshStatics(s2);
     assert.ok(legalActions(s2).some(x => x.t === 'play'));
 });
+
+test('lot 105 : Club Door, Meilin Lee (Sing Together obligatoire)', () => {
+    const cd = C('Club Door', { type: 'Item', cost: 3, fullText: "If you have a character named Fat Cat in play, you may play this card for free.\nYour locations can't be challenged by characters with cost 2 or less." });
+    assert.equal(cd.complete, true, JSON.stringify(cd.unparsed));
+    const ml = C('Meilin', { fullText: "This character can't sing songs without Sing Together." });
+    assert.equal(ml.complete, true, JSON.stringify(ml.unparsed));
+    const s = game(); put(s, 0, C('Fat Cat')); assert.equal(costOf(s, 0, cd), 0);
+    const s2 = game(); put(s2, 0, cd);
+    const loc = put(s2, 0, toEngineCard({ fullName: 'L', name: 'L', type: 'Location', cost: 1, willpower: 5, lore: 1, moveCost: 1 }));
+    const att = put(s2, 1, C('Petit', { cost: 2 })); att.dry = true; s2.active = 1; refreshStatics(s2);
+    assert.ok(!legalActions(s2).some(x => x.t === 'challenge' && x.target === loc.id));
+});
