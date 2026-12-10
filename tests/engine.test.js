@@ -1097,3 +1097,15 @@ test('lot 27 : conditions de zone et de statistiques, cibles avec mot-clé, list
     const d = C('Gros', { fullText: 'When you play this character, if you have a character with 4 ⛉ or more in play, gain 1 lore.' });
     assert.equal(d.complete, true, JSON.stringify(d.unparsed));
 });
+
+test('lot 28 : sacrifice puis effet, retour en main puis gain, personnage joué de telle classe', () => {
+    const a = C('Cercle', { type: 'Action', fullText: 'Banish chosen character of yours to banish chosen character.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Coupe', { type: 'Item', fullText: 'THE PERFECT CAST ⟳, 1 ⬡, Banish this item — Return chosen exerted character of yours to your hand to gain 2 lore.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Costume', { type: 'Item', fullText: 'SUIT UP ⟳, 2 ⬡ — If you played a Hero character this turn, draw a card.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); ink(s, 0, 3); put(s, 0, c); s.p[0].deck = [C('X')]; s.p[0].playedTraits = ['hero'];
+    applyAction(s, legalActions(s).find(x => x.t === 'activate'));
+    assert.equal(s.p[0].hand.length, 1);
+});

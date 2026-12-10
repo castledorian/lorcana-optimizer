@@ -103,6 +103,8 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.challenges = 0;
     pl.actions = 0;
     pl.charsPlayed = 0;
+    pl.playedTraits = [];
+    pl.healed = 0;
     pl.quests = 0;
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
     s.chBanished = [false, false];
@@ -612,7 +614,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
                 else if (op.op === 'exert') t.exerted = true;
                 else if (op.op === 'ready') t.exerted = false;
-                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); if (had > t.damage && s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); }
+                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
                 else {
                     const slot = op.duration === 'next' ? 'ext' : 'tmp';
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
@@ -634,6 +636,9 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.playedTrait && !(pl.playedTraits || []).includes(cond.playedTrait)) return false;
+    if (cond.anyQuested && !(s.p[s.active].quests > 0)) return false;
+    if (cond.healedThisTurn && !(pl.healed > 0)) return false;
     if (cond.charStat && !pl.play.some(i => isCharacter(i) && !(cond.charStat.other && i.card === card) && (cond.charStat.stat === 'willpower' ? willpowerOf(i) : strengthOf(i)) >= cond.charStat.n)) return false;
     if (cond.anyUnder && !pl.play.some(i => (isCharacter(i) || isLocation(i)) && i.under > 0)) return false;
     if (cond.discardTraitAtLeast && pl.discard.filter(c => c.type === 'Character' && (c.traits || []).includes(cond.discardTraitAtLeast.trait)).length < cond.discardTraitAtLeast.n) return false;
@@ -980,7 +985,7 @@ export function applyAction(s, a) {
                 pl.discard.push(c);
             } else {
                 const placed = putIntoPlay(s, who, c, { exerted: !!a.exerted });
-                if (c.type === 'Character') pl.charsPlayed = (pl.charsPlayed || 0) + 1;
+                if (c.type === 'Character') { pl.charsPlayed = (pl.charsPlayed || 0) + 1; pl.playedTraits = (pl.playedTraits || []).concat(c.traits || []); }
                 triggerEffects(s, who, c, 'play', a.target, placed);
                 fireEvent(s, who, 'cardPlayed', placed);
             }

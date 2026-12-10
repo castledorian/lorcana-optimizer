@@ -100,14 +100,14 @@ export function parseEffects(card) {
         if ((m = s.match(/^Shift (\d+)$/i))) { keywords.shift = +m[1]; continue; }
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
 
-        const COST_TOK = "(?:⟳|\\d+|Banish this (?:item|character|location)|Choose and discard a card|Banish chosen character of yours|Deal 1 damage to this character)";
+        const COST_TOK = "(?:⟳|\\d+|Banish this (?:item|character|location)|Choose and discard a card|Banish chosen character of yours|Banish one of your characters|Deal 1 damage to this character)";
         if ((m = s.match(new RegExp(`^(?:[^a-z⟳—]*?\\s)?(${COST_TOK}(?:\\s*,\\s*${COST_TOK})*)\\s*[—-]\\s*(.*)$`)))) {
             let ink = 0, exert = false, banishSelf = false, discard = 0, sacrifice = false, selfDamage = 0;
             for (const tok of m[1].split(/\s*,\s*(?=⟳|\d+$|\d+\s|Banish|Choose|Deal)/)) {
                 if (tok === '⟳') exert = true;
                 else if (/^\d+$/.test(tok)) ink += +tok;
                 else if (/^Choose and discard/i.test(tok)) discard = 1;
-                else if (/^Banish chosen character/i.test(tok)) sacrifice = true;
+                else if (/^Banish (?:chosen character|one of your characters)/i.test(tok)) sacrifice = true;
                 else if (/^Deal 1 damage/i.test(tok)) selfDamage = 1;
                 else banishSelf = true;
             }
@@ -344,6 +344,9 @@ function parseCond(text) {
     if ((m = t.match(/^you(?:'ve| have)? played (\d+) or more cards this turn$/i))) return { playedAtLeast: +m[1] };
     if (/^a character was banished in a challenge this turn$/i.test(t)) return { banishedInChallenge: 'any' };
     if (/^an opposing character was banished in a challenge this turn$/i.test(t)) return { banishedInChallenge: 'opp' };
+    if ((m = t.match(/^you(?:'ve)? played an? ([A-Z][\w']*(?: [A-Z][\w']*)*) character this turn$/))) return { playedTrait: m[1].toLowerCase() };
+    if (/^a character quested this turn$/i.test(t)) return { anyQuested: true };
+    if (/^you removed damage from a character this turn$/i.test(t)) return { healedThisTurn: true };
     if (/^you played a song this turn$/i.test(t)) return { playedSong: true };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
@@ -492,6 +495,11 @@ function parseOps(body) {
     if (look) return [{ op: 'search', n: num(look[1].toLowerCase()) || 1, kind: (look[2] || '').toLowerCase() || null }];
     const dig = parseDig(body);
     if (dig) return [dig];
+    let rt;
+    if ((rt = body.match(/^(return chosen .+? to (?:their|your|its) (?:player's )?hand) to (gain \d+ lore|draw (?:a|\d+) cards?)$/i))) {
+        const a1 = parseOps(rt[1]), a2 = parseOps(rt[2]);
+        if (a1 && a2) return [...a1, { op: 'ifDone', ops: a2 }];
+    }
     let rv;
     if ((rv = body.match(/^reveal the top card of your deck\.?\s*if it's (?:an? )?(?:(?!character\b|item\b|action\b|location\b|song\b)([\w' ]+?) )?(?:(character|item|action|location|song) )?card(?: with cost (\d+) or less)?(?: named (.+?))?,? (?:you may )?put it into your hand\.?\s*otherwise,? put it on the bottom of your deck\.?$/i))) {
         return [{ op: 'revealTop', kind: rv[2] ? rv[2].toLowerCase() : null, trait: rv[1] ? rv[1].toLowerCase() : null, maxCost: rv[3] ? +rv[3] : null, named: rv[4] || null }];
@@ -569,7 +577,7 @@ function parseOps(body) {
         else if (/^they can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readyOthers') ops[ops.length - 1].noQuest = true;
         else if (/^banish (?:this (?:item|character|location)|him|her|it)$/i.test(p)) ops.push({ op: 'banishSelf' });
         else if (/^discard a card at random$/i.test(p)) ops.push({ op: 'discardRandom' });
-        else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && !/^banish/i.test(m[1])) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
+        else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && true) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
         else if ((m = p.match(/^put the top card of your deck facedown under (one of your characters or locations with Boost|him|her|it|this character)$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
