@@ -1692,3 +1692,21 @@ test('lot 73 : « can\'t play unless », « can\'t be challenged » conditionné
     refreshStatics(s2); assert.ok(!(b.st && b.st.cant && b.st.cant.challenged));
     su.exerted = true; refreshStatics(s2); assert.ok(b.st.cant.challenged);
 });
+
+test('lot 74 : « pay N and banish this item to … », Wreck-It Ralph', () => {
+    const rq = C('Robot Queen', { type: 'Item', fullText: 'Whenever you play a character, you may pay 1 ⬡ and banish this item to deal 2 damage to chosen character.' });
+    assert.equal(rq.complete, true, JSON.stringify(rq.unparsed));
+    const ralph = C('Ralph', { strength: 4, fullText: 'When this character is banished, banish all characters with ¤ equal to or less than the ¤ he had in play.' });
+    assert.equal(ralph.complete, true, JSON.stringify(ralph.unparsed));
+    const s = game();
+    const r = put(s, 0, ralph);
+    const small = put(s, 1, C('Petit', { strength: 3 })); const big = put(s, 1, C('Gros', { strength: 5 }));
+    const mine = put(s, 0, C('Ami', { strength: 4 }));
+    r.exerted = true;
+    const att = put(s, 1, C('Tueur', { strength: 9 })); att.dry = true;
+    s.active = 1; refreshStatics(s);
+    const ch = legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === r.id);
+    assert.ok(ch);
+    applyAction(s, ch);
+    assert.ok(!s.p[1].play.includes(small)); assert.ok(s.p[1].play.includes(big)); assert.ok(!s.p[0].play.includes(mine));
+});
