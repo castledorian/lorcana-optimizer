@@ -478,6 +478,12 @@ function parseTargetedOpInner(p, ops) {
     } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn| until the start of your next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: m[2].toLowerCase(), duration: 'next' });
     }
+    else if ((m = p.match(new RegExp(`^(?:until the start of your next turn, )?${T} can't challenge and must quest(?: during their next turn)?(?: if able)?(?: during their next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        // « doit quêter » non modélisé : l'adversaire quêterait de toute façon avec un personnage qui ne peut pas défier
+        ops.push({ op: 'restrict', target: spec, what: 'challenge', duration: 'next' });
+    }
+    else if ((m = p.match(new RegExp(`^${T} gets? \\+¤ equal to (?:their|his|her|its) ⛉(?: this turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthFrom: 'willpower', duration: 'turn' });
+    else if ((m = p.match(new RegExp(`^${T} gets? \\+(\\d+) ¤ this turn for each song card in your discard$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthPerSong: +m[2], duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} can't be challenged(?: until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: 'challenged', duration: /next turn/i.test(p) ? 'next' : 'turn' });
     } else if ((m = p.match(new RegExp(`^${T} (?:gets?|gains?) (.+?)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {

@@ -670,6 +670,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const slot = op.duration === 'next' ? 'ext' : 'tmp';
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
                     if (op.op === 'buff') {
+                        if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);
+                        if (op.strengthPerSong) cur.strength = (cur.strength || 0) + op.strengthPerSong * s.p[who].discard.filter(c => c.isSong).length;
                         if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
                         if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
                         if (op.resist) cur.resist = (cur.resist || 0) + op.resist;
