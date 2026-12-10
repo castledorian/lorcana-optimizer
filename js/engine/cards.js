@@ -598,6 +598,7 @@ function parseTargetedOpInner(p, ops) {
     else if ((m = p.match(/^add (?:his|her|its) ⛉ to ((?:another )?chosen character)'s ¤ this turn$/i)) && (spec = parseTarget(m[1].replace(/^another /, '')))) ops.push({ op: 'buff', target: { ...spec, exclSelf: true }, strengthFrom: 'selfWillpower', duration: 'turn' });
     else if ((m = p.match(/^shuffle this (?:card|character) into your deck to (.+)$/i)) && parseOps(m[1])) ops.push({ op: 'shuffleSelfIn' }, ...parseOps(m[1]));
     else if ((m = p.match(new RegExp(`^${T} gets? \\+¤ equal to (?:their|his|her|its) ⛉(?: this turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthFrom: 'willpower', duration: 'turn' });
+    else if ((m = p.match(new RegExp(`^${T} takes no damage while challenging this turn$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, noChDmg: true, duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} gets? \\+(\\d+) ¤ this turn for each song card in your discard$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthPerSong: +m[2], duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} can challenge ready characters this turn$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, ccr: true, duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} can't be challenged(?: until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
@@ -690,6 +691,8 @@ function parseOps(body) {
     if (/^(?:you may )?look at the top card of your deck\.?\s*put it on either the top of your deck or into your discard\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1, rest: 'discard' }];
     if (/^(?:you may )?look at the top card of chosen player's deck\.?\s*put it on either the top or the bottom of their deck\.?$/i.test(body)) return [{ op: 'scryOpp' }];
 
+    // Partie « si vous avez 2 adversaires ou plus » : sans objet dans une partie à 2 joueurs (le simulateur n'en gère que 2).
+    if ((rv = body.match(/^until the start of your next turn, chosen opposing character gains reckless and, if you have 2 or more opponents, can't challenge your characters or locations\.?$/i))) return [{ op: 'grant', target: parseTarget('chosen opposing character'), kw: 'reckless', duration: 'next' }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
     if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];

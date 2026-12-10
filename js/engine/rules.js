@@ -844,6 +844,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
                     if (op.op === 'buff') {
                         if (op.ccr) cur.ccr = { trait: null };
+                        if (op.noChDmg) cur.noChDmg = true;
                         if (op.strengthFrom === 'selfWillpower' && self) cur.strength = (cur.strength || 0) + willpowerOf(self);
                         if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);
                         if (op.strengthPerSong) cur.strength = (cur.strength || 0) + op.strengthPerSong * s.p[who].discard.filter(c => c.isSong).length;
@@ -1348,7 +1349,7 @@ export function applyAction(s, a) {
             triggerEffects(s, who, att.card, 'selfExert', null, att);
             triggerEffects(s, who, att.card, 'challenge', null, att);
             s.chDef = null;
-            const toAttFinal = (s.chNoDmg || s.chNoDmgAll) ? 0 : toAtt; const toDefFinal = s.chNoDmgAll ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;
+            const toAttFinal = (s.chNoDmg || s.chNoDmgAll || att.tmp?.noChDmg) ? 0 : toAtt; const toDefFinal = s.chNoDmgAll ? 0 : toDef; s.chNoDmg = false; s.chNoDmgAll = false;
             fireEvent(s, who, 'allyChallenge', att);
             fireEvent(s, opp(who), 'oppChallenge', att, who);
             fireEvent(s, opp(who), 'allyChallenged', def);
