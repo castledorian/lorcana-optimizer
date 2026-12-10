@@ -129,6 +129,7 @@ export function parseEffects(card) {
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
         // Capacités statiques simples
+        if (/^This (?:character|item|location) may enter play exerted$/i.test(s)) { continue; } // facultatif sans effet : un joueur rationnel ne le choisit jamais
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
         if ((m = s.match(/^This character can't (challenge|quest)$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
         if (/^This character can't ready at the start of your turn$/i.test(s)) { (keywords.cannot ||= {}).ready = true; continue; }
@@ -154,7 +155,8 @@ export function parseEffects(card) {
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
-        else if ((m = s.match(/^Whenever this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character sings a song[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('sing'); body = m[1]; }
+        else if ((m = s.match(/^When(?:ever)? this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
         else if ((m = s.match(/^At the start of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('startTurn'); body = m[1]; }
         else if ((m = s.match(/^(?:During your turn, )?whenever this character banishes another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengeBanish'); body = m[1]; }
@@ -474,7 +476,7 @@ function parseOps(body) {
     if (/^look at the top card of your deck\.?\s*put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'scry', n: 1, top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
-    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw\b|gain\b|deal\b)/i).map(p => p.trim()).filter(Boolean);
+    const parts = body.split(/\.\s*|;\s*|,\s*then\s+|\s+and\s+(?=draw\b|gain\b|deal\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
         let m;
@@ -490,7 +492,13 @@ function parseOps(body) {
         if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
-        else if ((m = p.match(/^gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
+        else if ((m = p.match(/^(?:you )?gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
+        else if ((m = p.match(/^your other (\w+) characters get ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', other: true, trait: m[1].toLowerCase(), [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: 'turn' });
+        else if ((m = p.match(/^your (other )?characters with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) get ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', other: !!m[1], withKw: m[2].toLowerCase(), [m[4] === '¤' ? 'strength' : 'lore']: +m[3], duration: 'turn' });
+        else if ((m = p.match(/^your (other )?characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', other: !!m[1], resist: +m[2], duration: /next/.test(m[3]) ? 'next' : 'turn' });
+        else if (/^put this card into your inkwell facedown and exerted$/i.test(p)) ops.push({ op: 'selfToInk' });
+        else if (/^ready all cards in your inkwell$/i.test(p)) ops.push({ op: 'inkReadyAll' });
+        else if ((m = p.match(/^opponents can't play (actions|actions or items) until the start of your next turn$/i))) ops.push({ op: 'lockOpp', items: /items/.test(m[1]) });
         else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
         else if ((m = p.match(/^(?:each|chosen) opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
