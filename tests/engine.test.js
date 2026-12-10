@@ -2657,3 +2657,18 @@ test('lot 137b : Woody - Leader of the Toys, Powerline - World\'s Greatest Rock 
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.ok(s.p[0].hand.includes(room));
 });
+
+test('lot 139 : Cinderella - Dream Come True, Pluto - Clever Cluefinder', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Cinderella - Dream Come True', 'Pluto - Clever Cluefinder']) assert.equal(get(n).complete, true, n);
+    // Pluto sans Détective : l'objet de la défausse retourne sur le dessus du deck
+    const s = game();
+    const pluto = put(s, 0, get('Pluto - Clever Cluefinder')); pluto.dry = true;
+    const item = toEngineCard({ fullName: 'Obj', name: 'Obj', type: 'Item', cost: 1, fullText: '' });
+    s.p[0].discard = [item]; s.p[0].deck = [C('x')];
+    const act = legalActions(s).find(x => x.t === 'activate' && x.id === pluto.id);
+    assert.ok(act);
+    applyAction(s, act);
+    assert.equal(s.p[0].deck[0], item); assert.ok(!s.p[0].hand.includes(item));
+});

@@ -451,6 +451,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'if': {
                 if (condOk(s, who, op.cond, self?.card, null, self)) { const r = runOps(s, who, op.ops, targetId, self, lastIn); if (r) lastOk = true; }
+                else if (op.elseOps) { const r = runOps(s, who, op.elseOps, targetId, self, lastIn); if (r) lastOk = true; }
                 else lastOk = false;
                 break;
             }
@@ -569,7 +570,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const cands = pl.discard.filter(ok).sort((a, b) => (b.cost + b.lore) - (a.cost + a.lore));
                 lastOk = cands.length > 0;
                 s.lastRecurred = cands[0] || null;
-                if (cands.length) pl.hand.push(pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]);
+                if (cands.length) { const got = pl.discard.splice(pl.discard.lastIndexOf(cands[0]), 1)[0]; if (op.toDeckTop) pl.deck.unshift(got); else pl.hand.push(got); }
                 break;
             }
             case 'restrict': {
@@ -610,6 +611,13 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'oppReadyLimit': {   // Marshmallow : l'adversaire ne peut redresser qu'un seul personnage (le plus fort, par hypothèse)
                 const chars = s.p[opp(who)].play.filter(isCharacter).sort((a, b) => strengthOf(b) - strengthOf(a));
                 for (const t of chars.slice(1)) { const cur = t.ext || { until: who }; cur.cant = { ...(cur.cant || {}), ready: true }; t.ext = cur; }
+                break;
+            }
+            case 'handToInkDraw': {   // Cinderella - Dream Come True : encre la carte inkable la moins utile de la main pour piocher
+                const pl = s.p[who];
+                const c = pl.hand.filter(h => h.inkable).sort((a, b) => (a.lore + a.strength + a.cost) - (b.lore + b.strength + b.cost))[0];
+                if (!c) { lastOk = false; break; }
+                pl.hand.splice(pl.hand.indexOf(c), 1); pl.inkwell.push({ card: c, ready: true }); draw(s, who, 1);
                 break;
             }
             case 'search': {
