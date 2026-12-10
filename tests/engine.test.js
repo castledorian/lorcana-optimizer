@@ -2551,3 +2551,10 @@ test('lot 130 : Buzz Grounded, Morph, Incrediboy', () => {
     buzz.tmp = { kw: { evasive: true } };
     assert.ok(!kw(buzz, 'evasive'));
 });
+
+test('lot 131 : Tigger - Hunny Barbarian', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const tig = toEngineCard(en.cards.find(x => x.fullName === 'Tigger - Hunny Barbarian'));
+    assert.equal(tig.complete, true);
+    assert.ok(tig.effects.some(e => e.trigger === 'challenge'));
+});
