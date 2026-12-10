@@ -110,6 +110,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.quests = 0;
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
     s.chBanished = [false, false];
+    s.dmgTurn = [false, false];
     s.bThis = [[], []];
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
     for (const side of s.p) if (side.lock && side.lock.until === who) side.lock = null;
@@ -252,6 +253,7 @@ function damage(s, who, inst, n, reduced = false) {
     if (!reduced) n -= numKw(inst, 'resist');   // Resist réduit aussi les dégâts d'effets (sauf « can't be reduced by Resist »)
     if (n <= 0 || inst.st?.noDamage) return;
     inst.damage += n;
+    s.dmgTurn = (s.dmgTurn || [false, false]).map((v, k) => v || k === who);
     if (inst.damage >= willpowerOf(inst)) banish(s, who, inst);
 }
 
@@ -308,6 +310,7 @@ function autoTarget(s, who, op) {
     const list = specCandidates(s, who, op.target).filter(i => !op.exclude || !op.exclude.has(i));
     if (!list.length) return null;
     const harmful = ['damage', 'banish', 'bounce', 'inkTarget', 'bottomTarget', 'exert'].includes(op.op) || (op.op === 'buff' && (op.strength < 0 || op.lore < 0));
+    if (op.gainLoreEqual) return list.slice().sort((x, y) => loreOf(y) - loreOf(x))[0];   // « gain lore equal to … » : le plus gros ◊
     const mine = list.filter(i => s.p[who].play.includes(i));
     const theirs = list.filter(i => !s.p[who].play.includes(i));
     const pool = harmful ? (theirs.length ? theirs : []) : (mine.length ? mine : []);
@@ -875,6 +878,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (op.op === 'buff') {
                         if (op.ccr) cur.ccr = { trait: null };
                         if (op.noChDmg) cur.noChDmg = true;
+                        if (op.gainLoreEqual) addLore(s, who, loreOf(t));
                         if (op.strengthFrom === 'selfWillpower' && self) cur.strength = (cur.strength || 0) + willpowerOf(self);
                         if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);
                         if (op.strengthPerSong) cur.strength = (cur.strength || 0) + op.strengthPerSong * s.p[who].discard.filter(c => c.isSong).length;
@@ -895,6 +899,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
+    if (cond.oppDamagedThis && !(s.dmgTurn && s.dmgTurn[opp(who)])) return false;
     if (cond.namedItems && pl.play.filter(i => i.card.type === 'Item' && i.card.name === cond.namedItems.name).length < cond.namedItems.n) return false;
     if (cond.charHereKw && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id && kw(i, cond.charHereKw)))) return false;
     if (cond.myTurn && s.active !== who) return false;
