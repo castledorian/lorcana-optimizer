@@ -1813,3 +1813,22 @@ test('lot 81 : « takes no damage from the challenge » (Beast, Rafiki)', () => 
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === i.id));
     assert.equal(i.damage, 0); assert.equal(e.damage, 2);
 });
+
+test('lot 82 : Can\'t Hold It Back Anymore, Sabotage', () => {
+    const c = C('Cant', { type: 'Action', cost: 3, fullText: "Exert chosen opposing character. Move all damage counters from all other characters to that character." });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const sab = C('Sabotage', { type: 'Action', cost: 3, fullText: 'Banish chosen item or location and all other items or locations with the same name.' });
+    assert.equal(sab.complete, true, JSON.stringify(sab.unparsed));
+    const s = game(); ink(s, 0, 5);
+    const a = put(s, 0, C('A', { willpower: 6 })); a.damage = 2;
+    const e = put(s, 1, C('E', { willpower: 9 })); const f = put(s, 1, C('F', { willpower: 9 })); f.damage = 3;
+    s.p[0].hand = [c];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(a.damage + e.damage + f.damage, 5);
+    assert.ok(a.damage === 0 && f.damage === 0 || e.damage === 5 || f.damage === 5);
+    const s2 = game(); ink(s2, 0, 5);
+    put(s2, 1, C('Pot', { type: 'Item' })); put(s2, 1, C('Pot', { type: 'Item' }));
+    s2.p[0].hand = [sab];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(s2.p[1].play.length, 0);
+});
