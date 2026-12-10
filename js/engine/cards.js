@@ -248,6 +248,8 @@ function parseEvent(s) {
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
         return { trigger: 'cardPlayed', filter: { other: /another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, oppTurn, body };
     }
+    if (/^you put a card under this character$/i.test(phrase)) return { trigger: 'putUnder', filter: { self: true }, once, myTurn, oppTurn, body };
+    if (/^you put a card under one of your characters or locations$/i.test(phrase)) return { trigger: 'putUnder', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play a song$/i.test(phrase)) return { trigger: 'songPlayed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play an action$/i.test(phrase)) return { trigger: 'actionPlayed', filter: {}, once, myTurn, oppTurn, body };
     return null;
@@ -411,11 +413,16 @@ function parseDig(body) {
     // « You may reveal [up to] K <genre> card(s) [and up to K' …] and put it/them into your hand »
     const r = tail.match(/^you may reveal (.+?) cards? and put (?:it|them) into your hand$/i) || tail.match(/^you may reveal (.+?) cards? and up to .+$/i);
     if (!r) return null;
+    let grp = 0;
     for (const piece of tail.replace(/^you may reveal /i, '').replace(/ and put (?:it|them) into your hand$/i, '').split(/ and (?=up to|an?\b|\d)/i)) {
-        const k = piece.match(new RegExp(`^(?:up to )?(a|an|one|two|\\d+)\\s+(?:(\\w+) )?(${KINDS})(?: cards?)?(?: with cost (\\d+) or less)?(?: cards?)?$`, 'i'));
-        if (!k) return null;
-        const trait = k[2] && !/^(a|an|up|to)$/i.test(k[2]) ? k[2].toLowerCase() : null;
-        take.push({ kind: k[3].toLowerCase(), trait, max: num(k[1].toLowerCase()) || 1, maxCost: k[4] ? +k[4] : null });
+        const alts = piece.split(/ or (?=an?\b)/i);
+        grp++;
+        for (const alt of alts) {
+            const k = alt.match(new RegExp(`^(?:up to )?(a|an|one|two|\\d+)\\s+((?:[\\w']+ )*?)(${KINDS})(?: cards?)?(?: with cost (\\d+) or less)?(?: cards?)?(?: named (.+))?$`, 'i'));
+            if (!k) return null;
+            const tr = k[2].trim();
+            take.push({ kind: k[3].toLowerCase(), trait: tr ? tr.toLowerCase() : null, max: num(k[1].toLowerCase()) || 1, maxCost: k[4] ? +k[4] : null, named: k[5] || null, grp: alts.length > 1 ? grp : null });
+        }
     }
     return take.length ? { op: 'dig', n, take, rest } : null;
 }
@@ -488,6 +495,7 @@ function parseOps(body) {
         else if ((m = p.match(/^put (\d+) damage counters? on (chosen .+)$/i)) && parseTarget(m[2])) ops.push({ op: 'damage', n: +m[1], target: parseTarget(m[2]) });
         else if (/^move (?:him|her|it|this character) to (?:a|one of your) locations? for free$/i.test(p)) ops.push({ op: 'moveSelf' });
         else if ((m = p.match(/^play (?:a|an) (character|item|location|card)(?: card)?(?: with cost (\d+)(?: or less)?)?(?: from your (hand|discard))? for free$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand' });
+        else if ((m = p.match(/^put the top card of your deck facedown under (one of your characters or locations with Boost|him|her|it|this character)$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^put (\d+) damage counters? on each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });

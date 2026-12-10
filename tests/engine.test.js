@@ -957,3 +957,13 @@ test('lot 19 : plusieurs classes, rappel par nom, gain de lore selon la force, d
     const rc = C('Archer', { fullText: 'When you play this character, you may return an action card named Fire from your discard to your hand.' });
     assert.equal(rc.complete, true, JSON.stringify(rc.unparsed));
 });
+
+test('lot 20 : cartes sous un personnage (Boost) et révélation avec choix de types', () => {
+    const c = C('Bricoleur', { boost: 2, fullText: 'Boost 2 ⬡\nWhen you play this character, you may put the top card of your deck facedown under one of your characters or locations with Boost. If you do, draw a card.\nWhenever you put a card under this character, gain 1 lore.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s = game(); ink(s, 0, 4); s.p[0].hand = [c]; s.p[0].deck = [C('X'), C('Y'), C('Z')];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(s.p[0].play[0].under, 1);
+    assert.equal(s.p[0].hand.length, 1, 'a pioché');
+    assert.equal(s.p[0].lore, 1, 'déclencheur « quand une carte est mise dessous »');
+});
