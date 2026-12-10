@@ -242,7 +242,10 @@ function parseStatic(s) {
     for (const piece of rest.split(/\s+and\s+/i)) {
         let k;
         if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
-        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each card under (?:him|her|it|this character)$/i))) { out[k[2] === '¤' ? 'strengthPerUnder' : 'lorePerUnder'] = +k[1]; any = true; }
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊|⛉)(?:,? and ([+-]\d+) (¤|◊|⛉))? for each card under (?:him|her|it|this character)$/i))) {
+            const put = (n, sym) => { out[sym === '¤' ? 'strengthPerUnder' : sym === '◊' ? 'lorePerUnder' : 'willpowerPerUnder'] = +n; };
+            put(k[1], k[2]); if (k[3]) put(k[3], k[4]); any = true;
+        }
         else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|card in opponents' hands|character here)$/i))) {
             out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : 'otherChars' }; any = true;
         }
@@ -402,9 +405,19 @@ export function parseTarget(text) {
 
 /** Opérations qui visent une cible choisie : dégâts, bannir, renvoyer, épuiser, redresser, soigner, bonus, mot-clé. */
 function parseTargetedOp(p, ops) {
+    p = p.replace(/\b(?:one|up to \d+) of your (?:other )?characters\b/i, 'chosen character of yours');
+    let times = 1;
+    const multi = p.match(/\bup to (\d+) chosen (opposing |exerted |damaged )?characters\b/i);
+    if (multi) { times = +multi[1]; p = p.replace(multi[0], `chosen ${multi[2] || ''}character`).replace(/\bget\b/i, 'gets').replace(/\bgain\b/i, 'gains').replace(/\bcan't\b/i, "can't"); }
+    const before = ops.length;
+    const ok = parseTargetedOpInner(p, ops);
+    if (ok && times > 1) for (let k = before; k < ops.length; k++) ops[k].times = times;
+    return ok;
+}
+
+function parseTargetedOpInner(p, ops) {
     let m, spec;
     const T = '(chosen .+?)';
-    p = p.replace(/\b(?:one|up to \d+) of your (?:other )?characters\b/i, 'chosen character of yours');
     const duration = txt => (/until the start of your next turn/i.test(txt) ? 'next' : 'turn');
     if ((m = p.match(new RegExp(`^deal (\\d+) damage to ${T}$`, 'i'))) && (spec = parseTarget(m[2]))) ops.push({ op: 'damage', n: +m[1], target: spec });
     else if ((m = p.match(new RegExp(`^give ${T} ([+-]\\d+) (¤|◊)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {

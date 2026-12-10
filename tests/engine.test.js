@@ -1130,3 +1130,13 @@ test('lot 30 : Shift par classe (Floodborn, Madrigal…)', () => {
     const s2 = game(); ink(s2, 0, 3); s2.p[0].hand = [c]; put(s2, 0, C('Autre'));
     assert.ok(!legalActions(s2).some(a => a.t === 'shift'));
 });
+
+test('lot 31 : « jusqu\'à 2 personnages choisis »', () => {
+    const a = C('Double', { type: 'Action', fullText: 'Banish up to 2 chosen characters with 2 ¤ or less.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 3); s.p[0].hand = [a];
+    const f1 = put(s, 1, C('A', { strength: 1 })), f2 = put(s, 1, C('B', { strength: 2 })), f3 = put(s, 1, C('C', { strength: 4 }));
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.target === f1.id) || legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[1].play.length, 1);
+    assert.ok(s.p[1].play.includes(f3));
+});
