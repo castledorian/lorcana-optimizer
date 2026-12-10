@@ -1955,3 +1955,17 @@ test('lot 91 : Stitch – Rock Star (épuiser le personnage joué pour piocher)'
     assert.equal(s.p[0].hand.length, 1);
     assert.ok(s.p[0].play.find(i => i.card.name === 'Petit').exerted);
 });
+
+test('lot 92 : événements Boost (Scrooge Cavern Prospector, Donald Fred Honeywell)', () => {
+    const sc = C('Scrooge', { fullText: 'Whenever you play a character or location with Boost, you may put the top card of your deck facedown under them.' });
+    assert.equal(sc.complete, true, JSON.stringify(sc.unparsed));
+    const d = C('Donald', { fullText: 'Whenever you use the Boost ability of a character, you may put the top card of your deck under them facedown.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const s = game(); ink(s, 0, 5); put(s, 0, sc);
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    const b = C('Boosté', { cost: 1, fullText: 'Boost 1 ⬡' });
+    s.p[0].hand = [b];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    const inst = s.p[0].play.find(i => i.card === b);
+    assert.equal(inst.under, 1);
+});

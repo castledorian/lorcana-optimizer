@@ -675,7 +675,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'putUnder': {
                 const pl = s.p[who];
-                const targets = op.boost ? pl.play.filter(i => i.card.boost && (isCharacter(i) || isLocation(i))) : (self ? [self] : []);
+                const targets = op.subj ? (s.evSubject ? [s.evSubject] : []) : op.boost ? pl.play.filter(i => i.card.boost && (isCharacter(i) || isLocation(i))) : (self ? [self] : []);
                 if (!targets.length || !pl.deck.length) { lastOk = false; break; }
                 const t = targets.slice().sort((a, b) => (b.under || 0) - (a.under || 0))[0];
                 t.underCards = (t.underCards || []).concat([pl.deck.shift()]);
@@ -1006,6 +1006,8 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             if (f.paidKind === 'character' && s.paidType !== 'Character') continue;
             if (f.maxCost != null && !(subject && subject.card.cost <= f.maxCost)) continue;
             if (f.minStr != null && !(subject && strengthOf(subject) >= f.minStr)) continue;
+            if (f.kinds && subject && !f.kinds.includes(subject.card.type.toLowerCase())) continue;
+            if (f.hasBoost && !(subject && subject.card.boost)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
             if (e.once) src.usedOnce = true;
@@ -1354,6 +1356,7 @@ export function applyAction(s, a) {
             inst.boosted = true;
             pl.putUnder = (pl.putUnder || 0) + 1;
             fireEvent(s, who, 'putUnder', inst);
+            fireEvent(s, who, 'boostUsed', inst);
             break;
         }
         case 'move': {

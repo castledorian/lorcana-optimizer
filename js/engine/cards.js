@@ -368,6 +368,8 @@ function parseEvent(s) {
     }
     if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
     let ev;
+    if (/^you use the Boost ability of a character$/i.test(phrase)) return { trigger: 'boostUsed', filter: {}, once, myTurn, oppTurn, body };
+    if (/^you play a character or location with Boost$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: false, trait: null, kind: null, kinds: ['character', 'location'], hasBoost: true }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^you play a character with cost (\d+) or less$/i))) return { trigger: 'cardPlayed', filter: { other: false, trait: null, kind: 'character', maxCost: +ev[1] }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^another (?:(\w+) )?character is banished( in a challenge)?$/i))) return { trigger: 'charBanished', filter: { side: 'any', other: true, trait: ev[1] ? ev[1].toLowerCase() : null, ...(ev[2] ? { inChallenge: true } : {}) }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an opposing (?:(\w+) )?character is banished$/i))) return { trigger: 'charBanished', filter: { side: 'opp', trait: ev[1] && !/^(a|an)$/i.test(ev[1]) ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
@@ -813,7 +815,7 @@ function parseOps(body) {
         else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && true) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
         else if (/^put all cards from under (?:her|him|it|this character) into your hand$/i.test(p)) ops.push({ op: 'underToHand' });
         else if (/^draw a card for each card under (?:him|her|them|it)$/i.test(p)) ops.push({ op: 'drawPerUnder' });
-        else if ((m = p.match(/^put the top card of your deck facedown under (one of your characters or locations with Boost|him|her|it|this character)$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]) });
+        else if ((m = p.match(/^put the top card of your deck (?:facedown )?under (one of your characters or locations with Boost|him|her|it|this character|them)(?: facedown)?$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]), subj: /them/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^put (\d+) damage counters? on each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
