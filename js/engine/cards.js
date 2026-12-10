@@ -80,8 +80,18 @@ export function parseEffects(card) {
         let s = raw.replace(/\.$/, '').replace(/\s*⬡/g, '').trim();
         let low = s.toLowerCase();
 
-        // Mots-clés
+        // « Si <condition>, <effet> à la place » : remplace l'effet précédent quand la condition est vraie
         let m;
+        if ((m = s.match(/^If (.+?), (.+?) instead$/i)) && effects.length) {
+            const cond = parseCond(m[1]);
+            const last = effects[effects.length - 1];
+            const prevT = last.ops.find(o => o.target);
+            let inner = null, k;
+            if (prevT && (k = m[2].match(/^deal (\d+) damage$/i))) inner = [{ op: 'damage', n: +k[1], target: prevT.target }];
+            else if (prevT && (k = m[2].match(/^remove up to (\d+) damage$/i))) inner = [{ op: 'heal', n: +k[1], target: prevT.target }];
+            else inner = parseOps(m[2]);
+            if (cond && inner) { last.ops = [{ op: 'ifElse', cond, ops: inner, else: last.ops }]; continue; }
+        }
         if ((m = s.match(/^Sing Together (\d+)\s*(.*)$/i))) { keywords.singTogether = +m[1]; s = m[2].trim(); low = s.toLowerCase(); if (!s) continue; }
         if (KEYWORD_ONLY.test(s)) { keywords[low] = true; continue; }
         if ((m = s.match(/^Resist \+?(\d+)$/i))) { keywords.resist += +m[1]; continue; }
@@ -193,7 +203,7 @@ export function parseEffects(card) {
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
     let here = false;
-    if ((m = s.match(/^((?:your )?characters .+?) while here$/i))) { s = m[1]; here = true; }
+    if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
     if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }
     else if ((m = s.match(/^During opponents' turns, (.*)$/i))) { cond = { oppTurn: true }; rest = m[1]; }
@@ -207,7 +217,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (?:other )?(\w+) characters (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[1])) { rest = `${m[2]} ${m[3]}`; subject = 'trait'; var staticTrait = m[1].toLowerCase(); }
-    else if (here && (m = rest.match(/^(?:your )?characters (.*)$/i))) { rest = m[1]; subject = 'here'; }
+    else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
     if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
@@ -215,6 +225,7 @@ function parseStatic(s) {
     const out = { cond, scope: subject, kw: {} };
     if (typeof staticName !== 'undefined') out.named = staticName;
     if (typeof staticTrait !== 'undefined') out.trait = staticTrait;
+    if (typeof hereTrait !== 'undefined') out.trait = hereTrait;
     let any = false;
     for (const piece of rest.split(/\s+and\s+/i)) {
         let k;
@@ -227,8 +238,8 @@ function parseStatic(s) {
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
-        else if ((k = piece.match(/^gains? Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
-        else if ((k = piece.match(/^gains? Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }
+        else if ((k = piece.match(/^(?:gains? )?Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
+        else if ((k = piece.match(/^(?:gains? )?Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }
         else return null;
     }
     return any ? out : null;
