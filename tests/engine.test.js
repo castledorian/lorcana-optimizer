@@ -2672,3 +2672,17 @@ test('lot 139 : Cinderella - Dream Come True, Pluto - Clever Cluefinder', () => 
     applyAction(s, act);
     assert.equal(s.p[0].deck[0], item); assert.ok(!s.p[0].hand.includes(item));
 });
+
+test('lot 140 : The Leviathan, Goldie O\'Gilt', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['The Leviathan - Guardian of Atlantis', "Goldie O'Gilt - Cunning Prospector"]) assert.equal(get(n).complete, true, n);
+    // Leviathan : avec 2 cartes défaussées ce tour, bannit les adverses dont la force totale ≤ 10
+    const s = game(); ink(s, 0, 10);
+    const a = put(s, 1, C('A', { strength: 6 })), b = put(s, 1, C('B', { strength: 4 })), c = put(s, 1, C('C', { strength: 3 }));
+    s.discBase = [0, 0]; s.p[0].discard = [C('d1'), C('d2')];
+    s.p[0].hand = [get('The Leviathan - Guardian of Atlantis')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(!s.p[1].play.includes(a) && !s.p[1].play.includes(b));
+    assert.ok(s.p[1].play.includes(c));
+});
