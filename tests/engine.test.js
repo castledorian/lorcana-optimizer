@@ -2686,3 +2686,18 @@ test('lot 140 : The Leviathan, Goldie O\'Gilt', () => {
     assert.ok(!s.p[1].play.includes(a) && !s.p[1].play.includes(b));
     assert.ok(s.p[1].play.includes(c));
 });
+
+test('lot 141 : Ichabod Crane, Mulan - Standing Her Ground', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Ichabod Crane - Bookish Schoolmaster', 'Mulan - Standing Her Ground']) assert.equal(get(n).complete, true, n);
+    // Ichabod : si un personnage de coût ≥ 5 a été joué ce tour, une carte est encrée en quêtant
+    const s = game(); ink(s, 0, 10);
+    const ich = put(s, 0, get('Ichabod Crane - Bookish Schoolmaster')); ich.dry = true;
+    s.p[0].deck = [C('a'), C('b'), C('c')];
+    s.p[0].hand = [C('Gros', { cost: 5 })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    const before = s.p[0].inkwell.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === ich.id));
+    assert.equal(s.p[0].inkwell.length, before + 1);
+});
