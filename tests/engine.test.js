@@ -3544,3 +3544,45 @@ test('lot 183 : Hades, Snowman, Horseman, Chernabog, People Gonna Come Here, Mal
     assert.equal(s5.p[0].discard.length, 0);
     assert.equal(s5.p[0].play[0].card.name, 'Maleficent & Diablo');
 });
+
+test('lot 184 : Game\'s Afoot, Jukebox, This Is Business, Anna, Minnie, Merlin\'s Wand, Ink Amplifier', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    const names = ['The Game\'s Afoot!', 'Jukebox', 'This Is Business', 'Anna - Soothing Sister', 'Minnie Mouse - Urban Visionary', 'Merlin\'s Wand', 'Ink Amplifier'];
+    for (const n of names) assert.equal(card(n).complete, true, n);
+    // Game's Afoot : 2 personnages rejoignent le lieu, qui gagne Resist +2
+    const s = game(); ink(s, 0, 9);
+    const loc = put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, lore: 1, willpower: 8, moveCost: 1 }));
+    const a = put(s, 0, C('A')); const b = put(s, 0, C('B'));
+    s.p[0].hand = [card(names[0])];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(a.at, loc.id); assert.equal(b.at, loc.id);
+    assert.equal(kw(loc, 'resist') || (loc.ext && loc.ext.resist), 2);
+    // Merlin's Wand : deux cartes du même nom en main → la prochaine carte de ce nom coûte 1 de moins
+    const s2 = game(); ink(s2, 0, 2);
+    put(s2, 0, card(names[5]));
+    s2.p[0].hand = [C('Jumeau', { cost: 2 }), C('Jumeau', { cost: 2 })];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'activate'));
+    assert.equal(costOf(s2, 0, s2.p[0].hand[0]), 1);
+    // Anna : Shift 0 seulement si une carte a quitté une défausse ce tour
+    const s3 = game(); ink(s3, 0, 0);
+    put(s3, 0, C('Anna', { cost: 2 }));
+    const anna = card(names[3]); s3.p[0].hand = [anna];
+    assert.equal(legalActions(s3).some(x => x.t === 'shift'), false);
+    s3.discLeft = 1;
+    assert.equal(legalActions(s3).some(x => x.t === 'shift'), true);
+    // Minnie : fin de tour avec un encrier de 8 → une carte revient en main, tout l'encrier est épuisé
+    const s4 = game(); const mn = put(s4, 0, card(names[4])); mn.exerted = true;
+    ink(s4, 0, 8); s4.p[0].hand = [];
+    endTurn(s4);
+    assert.equal(s4.p[0].hand.length, 1);
+    assert.equal(s4.p[0].inkwell.every(i => !i.ready), true);
+    // Ink Amplifier : la 2e pioche de l'adversaire pendant son tour fait encrer notre carte du dessus
+    const s5 = game(); put(s5, 0, card(names[6]));
+    s5.p[0].deck = [C('Haut'), C('d2')];
+    const inkBefore = s5.p[0].inkwell.length;
+    s5.active = 1; ink(s5, 1, 5); s5.p[1].deck = [C('x1'), C('x2'), C('x3')]; s5.p[1].drawnTurn = 0;
+    s5.p[1].hand = [toEngineCard({ fullName: 'Pioche', name: 'Pioche', type: 'Action', cost: 1, fullText: 'Draw 2 cards.' })];
+    applyAction(s5, legalActions(s5).find(x => x.t === 'play'));
+    assert.equal(s5.p[0].inkwell.length, inkBefore + 1);
+});

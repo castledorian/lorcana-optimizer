@@ -60,7 +60,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(if a character sang this song, you may move them to that location for free|if you do, that player may play a character from their discard for free|choose an opposing character and deal 2 damage to them for each action card discarded this way|if you do, they enter play exerted|if you discarded a location card this way, you may play it from your discard for free|put this card into your inkwell facedown and exerted|if they have the same name, draw a card|if they have fewer than 2 cards in their hand, they draw until they have 2|you may play it as if it were in your hand|at the end of your turn, banish them|then, if this character has 3 or more damage, move all damage|\.\.\.and beyond!|draw a card for each 1 lore lost this way|its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if a character named .+? is chosen, remove up to|if you have a character named .+? in play, chosen character gets|then, if you have a location named|if you have a seven dwarfs character and|draw a card for each different ink type of cards revealed|if one of them is cost 3 or less|banish all other characters with the same name|for each 1 damage removed this way, you pay|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|if it's an? (?:character|action) card, (?:they|you) may|each player who reveals|if it's a character card, you may play that character for free and they enter play exerted|you may deal \d+ damage to chosen character for each item card put into your discard|if it's a character card named \w+, you may reveal it|otherwise, put it on either|reveal up to \d+ character cards with singer|if you have another \w+ character in play, choose both instead|if an? \w+ character is chosen, (?:they|he|she) may also|for each opponent who doesn't|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(that location gains resist \+2 until the start of your next turn|if you do, put that card on the bottom of your deck|if a character sang this song, you may move them to that location for free|if you do, that player may play a character from their discard for free|choose an opposing character and deal 2 damage to them for each action card discarded this way|if you do, they enter play exerted|if you discarded a location card this way, you may play it from your discard for free|put this card into your inkwell facedown and exerted|if they have the same name, draw a card|if they have fewer than 2 cards in their hand, they draw until they have 2|you may play it as if it were in your hand|at the end of your turn, banish them|then, if this character has 3 or more damage, move all damage|\.\.\.and beyond!|draw a card for each 1 lore lost this way|its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if a character named .+? is chosen, remove up to|if you have a character named .+? in play, chosen character gets|then, if you have a location named|if you have a seven dwarfs character and|draw a card for each different ink type of cards revealed|if one of them is cost 3 or less|banish all other characters with the same name|for each 1 damage removed this way, you pay|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|if it's an? (?:character|action) card, (?:they|you) may|each player who reveals|if it's a character card, you may play that character for free and they enter play exerted|you may deal \d+ damage to chosen character for each item card put into your discard|if it's a character card named \w+, you may reveal it|otherwise, put it on either|reveal up to \d+ character cards with singer|if you have another \w+ character in play, choose both instead|if an? \w+ character is chosen, (?:they|he|she) may also|for each opponent who doesn't|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -146,20 +146,21 @@ export function parseEffects(card) {
         if ((m = s.match(/^Shift (\d+)$/i))) { keywords.shift = +m[1]; continue; }
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
 
-        const COST_TOK = "(?:⟳|\\d+(?: ⬡)?|Banish this (?:item|character|location)|Choose and discard a card|Banish chosen character of yours|Banish one of your characters|Banish one of your other items|Deal 1 damage to this character)";
+        const COST_TOK = "(?:⟳|\\d+(?: ⬡)?|Banish this (?:item|character|location)|Choose and discard a card|Banish chosen character of yours|Banish one of your characters|Banish one of your other items|Reveal 2 cards with the same name in your hand|Deal 1 damage to this character)";
         if ((m = s.match(new RegExp(`^(?:[^a-z⟳—]*?\\s)?(${COST_TOK}(?:\\s*,\\s*${COST_TOK})*)\\s*[—-]\\s*(.*)$`)))) {
-            let ink = 0, exert = false, banishSelf = false, discard = 0, sacrifice = false, selfDamage = 0, sacItem = false;
-            for (const tok of m[1].split(/\s*,\s*(?=⟳|\d+(?:$|[\s,])|Banish|Choose|Deal)/)) {
+            let ink = 0, exert = false, banishSelf = false, discard = 0, sacrifice = false, selfDamage = 0, sacItem = false, revealPair = false;
+            for (const tok of m[1].split(/\s*,\s*(?=⟳|\d+(?:$|[\s,])|Banish|Choose|Deal|Reveal)/)) {
                 if (tok === '⟳') exert = true;
                 else if (/^\d+(?: ⬡)?$/.test(tok)) ink += parseInt(tok, 10);
                 else if (/^Choose and discard/i.test(tok)) discard = 1;
                 else if (/^Banish one of your other items/i.test(tok)) sacItem = true;
+                else if (/^Reveal 2 cards with the same name/i.test(tok)) revealPair = true;
                 else if (/^Banish (?:chosen character|one of your characters)/i.test(tok)) sacrifice = true;
                 else if (/^Deal 1 damage/i.test(tok)) selfDamage = 1;
                 else banishSelf = true;
             }
             const ops = parseOps(m[2].replace(/\.$/, ''));
-            if (ops) abilities.push({ cost: ink, exert, banishSelf, discard, sacrifice, sacItem, selfDamage, ops });
+            if (ops) abilities.push({ cost: ink, exert, banishSelf, discard, sacrifice, sacItem, revealPair, selfDamage, ops });
             else unparsed.push(raw);
             continue;
         }
@@ -203,6 +204,7 @@ export function parseEffects(card) {
         if (/^While this character is exerted, you may play characters from your discard\.? If you do, they enter play exerted$/i.test(s)) { keywords.discPlayExerted = true; continue; }
         if ((m = s.match(/^You may put (\d+) character cards from your discard on the bottom of your deck in any order to shift this character for free$/i))) { keywords.altShift = { n: +m[1] }; continue; }
         if ((m = s.match(/^When this card is put into your discard from your deck, if you have an item named (.+?) in play, you may play this card from your discard for free$/i))) { keywords.millPlay = { item: m[1] }; continue; }
+        if (/^If a card left a player's discard this turn, this card gains Shift 0(?: ⬡)?$/i.test(s)) { keywords.shiftZeroIfLeft = true; keywords.shift = 99; continue; }   // Shift 99 = inatteignable tant que la condition est fausse
         if ((m = s.match(/^You may put (?:a|an) (\w+) character card from your discard on the bottom of your deck to play this character for free$/i))) { keywords.altPlay = { trait: m[1].toLowerCase(), n: 1 }; continue; }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         if ((m = s.match(/^Your (?:(exerted) |(\w+) )?characters can move here for free$/i))) { keywords.freeMove = { exerted: !!m[1], trait: m[2] ? m[2].toLowerCase() : null }; continue; }
@@ -399,6 +401,7 @@ function parseEvent(s) {
     let text = s, once = false, myTurn = false, m;
     if ((m = text.match(/^Once during your turn,\s*(.*)$/i))) { once = true; myTurn = true; text = m[1]; }
     if ((m = text.match(/^The first time (.+?) each turn,\s*(.*)$/i))) { once = true; text = `Whenever ${m[1]}, ${m[2]}`; }   // « première fois par tour » (une fois par tour)
+    if ((m = text.match(/^Whenever an opponent draws a card during their turn, if it's the second card they've drawn this turn,\s*(.*)$/i))) return { trigger: 'oppSecondDraw', filter: {}, once, myTurn, oppTurn: false, body: m[1] };
     let limit = 0;
     if ((m = text.match(/^Twice during your turn,\s*(.*)$/i))) { limit = 2; myTurn = true; text = m[1]; }
     if ((m = text.match(/^During your turn,\s*(.*)$/i))) { myTurn = true; text = m[1]; }
@@ -534,6 +537,7 @@ function parseCond(text) {
     if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
     if (/^1 or more cards have left a player's discard this turn$/i.test(t)) return { discardLeftAny: true };
     if (/^there was an exerted character here$/i.test(t)) return { exertedHere: true };
+    if (/^it has the same name as another card in your discard$/i.test(t)) return { songNameInDiscard: true };
     { const bn = t.match(/^a character named (.+?) was banished this turn$/i); if (bn) return { bannedNamed: bn[1] }; }
     if (/^the item you played has a different name than each other item you have in play$/i.test(t)) return { newItemName: true };
     if (/^you have a character in play with the highest cost, or tied for highest cost$/i.test(t)) return { highestCost: true };
@@ -829,6 +833,12 @@ function parseOps(body) {
     if (/^each player draws 3 cards, then discards 3 cards at random\.? choose an opposing character and deal 2 damage to them for each action card discarded this way\.?$/i.test(body)) return [{ op: 'horsemanDraw' }];
     if (/^(?:you may )?shuffle chosen opposing character into their player's deck\.? if you do, that player may play a character from their discard for free\.?$/i.test(body)) return [{ op: 'chernabog' }];
     if (/^play a location from your hand or discard for free\.? if a character sang this song, you may move them to that location for free\.?$/i.test(body)) return [{ op: 'peopleComeHere' }];
+    if (/^move up to 2 of your characters to the same location for free\.? that location gains resist \+2 until the start of your next turn\.?$/i.test(body)) return [{ op: 'moveTwoToLoc' }];
+    if (/^ready chosen character\.? if you do, they can't quest for the rest of this turn\.?$/i.test(body)) return [{ op: 'readyChosenNoQuest' }];
+    if (/^chosen opponent chooses one:\s*•\s*they reveal their hand and discard a card of your choice\.\s*they get 2 ink drops\.(?: \(each ink drop may be removed to pay 1 ⬡\.\))?\s*•\s*you draw a card and get 2 ink drops\.?$/i.test(body)) return [{ op: 'thisIsBusiness' }];
+    if (/^(?:you may )?gain lore equal to the ◊ of a character card in your discard\.? if you do, put that card on the bottom of your deck\.?$/i.test(body)) return [{ op: 'questRecycle' }];
+    if (/^(?:you may )?look at the cards in your inkwell and then you may return one to your hand\.? if you do either, exert all cards in your inkwell\.?$/i.test(body)) return [{ op: 'minnieInk' }];
+    if (/^you pay 1 ⬡? ?less for the next card you play with that name this turn\.?$/i.test(body)) return [{ op: 'discountPair', n: 1 }];
     if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
@@ -1175,6 +1185,7 @@ export function toEngineCard(raw) {
         moveDiscOnce: keywords.moveDiscOnce || 0,
         altPlay: keywords.altPlay || null,
         altShift: keywords.altShift || null,
+        shiftZeroIfLeft: !!keywords.shiftZeroIfLeft,
         millPlay: keywords.millPlay || null,
         playOnDiscard: !!keywords.playOnDiscard,
         discPlayExerted: !!keywords.discPlayExerted,
