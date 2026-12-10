@@ -412,6 +412,20 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.deck.push(...top); // le reste au fond du deck
                 break;
             }
+            case 'healAll': {
+                for (const t of s.p[who].play.filter(isCharacter)) t.damage = Math.max(0, t.damage - op.n);
+                break;
+            }
+            case 'oppForce': {
+                const o = opp(who);
+                const pool = s.p[o].play.filter(i => isCharacter(i) && (op.what === 'banish' || !i.exerted));
+                lastOk = pool.length > 0;
+                if (pool.length) {
+                    const t = pool.slice().sort((a, b) => targetWorth(a) - targetWorth(b))[0]; // l'adversaire sacrifie son moins bon personnage
+                    if (op.what === 'banish') banish(s, o, t); else t.exerted = true;
+                }
+                break;
+            }
             case 'damageAll': {
                 for (const t of s.p[opp(who)].play.filter(isCharacter)) damage(s, opp(who), t, op.n);
                 break;
@@ -435,7 +449,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (!found) { lastOk = false; break; }
                 lastTarget = found;
                 const { inst: t, side } = found;
-                if (op.op === 'damage') damage(s, side, t, op.n);
+                if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : op.n);
                 else if (op.op === 'banish') banish(s, side, t);
                 else if (op.op === 'bounce') { banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
                 else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
@@ -463,6 +477,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.oppTurn && s.active === who) return false;
+    if (cond.noChallenge && pl.challenges > 0) return false;
+    if (cond.oppLoreAtMost != null && s.p[opp(who)].lore > cond.oppLoreAtMost) return false;
+    if (cond.oppReadyAtLeast != null && s.p[opp(who)].play.filter(i => isCharacter(i) && !i.exerted).length < cond.oppReadyAtLeast) return false;
+    if (cond.charHere && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id))) return false;
+    if (cond.atLocation && !(inst && inst.at != null)) return false;
     if (cond.handAtLeast != null && pl.hand.length < cond.handAtLeast) return false;
     if (cond.handAtMost != null && pl.hand.length > cond.handAtMost) return false;
     if (cond.named && !pl.play.some(i => isCharacter(i) && i.card.name === cond.named && i.card !== card)) return false;
@@ -498,6 +518,7 @@ export function refreshStatics(s) {
             for (const st of statics) {
                 if (st.cond && !condOk(s, who, st.cond, src.card, null, src)) continue;
                 const targets = st.scope === 'self' ? [src]
+                    : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id)
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'trait' ? pl.play.filter(i => isCharacter(i) && (i.card.traits || []).includes(st.trait))
                     : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
