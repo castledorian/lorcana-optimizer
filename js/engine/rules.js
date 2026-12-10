@@ -144,6 +144,8 @@ export function endTurn(s) {
 function discountFor(pl, c) {
     const dc = pl.discount;
     if (!dc) return 0;
+    if (dc.traits && !dc.traits.some(w => hasTr(c, w))) return 0;
+    if (dc.named && c.name !== dc.named) return 0;
     return !dc.kind || dc.kind === c.type.toLowerCase() || (dc.kind === 'song' && c.isSong) ? dc.n : 0;
 }
 
@@ -346,7 +348,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'lorePerRemoved': addLore(s, who, s.removed || 0); break;
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
-            case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind }; break;
+            case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind, traits: op.traits || null, named: op.named || null }; break;
             case 'payAuto': {
                 // Paiement facultatif hors « quand vous jouez » : approximation = on paie dès qu'on a l'encre prête
                 if (readyInk(s.p[who]) < op.cost) break;
@@ -574,7 +576,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'discardHand': { const pl = s.p[who]; pl.discard.push(...pl.hand); pl.hand = []; break; }
             case 'inkExertAll': for (const i of s.p[who].inkwell) i.ready = false; break;
             case 'loseLoreSelf': s.p[who].lore = Math.max(0, s.p[who].lore - op.n); break;
-            case 'readyOthers': for (const i of s.p[who].play.filter(x => isCharacter(x) && x !== self)) { i.exerted = false; if (op.noQuest) { const cur = i.tmp || (i.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
+            case 'readyOthers': for (const i of s.p[who].play.filter(x => isCharacter(x) && x !== self && (!op.trait || hasTr(x.card, op.trait)))) { i.exerted = false; if (op.noQuest) { const cur = i.tmp || (i.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'discardRandom': { const pl = s.p[who]; if (pl.hand.length) { const k = Math.floor(s.rng() * pl.hand.length); pl.discard.push(pl.hand.splice(k, 1)[0]); } break; }
             case 'sacrificeThen': {
                 const v = s.p[who].play.filter(i => isCharacter(i) && i !== self).sort((x, y) => targetWorth(x) - targetWorth(y))[0];

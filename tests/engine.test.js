@@ -1414,3 +1414,17 @@ test('lot 52 : « While being challenged », « can\'t be challenged » de group
     const e = C('Étoile', { type: 'Action', cost: 10, subtypes: ['Song'], fullText: 'Sing Together 10 Chosen player draws 5 cards.' });
     assert.equal(e.complete, true, JSON.stringify(e.unparsed));
 });
+
+test('lot 53 : remise sur le prochain personnage d\'un trait / nommé, redresser un trait', () => {
+    const a = C('Aurora', { fullText: 'Whenever this character quests, you pay 1 ⬡ less for the next Princess or Queen character you play this turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 4); const i = put(s, 0, a);
+    const pr = C('Princesse', { cost: 3, subtypes: ['Princess'] }), other = C('Autre', { cost: 3 });
+    s.p[0].hand = [pr, other];
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === i.id));
+    assert.equal(costOf(s, 0, other), 3);
+    assert.equal(costOf(s, 0, pr), 2);
+    const b = C('Moana', { fullText: 'Whenever this character quests, you may ready your other Princess characters. They can\'t quest for the rest of this turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    assert.equal(b.effects[0].ops[0].noQuest, true);
+});
