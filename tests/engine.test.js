@@ -1151,3 +1151,15 @@ test('lot 32 : reprendre les cartes dessous, piocher par carte dessous', () => {
     assert.equal(s.p[0].hand.length, 2);
     assert.equal(i.under, 0);
 });
+
+test('lot 33 : événements de lieu (quête / défi / déplacement ici)', () => {
+    const loc = C('Tour', { type: 'Location', fullText: 'Whenever a character quests while here, gain 1 lore.' });
+    assert.equal(loc.complete, true, JSON.stringify(loc.unparsed));
+    const s = game(); const L = put(s, 0, loc); const c = put(s, 0, C('A')); c.at = L.id; const d = put(s, 0, C('B'));
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === d.id));
+    const before = s.p[0].lore;
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === c.id));
+    assert.equal(s.p[0].lore, before + 1 + 1);
+    const l2 = C('Arène', { type: 'Location', fullText: 'Whenever a character here challenges another character, gain 1 lore.' });
+    assert.equal(l2.complete, true, JSON.stringify(l2.unparsed));
+});
