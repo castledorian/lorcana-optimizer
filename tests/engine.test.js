@@ -3046,3 +3046,21 @@ test('lot 163 : Flynn Rider - High-Climbing Rogue, Tod - Knows All the Tricks (�
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(tod.exerted, false);
 });
+
+test('lot 164 : Lady Tremaine - Scornful Snob', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const lt = toEngineCard(en.cards.find(x => x.fullName === 'Lady Tremaine - Scornful Snob'));
+    assert.equal(lt.complete, true);
+    const s = game(); ink(s, 0, 10); ink(s, 1, 10);
+    const l = put(s, 0, lt); l.card.willpower = 6;
+    // chanson jouée → 1 dégât à Lady Tremaine, 1 carte piochée
+    const song = C('Chant', { type: 'Action', cost: 1, subtypes: ['Song'], fullText: 'Gain 1 lore.' }); song.isSong = true;
+    s.p[0].deck = [C('d1'), C('d2')]; s.p[0].hand = [song];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(l.damage, 1); assert.equal(s.p[0].hand.length, 1);
+    // un personnage adverse avec Singer entre en jeu avec 1 dégât
+    const chanteur = C('Chanteur'); chanteur.singer = 3;
+    s.active = 1; s.p[1].hand = [chanteur];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[1].play[0].damage, 1);
+});

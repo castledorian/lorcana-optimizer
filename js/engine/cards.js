@@ -206,6 +206,7 @@ export function parseEffects(card) {
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
         // Capacités statiques simples
+        if (/^Opposing characters with Singer enter play with 1 damage$/i.test(s)) { keywords.oppSingerDamaged = true; continue; }
         if (/^Opponents must choose this character for actions and abilities if able$/i.test(s)) { keywords.mustBeChosen = true; continue; }
         if (/^You can have other \w+ characters in your deck regardless of ink type$/i.test(s)) { continue; }   // règle de construction de deck, sans effet en partie
         if (/^This (?:character|item|location) may enter play exerted$/i.test(s)) { continue; } // facultatif sans effet : un joueur rationnel ne le choisit jamais
@@ -780,6 +781,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
     if ((rv = body.match(/^deal the same amount of damage to up to (\d+) other chosen characters\.?$/i))) return [{ op: 'chDmgSplash', mode: 'same', count: +rv[1] }];
@@ -1115,6 +1117,7 @@ export function toEngineCard(raw) {
         oppInkExerted: !!keywords.oppInkExerted,
         shieldOpp: !!keywords.shieldOpp,
         mustBeChosen: !!keywords.mustBeChosen,
+        oppSingerDamaged: !!keywords.oppSingerDamaged,
         shiftDisc: keywords.shiftDisc || 0,
         noEvasiveGain: !!keywords.noEvasiveGain,
         anyShiftOnto: !!keywords.anyShiftOnto,
