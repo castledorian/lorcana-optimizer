@@ -171,6 +171,7 @@ export function parseEffects(card) {
         if (card.type === 'Action') triggers.push('play');
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character quests or challenges[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest', 'challenge'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
@@ -543,7 +544,7 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
-        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard/i.test(p)) return null;
+        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
@@ -601,6 +602,8 @@ function parseOps(body) {
         else if (/^banish (?:this (?:item|character|location)|him|her|it)$/i.test(p)) ops.push({ op: 'banishSelf' });
         else if (/^discard a card at random$/i.test(p)) ops.push({ op: 'discardRandom' });
         else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && true) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
+        else if (/^put all cards from under (?:her|him|it|this character) into your hand$/i.test(p)) ops.push({ op: 'underToHand' });
+        else if (/^draw a card for each card under (?:him|her|them|it)$/i.test(p)) ops.push({ op: 'drawPerUnder' });
         else if ((m = p.match(/^put the top card of your deck facedown under (one of your characters or locations with Boost|him|her|it|this character)$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });

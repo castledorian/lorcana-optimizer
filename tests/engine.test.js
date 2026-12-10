@@ -1140,3 +1140,14 @@ test('lot 31 : « jusqu\'à 2 personnages choisis »', () => {
     assert.equal(s.p[1].play.length, 1);
     assert.ok(s.p[1].play.includes(f3));
 });
+
+test('lot 32 : reprendre les cartes dessous, piocher par carte dessous', () => {
+    const a = C('Pile', { boost: 1, fullText: 'Boost 1 ⬡\nWhenever this character quests, put all cards from under her into your hand.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Pile2', { fullText: 'Whenever this character quests or challenges, draw a card for each card under them.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s = game(); const i = put(s, 0, a); i.under = 2; i.underCards = [C('x'), C('y')];
+    applyAction(s, legalActions(s).find(x => x.t === 'quest'));
+    assert.equal(s.p[0].hand.length, 2);
+    assert.equal(i.under, 0);
+});
