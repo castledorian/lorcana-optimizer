@@ -36,6 +36,7 @@ function sentences(text) {
             let clean = piece.trim();
             const pm = clean.match(/^((?:[A-ZÀ-Ý0-9'’!?\-,.]+\s+)+)(?=[A-ZÀ-Ý][a-zà-ÿ])/);
             if (pm && pm[1].split(/\s+/).some(w => w.replace(/[^A-ZÀ-Ý0-9]/g, '').length >= 2)) clean = clean.slice(pm[1].length).trim();
+            if (clean && /[A-ZÀ-Ý]{2}/.test(clean) && !/[a-zà-ÿ]/.test(clean) && !/[⟳]|—/.test(clean)) clean = '';   // nom de capacité isolé (« SNAP! »)
             if (clean) out.push(clean);
         });
     };
@@ -43,7 +44,8 @@ function sentences(text) {
     for (const line of stripReminders(text).split(/\n/)) {
         const stripped = line.replace(/\s+/g, ' ').trim();
         if (!stripped) continue;
-        if (KEYWORD_LINE.test(stripped)) {
+        const dangling = buffer.length && /\b(?:gains?|gets?|gain the|loses?|with|has|have|and)\s*$/i.test(buffer[buffer.length - 1].replace(/\s+/g, ' ').trim());
+        if (KEYWORD_LINE.test(stripped) && !dangling) {
             flush();
             stripped.split(/\s*,\s*/).forEach(k => out.push(k.replace(/\.$/, '').replace(/\s*⬡$/, '').trim()));
         } else {
@@ -227,14 +229,14 @@ function parseStatic(s) {
     }
     let subject = 'self';
     if ((m = rest.match(/^(?:This character|This location|he|she|it|they) (.*)$/i))) rest = m[1];
-    else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
-    else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
-    else if ((m = rest.match(/^Your (other )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[2])) { rest = `${m[4]} ${m[5]}`; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[3] ? +m[3] : null; }
-    else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your (other )?characters (with (?:rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer)|at locations) (gets?|gains?) (.*)$/i))) {
         rest = `${m[3]} ${m[4]}`; subject = 'filter'; var staticOther2 = !!m[1];
         var staticFilter = /locations/.test(m[2]) ? 'atLoc' : m[2].split(' ')[1].toLowerCase();
     }
+    else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
+    else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
+    else if ((m = rest.match(/^Your (other )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[2])) { rest = `${m[4]} ${m[5]}`; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[3] ? +m[3] : null; }
+    else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
     if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;

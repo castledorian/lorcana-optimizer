@@ -1237,3 +1237,12 @@ test('lot 37 : bonus de groupe (trait/mot-clé/lieu), soin → lore', () => {
     const d = C('Isa', { fullText: 'Whenever you remove damage from one of your characters, gain 1 lore for each 1 damage removed.' });
     assert.equal(d.complete, true, JSON.stringify(d.unparsed));
 });
+
+test('lot 38 : noms de capacité isolés et phrases coupées par la mise en page', () => {
+    const a = C('Piège', { type: 'Item', fullText: 'ALMOST READY This item enters play exerted.\nSNAP! ⟳, Banish this item — Chosen opposing character gets -2 ¤ this turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Ombre', { fullText: 'TIPTOE Your other characters with Rush gain\nEvasive.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Alice', { fullText: 'GOOD ADVICE Your other characters gain\nSupport. (Whenever they quest, you may add their\n¤ to another chosen character\'s ¤ this turn.)' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});
