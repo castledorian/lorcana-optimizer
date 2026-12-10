@@ -116,7 +116,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
-        i.dry = true; i.tmp = null; i.boosted = false; i.usedOnce = false; i.usedAb = null;
+        i.dry = true; i.tmp = null; i.fx = null; i.boosted = false; i.usedOnce = false; i.usedAb = null;
         if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand) && !cant(i, 'ready')) i.exerted = false;
     });
     // Lore des lieux
@@ -135,7 +135,7 @@ export function endTurn(s) {
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     if (s.winner !== null) return;
     s.p[s.active].discount = null;
-    for (const side of s.p) side.play.forEach(i => { i.tmp = null; });
+    for (const side of s.p) side.play.forEach(i => { i.tmp = null; i.fx = null; });
     s.active = opp(s.active);
     startTurn(s, false);
 }
@@ -639,6 +639,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'drawUntilBoth': for (let sd = 0; sd < 2; sd++) { const need = op.n - s.p[sd].hand.length; if (need > 0) draw(s, sd, need); } break;
             case 'shuffleCharsIn': for (let sd = 0; sd < 2; sd++) { const pl2 = s.p[sd]; const chars = pl2.discard.filter(c => c.type === 'Character'); pl2.discard = pl2.discard.filter(c => c.type !== 'Character'); pl2.deck.push(...chars); shuffle(pl2.deck, s.rng); } break;
             case 'drawOwner': draw(s, lastTarget ? lastTarget.side : who, op.n); break;
+            case 'tmpFx': if (lastTarget) lastTarget.inst.fx = [...(lastTarget.inst.fx || []), { trigger: op.trigger, ops: op.ops, once: !!op.once }]; break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -1032,6 +1033,15 @@ function triggerEffects(s, who, card, trigger, targetId, inst = null) {
         if (e.cond && !condOk(s, who, e.cond, card, trigger, inst)) continue;
         if (e.once && inst) inst.usedOnce = true;
         runOps(s, who, e.ops, targetId, inst);
+    }
+    if (inst && inst.fx && inst.fx.length) {   // effets temporaires accordés (« Whenever they challenge… this turn »)
+        const keep = [];
+        for (const fx of inst.fx) {
+            if (fx.trigger !== trigger) { keep.push(fx); continue; }
+            if (!fx.once) keep.push(fx);
+            runOps(s, who, fx.ops, targetId, inst);
+        }
+        inst.fx = keep;
     }
 }
 

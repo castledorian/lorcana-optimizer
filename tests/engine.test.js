@@ -2034,3 +2034,17 @@ test('lot 98 : « if you removed an ink drop to play her », « whenever you rem
     applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
     assert.equal(s.p[0].hand.length, 2);
 });
+
+test('lot 99 : effets temporaires accordés (Medallion Weights, Next Stop Olympus, Judy Hopps)', () => {
+    const a = C('Next', { type: 'Action', cost: 1, fullText: 'Ready chosen character of yours. They can\'t quest for the rest of this turn. The next time they challenge another character this turn, gain 1 lore.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const j = C('Judy', { fullText: 'When you play this character, you may banish chosen item. Its player draws a card.' });
+    assert.equal(j.complete, true, JSON.stringify(j.unparsed));
+    const s = game(); ink(s, 0, 3);
+    const c = put(s, 0, C('Champion', { strength: 3, willpower: 4 })); c.dry = true;
+    const e = put(s, 1, C('Def', { strength: 0, willpower: 5 })); e.exerted = true;
+    s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === c.id));
+    assert.equal(s.p[0].lore, 1);
+});
