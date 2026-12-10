@@ -253,6 +253,7 @@ function banish(s, who, inst) {
 function damage(s, who, inst, n, reduced = false) {
     if (!reduced) n -= numKw(inst, 'resist');   // Resist réduit aussi les dégâts d'effets (sauf « can't be reduced by Resist »)
     if (n <= 0 || inst.st?.noDamage) return;
+    if (inst.card.shieldOpp && s.active !== who && inst.shieldTurn !== s.turn) { inst.shieldTurn = s.turn; return; }   // Lilo - Bundled Up
     inst.damage += n;
     s.dmgTurn = (s.dmgTurn || [false, false]).map((v, k) => v || k === who);
     if (inst.damage >= willpowerOf(inst)) banish(s, who, inst);
@@ -293,7 +294,7 @@ export function specCandidates(s, who, spec) {
             if (spec.trait && !hasTrI(i, spec.trait)) continue;
             if (spec.hasUnder && !(i.under > 0)) continue;
             if (spec.hasBoost && !i.card.boost) continue;
-            if (spec.hasKw && !(spec.hasKw === 'singer' ? i.card.singer != null : kw(i, spec.hasKw))) continue;
+            if (spec.hasKw && !(spec.hasKw === 'singer' ? i.card.singer != null : kw(i, spec.hasKw)) && !(spec.orItem && type === 'Item')) continue;
             if (spec.traitsAny && !spec.traitsAny.some(t => hasTrI(i, t))) continue;
             out.push(i);
         }
@@ -498,6 +499,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'ifDone': if (lastOk) runOps(s, who, op.ops, targetId, self, lastTarget); break;
+            case 'mostDiscard': {   // Search for Clues : le(s) joueur(s) avec le plus de cartes en main défaussent
+                const a = s.p[who].hand.length, b = s.p[opp(who)].hand.length;
+                if (a >= b) runOps(s, who, [{ op: 'discardOwn', n: op.n }], null, null);
+                if (b >= a) runOps(s, who, [{ op: 'oppDiscard', n: op.n }], null, null);
+                break;
+            }
             case 'discardOwn': {
                 const pl = s.p[who];
                 lastOk = pl.hand.length > 0;

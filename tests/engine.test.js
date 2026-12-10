@@ -2385,3 +2385,30 @@ test('lot 120 : Snow White, Goofy, Nick Wilde, Aurora', () => {
     applyAction(s2, legalActions(s2).find(x => x.t === 'play' && s2.p[0].hand[x.h] === aurora));
     assert.ok(s2.p[0].hand.includes(song));
 });
+
+test('lot 121 : Lilo (2), Eeyore, Wipe Out!, Search for Clues', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Lilo - Best Explorer Ever', 'Lilo - Bundled Up', 'Eeyore - In the Way', 'Wipe Out!', 'Search for Clues']) assert.equal(get(n).complete, true, n);
+    // Lilo - Bundled Up : le premier dégât pendant le tour adverse est annulé, pas le second
+    const s = game(); const lilo = put(s, 0, get('Lilo - Bundled Up')); s.active = 1;
+    lilo.card.willpower = 9;
+    // damage n'est pas exporté : on passe par un effet d'action adverse
+    const hit = toEngineCard({ fullName: 'Hit', name: 'Hit', type: 'Action', cost: 0, fullText: 'Deal 2 damage to chosen character.' });
+    s.p[1].hand = [hit, hit]; s.p[1].inkwell = Array.from({ length: 5 }, () => ({ card: C('i'), ready: true }));
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(lilo.damage, 0);
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(lilo.damage, 2);
+    // Search for Clues : celui qui a le plus de cartes défausse 2 cartes
+    const s2 = game(); ink(s2, 0, 10);
+    s2.p[0].hand = [get('Search for Clues'), C('a'), C('b'), C('c')]; s2.p[1].hand = [C('x')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[0].hand.length, 1); assert.equal(s2.p[1].hand.length, 1);
+    // Wipe Out! : encre un objet adverse
+    const s3 = game(); ink(s3, 0, 10);
+    const it = put(s3, 1, toEngineCard({ fullName: 'Obj', name: 'Obj', type: 'Item', cost: 1, fullText: '' }));
+    s3.p[0].hand = [get('Wipe Out!')];
+    applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
+    assert.ok(!s3.p[1].play.includes(it)); assert.equal(s3.p[1].inkwell.length, 1);
+});

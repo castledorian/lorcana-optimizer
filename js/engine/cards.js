@@ -205,6 +205,7 @@ export function parseEffects(card) {
         if (/^This (?:character|item|location) may enter play exerted$/i.test(s)) { continue; } // facultatif sans effet : un joueur rationnel ne le choisit jamais
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
         if ((m = s.match(/^This character can't (challenge|quest)$/i)) || (m = s.match(/^This character can't (move) to locations$/i))) { (keywords.cannot ||= {})[m[1].toLowerCase()] = true; continue; }
+        if (/^During each opponent's turn, the first time this character would take damage, (?:she|he|it) takes no damage instead$/i.test(s)) { keywords.shieldOpp = true; continue; }
         if (/^This character can't ready at the start of your turn$/i.test(s)) { (keywords.cannot ||= {}).ready = true; continue; }
         if (/^This character can quest the turn (?:he|she|it|they)(?:'s| is) played$/i.test(s)) { keywords.questNow = true; continue; }
         if ((m = s.match(/^This character can challenge ready (?:(\w+) )?characters$/i))) { keywords.canChallengeReady = { trait: m[1] && !/^other$/i.test(m[1]) ? m[1].toLowerCase() : null }; continue; }
@@ -588,6 +589,9 @@ function parseTargetedOpInner(p, ops) {
         if (m[4]) num[m[4].toLowerCase()] = +m[5];
         ops.push({ op: 'buff', target: spec, ...num, duration: duration(p) });
     }
+    else if ((m = p.match(new RegExp(`^${T} gains? Challenger \\+(\\d+) and [“"]This character can challenge ready characters[”"](?: this turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'buff', target: spec, challenger: +m[2], ccr: true, duration: 'turn' });
+    }
     else if ((m = p.match(new RegExp(`^${T} gains? (Challenger|Resist) \\+(\\d+)(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'buff', target: spec, [m[2].toLowerCase()]: +m[3], duration: duration(p) });
     }
@@ -728,6 +732,9 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if ((rv = body.match(/^the player or players with the most cards in their hands choose and discard (\d+) cards\.?\s*(.*)$/i))) { const rest = rv[2] ? parseOps(rv[2]) : []; if (rest) return [{ op: 'mostDiscard', n: +rv[1] }, ...rest]; }
+    if ((rv = body.match(/^put (chosen character with ([A-Z]\w+) or item) into their player's inkwell facedown and exerted\.?$/i))) return [{ op: 'inkTarget', target: { side: 'any', kind: 'any', kinds: ['character', 'item'], hasKw: rv[2].toLowerCase(), orItem: true } }];
+    if (/^for each opposing player, you may choose a character of theirs\.? they can't ready at the start of their next turn\.?$/i.test(body)) return [{ op: 'restrict', what: 'ready', duration: 'next', target: parseTarget('chosen opposing character') }];
     if ((rv = body.match(/^remove up to (\d+) damage from (chosen character)\.? if a character named (.+?) is chosen, remove up to (\d+) damage instead\.?$/i)) && parseTarget(rv[2])) return [{ op: 'heal', n: +rv[1], target: parseTarget(rv[2]), nIfNamed: { name: rv[3], n: +rv[4] } }];
     if ((rv = body.match(/^(chosen character) gets -(\d+) ¤ this turn\.? if you have a character named (.+?) in play, chosen character gets -(\d+) ¤ this turn instead\.?$/i)) && parseTarget(rv[1])) return [{ op: 'buff', target: parseTarget(rv[1]), strength: -rv[2], strengthIfNamed: { name: rv[3], strength: -rv[4] }, duration: 'turn' }];
     if ((rv = body.match(/^play a location with cost (\d+) or less from your discard for free\.?(?: then, if you have a location named (.+?) in play, draw a card\.?)?$/i))) return [{ op: 'playFree', kind: 'location', maxCost: +rv[1], from: 'discard' }, ...(rv[2] ? [{ op: 'ifElse', cond: { named: rv[2] }, ops: [{ op: 'draw', n: 1 }], else: [] }] : [])];
@@ -1006,6 +1013,7 @@ export function toEngineCard(raw) {
         allInkable: !!keywords.allInkable,
         actCost: keywords.actCost || 0,
         oppInkExerted: !!keywords.oppInkExerted,
+        shieldOpp: !!keywords.shieldOpp,
         oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,
