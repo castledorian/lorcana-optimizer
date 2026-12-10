@@ -102,6 +102,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.songs = 0;
     pl.challenges = 0;
     pl.actions = 0;
+    pl.charsPlayed = 0;
     pl.quests = 0;
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
     s.chBanished = [false, false];
@@ -256,6 +257,7 @@ export function specCandidates(s, who, spec) {
             if (spec.maxCost != null && i.card.cost > spec.maxCost) continue;
             if (spec.named && i.card.name !== spec.named) continue;
             if (spec.trait && !(i.card.traits || []).includes(spec.trait)) continue;
+            if (spec.hasKw && !(spec.hasKw === 'singer' ? i.card.singer != null : kw(i, spec.hasKw))) continue;
             if (spec.traitsAny && !spec.traitsAny.some(t => (i.card.traits || []).includes(t))) continue;
             out.push(i);
         }
@@ -632,6 +634,12 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.myTurn && s.active !== who) return false;
+    if (cond.charStat && !pl.play.some(i => isCharacter(i) && !(cond.charStat.other && i.card === card) && (cond.charStat.stat === 'willpower' ? willpowerOf(i) : strengthOf(i)) >= cond.charStat.n)) return false;
+    if (cond.anyUnder && !pl.play.some(i => (isCharacter(i) || isLocation(i)) && i.under > 0)) return false;
+    if (cond.discardTraitAtLeast && pl.discard.filter(c => c.type === 'Character' && (c.traits || []).includes(cond.discardTraitAtLeast.trait)).length < cond.discardTraitAtLeast.n) return false;
+    if (cond.discardNamed && !pl.discard.some(c => c.type === 'Character' && c.name === cond.discardNamed)) return false;
+    if (cond.charsPlayedAtLeast != null && !((pl.charsPlayed || 0) >= cond.charsPlayedAtLeast)) return false;
+    if (cond.exertedAtLeast != null && pl.play.filter(i => isCharacter(i) && i.exerted).length < cond.exertedAtLeast) return false;
     if (cond.discardedAtLeast != null && !(pl.discard.length - (s.discBase?.[who] ?? pl.discard.length) >= cond.discardedAtLeast)) return false;
     if (cond.anyTraits) {
         const sides = cond.anySide ? [pl, s.p[opp(who)]] : [pl];
@@ -966,12 +974,13 @@ export function applyAction(s, a) {
             else { const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
-                if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); }
+                if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); }
                 fireEvent(s, who, 'actionPlayed', null);
                 triggerEffects(s, who, c, 'play', a.target);
                 pl.discard.push(c);
             } else {
                 const placed = putIntoPlay(s, who, c, { exerted: !!a.exerted });
+                if (c.type === 'Character') pl.charsPlayed = (pl.charsPlayed || 0) + 1;
                 triggerEffects(s, who, c, 'play', a.target, placed);
                 fireEvent(s, who, 'cardPlayed', placed);
             }
