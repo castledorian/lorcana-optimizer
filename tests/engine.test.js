@@ -1929,3 +1929,16 @@ test('lot 89 : réduction statique par nom, dégâts de défi avec ⛉ (Dale), I
     const is = C('Isabela', { fullText: 'When you play this character, if you removed 1 or more damage from one of your characters this turn, gain 1 lore.' });
     assert.equal(is.complete, true, JSON.stringify(is.unparsed));
 });
+
+test('lot 90 : Tuk Tuk / Roxanne (le second personnage déplacé gagne un bonus)', () => {
+    const t = C('Tuk', { fullText: 'When you play this character, you may move him and one of your other characters to the same location for free. The other character gets +2 ¤ this turn.' });
+    assert.equal(t.complete, true, JSON.stringify(t.unparsed));
+    const r = C('Rox', { fullText: 'When you play this character, you may move her and one of your other characters to the same location for free. If you do, the other character gets +1 ◊ this turn.' });
+    assert.equal(r.complete, true, JSON.stringify(r.unparsed));
+    const s = game(); ink(s, 0, 5);
+    put(s, 0, toEngineCard({ fullName: 'L', name: 'L', type: 'Location', cost: 1, willpower: 5, lore: 1, moveCost: 1 }));
+    const o = put(s, 0, C('Autre', { strength: 1 }));
+    s.p[0].hand = [t];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(strengthOf(o), 3);
+});

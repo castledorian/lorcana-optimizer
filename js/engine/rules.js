@@ -607,6 +607,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (i.at === loc.id) continue;
                     if (op.mover === 'chosen' && moved >= op.n) break;
                     i.at = loc.id; moved++;
+                    if (op.mover === 'selfAnd' && i !== self) s.movedOther = i;
                     triggerEffects(s, who, i.card, 'selfMoved', null, i);
                     triggerEffects(s, who, loc.card, 'moveHere', null, loc);
                 }
@@ -632,6 +633,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'grantSubj': { const sub = s.evSubject; if (sub) { const slot = op.duration === 'next' ? 'ext' : 'tmp'; const cur = sub[slot] || (slot === 'ext' ? { until: who } : {}); cur.kw = { ...(cur.kw || {}), [op.kw]: true }; sub[slot] = cur; } break; }
             case 'damageSubj': { const sub = s.evSubject; if (sub) damage(s, s.p[0].play.includes(sub) ? 0 : 1, sub, op.n); break; }
             case 'loreUnlessPay': { const o = s.p[opp(who)]; if (readyInk(o) >= op.cost) payInk(o, op.cost); else addLore(s, who, op.n); break; }   // l'adversaire paie s'il le peut
+            case 'buffMoved': { const o = s.movedOther; if (o) { const cur = o.tmp || (o.tmp = {}); if (op.strength) cur.strength = (cur.strength || 0) + op.strength; if (op.lore) cur.lore = (cur.lore || 0) + op.lore; } s.movedOther = null; break; }
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {

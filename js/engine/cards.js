@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -799,6 +799,7 @@ function parseOps(body) {
         else if ((m = p.match(/^deal (\d+) damage to the challenging character$/i))) ops.push({ op: 'damageSubj', n: +m[1] });
         else if (/^the challenging player chooses and discards a card$/i.test(p)) ops.push({ op: 'oppDiscard', n: 1 });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore unless their player pays (\d+)(?: ⬡)?$/i))) ops.push({ op: 'loreUnlessPay', n: +m[1], cost: +m[2] });
+        else if ((m = p.match(/^the other character gets? \+(\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffMoved', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
