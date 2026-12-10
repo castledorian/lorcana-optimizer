@@ -3372,3 +3372,32 @@ test('lot 179 : Goliath - Clan Leader ajuste la main à 2 cartes', () => {
     endTurn(s2);
     assert.equal(s2.p[0].hand.length, 2);
 });
+
+test('lot 180 : Merida, The Queen, Rapunzel - Outgoing Artist', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const card = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Merida - Formidable Archer', 'The Queen - Conceited Ruler', 'Rapunzel - Outgoing Artist']) assert.equal(card(n).complete, true, n);
+    // Merida : une action qui blesse un adversaire lui inflige 2 dégâts de plus
+    const s = game(); ink(s, 0, 5);
+    put(s, 0, card('Merida - Formidable Archer'));
+    const v = put(s, 1, C('Victime')); v.card.willpower = 9;
+    s.p[0].hand = [toEngineCard({ fullName: 'Tir', name: 'Tir', type: 'Action', cost: 1, fullText: 'Deal 1 damage to chosen opposing character.' })];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(v.damage, 3);
+    // …mais pas pour un effet hors action
+    // Rapunzel : quête avec dans la main un personnage de même nom qu'un personnage en jeu
+    const s2 = game();
+    const r = put(s2, 0, card('Rapunzel - Outgoing Artist')); r.dry = true;
+    put(s2, 1, C('Elsa'));
+    s2.p[0].hand = [C('Elsa')]; s2.p[0].deck = [C('d1'), C('d2')];
+    applyAction(s2, legalActions(s2).find(a => a.t === 'quest'));
+    assert.equal(s2.p[0].hand.length, 2);
+    // The Queen : au début de mon tour, je défausse une Princesse pour récupérer un personnage
+    const s3 = game();
+    put(s3, 1, card('The Queen - Conceited Ruler'));
+    const pr = C('Princesse'); pr.traits = ['princess'];
+    const perdu = C('Perdu'); s3.p[1].discard = [perdu]; s3.p[1].hand = [pr]; s3.p[1].deck = [C('d1'), C('d2')];
+    endTurn(s3);
+    assert.equal(s3.p[1].hand.includes(perdu), true);
+    assert.equal(s3.p[1].discard.includes(pr), true);
+});
