@@ -102,6 +102,7 @@ function priority(a, s) {
         case 'play': case 'sing': return 5 + (s.p[s.active].hand[a.h]?.cost || 0) / 20;
         case 'move': return 3;
         case 'boost': return 2;
+        case 'activate': return 5.5;
         case 'ink': return 4;
         default: return 0;
     }

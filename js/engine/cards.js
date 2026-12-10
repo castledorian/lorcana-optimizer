@@ -71,6 +71,7 @@ export function parseEffects(card) {
     const effects = [];
     const unparsed = [];
     const statics = [];
+    const abilities = [];
     const keywords = { resist: 0, challenger: 0, singer: null, shift: null, universalShift: false };
 
     for (const raw of sentences(card.fullText)) {
@@ -86,6 +87,12 @@ export function parseEffects(card) {
         if ((m = s.match(/^Shift (\d+)$/i))) { keywords.shift = +m[1]; continue; }
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
 
+        if ((m = s.match(/^(?:[^a-z⟳]*?\s)?⟳(?:,\s*(\d+))?\s*[—-]\s*(.*)$/))) {
+            const ops = parseOps(m[2].replace(/\.$/, ''));
+            if (ops) abilities.push({ cost: m[1] ? +m[1] : 0, ops });
+            else unparsed.push(raw);
+            continue;
+        }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         const st = parseStatic(s);
         if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
@@ -103,6 +110,10 @@ export function parseEffects(card) {
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
+        else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
+        else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
+        else if ((m = s.match(/^When this character is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
         else if ((m = s.match(/^At the start of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('startTurn'); body = m[1]; }
         else if ((m = s.match(/^During your turn, whenever this character banishes another character in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengeBanish'); body = m[1]; }
@@ -123,7 +134,7 @@ export function parseEffects(card) {
         if (ops) for (const trigger of triggers) effects.push(cond ? { trigger, cond, ops } : { trigger, ops });
         else unparsed.push(raw);
     }
-    return { effects, unparsed, keywords, statics };
+    return { effects, unparsed, keywords, statics, abilities };
 }
 
 /** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
@@ -230,6 +241,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each opponent loses (\d+) lore$/i))) ops.push({ op: 'oppLoseLore', n: +m[1] });
         else if ((m = p.match(/^each opponent (?:chooses and )?discards? (a|one|two|\d+) cards?$/i))) ops.push({ op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
+        else if (/^return this (?:card|character) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if (parseTargetedOp(p, ops)) { /* ajouté */ }
         else if ((m = p.match(/^(?:put the top card of your deck into your inkwell facedown and exerted|get (\d+) ink drops?)$/i))) ops.push({ op: 'ramp', n: m[1] ? +m[1] : 1 });
         else return null;
@@ -255,7 +267,7 @@ export function toEngineCard(raw) {
         moveCost: Number(raw.moveCost) || 0,
         isSong: type === 'Action' && (raw.subtypes || []).some(s => /^(song|chanson|lied|canzone)$/i.test(s))
     };
-    const { effects, unparsed, keywords, statics } = parseEffects({ ...raw, type });
+    const { effects, unparsed, keywords, statics, abilities } = parseEffects({ ...raw, type });
     return {
         ...base,
         effects,
@@ -267,6 +279,7 @@ export function toEngineCard(raw) {
         vanish: !!keywords.vanish,
         alert: !!keywords.alert,
         statics,
+        abilities,
         boost: keywords.boost || 0,
         usesUnder: !!keywords.usesUnder,
         cantReadyHand: keywords.cantReadyHand || 0,
