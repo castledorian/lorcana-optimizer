@@ -174,7 +174,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests or challenges[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest', 'challenge'); body = m[1]; }
-        else if ((m = s.match(/^Whenever this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
+        else if ((m = s.match(/^(?:When|Whenever) this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
@@ -279,6 +279,7 @@ function parseEvent(s) {
     const phrase = m[1], body = m[2];
     const who = '^one of your (other )?(?:(\\w+) )?characters? ';
     const tests = [
+        [new RegExp(who + 'with (\\d+) ¤ or more quests$', 'i'), 'allyQuest', 'minStr'],
         [new RegExp(who + 'quests$', 'i'), 'allyQuest'],
         [new RegExp(who + 'challenges another character$', 'i'), 'allyChallenge'],
         [new RegExp(who + 'banishes another character in a challenge$', 'i'), 'allyBanishChallenge'],
@@ -289,11 +290,12 @@ function parseEvent(s) {
         const k = phrase.match(re);
         if (!k) continue;
         const trait = k[2] && !/^(of|your)$/i.test(k[2]) ? k[2].toLowerCase() : null;
+        if (extra === 'minStr') return { trigger, filter: { other: !!k[1], trait, minStr: +k[3] }, once, myTurn, oppTurn, body };
         return { trigger, filter: { other: !!k[1], trait, ...(extra || {}) }, once, myTurn, oppTurn, body };
     }
-    const pl = phrase.match(/^you play (another |an? )(?:(\w+) )?(character|item|location)$/i);
+    const pl = phrase.match(/^you play (this or another |another |an? )(?:(\w+) )?(character|item|location)$/i);
     if (pl && !/^(a|an)$/i.test(pl[2] || '')) {
-        return { trigger: 'cardPlayed', filter: { other: /another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, oppTurn, body };
+        return { trigger: 'cardPlayed', filter: { other: /^another/i.test(pl[1]), trait: pl[2] ? pl[2].toLowerCase() : null, kind: pl[3].toLowerCase() }, once, myTurn, oppTurn, body };
     }
     let ev;
     if ((ev = phrase.match(/^an opposing (?:(\w+) )?character is banished$/i))) return { trigger: 'charBanished', filter: { side: 'opp', trait: ev[1] && !/^(a|an)$/i.test(ev[1]) ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
@@ -626,7 +628,8 @@ function parseOps(body) {
         else if (/^discard your hand$/i.test(p)) ops.push({ op: 'discardHand' });
         else if (/^exert all cards in your inkwell$/i.test(p)) ops.push({ op: 'inkExertAll' });
         else if ((m = p.match(/^each player loses (\d+) lore$/i))) { ops.push({ op: 'loseLoreSelf', n: +m[1] }); ops.push({ op: 'oppLoseLore', n: +m[1] }); }
-        else if (/^ready this character$/i.test(p)) ops.push({ op: 'readySelf' });
+        else if (/^ready (?:this character|him|her|it)$/i.test(p)) ops.push({ op: 'readySelf' });
+        else if (/^put this card on the top of your deck$/i.test(p)) ops.push({ op: 'selfTopdeck' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
         else if (/^each player may draw a card$/i.test(p)) ops.push({ op: 'drawAll', n: 1 });

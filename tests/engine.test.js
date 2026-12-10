@@ -1246,3 +1246,22 @@ test('lot 38 : noms de capacité isolés et phrases coupées par la mise en page
     const c = C('Alice', { fullText: 'GOOD ADVICE Your other characters gain\nSupport. (Whenever they quest, you may add their\n¤ to another chosen character\'s ¤ this turn.)' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 39 : quête → bannir / remettre sur le deck, quête d\'un personnage fort', () => {
+    const a = C('Abu', { fullText: 'When this character quests, banish him.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const i = put(s, 0, a);
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === i.id));
+    assert.ok(!s.p[0].play.includes(i));
+    const k = C('Kevin', { fullText: 'Whenever this character quests, put this card on the top of your deck.' });
+    assert.equal(k.complete, true, JSON.stringify(k.unparsed));
+    const s2 = game(); const j = put(s2, 0, k);
+    applyAction(s2, legalActions(s2).find(x => x.t === 'quest' && x.id === j.id));
+    assert.ok(!s2.p[0].play.includes(j)); assert.equal(s2.p[0].deck[0], k);
+    const r = C('Russell', { fullText: 'Whenever one of your characters with 4 ¤ or more quests, gain 1 lore.' });
+    assert.equal(r.complete, true, JSON.stringify(r.unparsed));
+    const s3 = game(); put(s3, 0, r); const big = put(s3, 0, C('Gros', { strength: 4 }));
+    const l0 = s3.p[0].lore;
+    applyAction(s3, legalActions(s3).find(x => x.t === 'quest' && x.id === big.id));
+    assert.equal(s3.p[0].lore, l0 + 1 + 1);
+});
