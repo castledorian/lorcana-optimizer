@@ -237,7 +237,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) (?:this (?:character|item|location)|he|she|it) leaves play[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; leaves = true; }
-        else if ((m = s.match(/^Whenever this character sings a song[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('sing'); body = m[1]; }
+        else if ((m = s.match(/^(?:Once during your turn, )?[Ww]henever this character sings a song[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('sing'); body = m[1]; }
         else if ((m = s.match(/^When(?:ever)? this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
         else if ((m = s.match(/^At the start of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('startTurn'); body = m[1]; }
@@ -733,6 +733,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^(?:you may )?return chosen character of yours with cost 1 to your hand\.? if you do, you may play a character with cost 1 for free\.?$/i.test(body)) return [{ op: 'bounce', target: parseTarget('chosen character of yours with cost 1 or less') }, { op: 'ifDone', ops: [{ op: 'playFree', kind: 'character', maxCost: 1, from: 'hand', thenBottom: false }] }];
     if (/^(?:you may )?look at the top 3 cards of your deck\.? put one into your inkwell facedown and exerted, one on the top of your deck, and one on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'top3ink' }];
     if (/^(?:you may )?look at the top 2 cards of your deck\.? put one on either the top or the bottom of your deck and the other into your inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'top2ink' }];
     if (/^(?:you may )?reveal the top card of your deck\.? if you do, you may play it\.? otherwise, put it into your discard\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'selfPlayTop' }];

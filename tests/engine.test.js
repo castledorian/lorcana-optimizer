@@ -2475,3 +2475,16 @@ test('lot 125 : Everything Else Is Obsolete, Cinderella - Unintentional Icon', (
     assert.equal(s.p[0].inkwell.length, before + 1);
     assert.equal(s.p[0].deck.length, 3); assert.equal(s.p[0].deck[0].name, 'b'); assert.equal(s.p[0].deck[2].name, 'c');
 });
+
+test('lot 126 : Meilin Lee - Popular Red Panda, Pocahontas & Meeko', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Meilin Lee - Popular Red Panda', 'Pocahontas & Meeko - Adventurous Friends']) assert.equal(get(n).complete, true, n);
+    const s = game();
+    const pm = put(s, 0, get('Pocahontas & Meeko - Adventurous Friends')); pm.dry = true;
+    const cheap = put(s, 0, C('Petit', { cost: 1 }));
+    s.p[0].hand = [C('Autre', { cost: 1 })];
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === pm.id));
+    assert.ok(!s.p[0].play.includes(cheap));   // renvoyé en main
+    assert.ok(s.p[0].play.length >= 2);          // un personnage de coût 1 rejoué gratuitement
+});
