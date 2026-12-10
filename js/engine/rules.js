@@ -174,6 +174,7 @@ export function costOf(s, who, c) {
             : pl.discard.filter(x => (dp.kind === 'song' ? x.isSong : x.type.toLowerCase() === dp.kind) && (!dp.trait || (x.traits || []).includes(dp.trait))).length;
         per += dp.n * n;
     }
+    if (c.type === 'Character') for (const src of pl.play) for (const sd of src.card.staticDiscounts || []) if ((!sd.named || sd.named === c.name) && (!sd.trait || hasTr(c, sd.trait))) per += sd.n;
     for (const di of c.discountIfs || []) if (condOk(s, who, di.cond, c, 'hand')) per += di.n;
     return Math.max(0, c.cost - off - d - per);
 }
@@ -1302,8 +1303,8 @@ export function applyAction(s, a) {
             if (!att || !def) break;
             att.exerted = true;
             s.beingChallenged = def; refreshStatics(s);   // « While being challenged, … »
-            const attStr = strengthOf(att) + numKw(att, 'challenger');
-            const defStr = isLocation(def) ? 0 : strengthOf(def);
+            const attStr = (s.p[who].play.some(i => i.card.dmgWillpower) ? willpowerOf(att) : strengthOf(att)) + numKw(att, 'challenger');
+            const defStr = isLocation(def) ? 0 : (s.p[opp(who)].play.some(i => i.card.dmgWillpower) ? willpowerOf(def) : strengthOf(def));
             // Dégâts simultanés (Resist réduit les dégâts subis)
             const toDef = Math.max(0, attStr - numKw(def, 'resist'));
             const toAtt = Math.max(0, defStr - numKw(att, 'resist'));

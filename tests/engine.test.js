@@ -1910,3 +1910,22 @@ test('lot 88 : Source of the Vine (lore sauf si l\'adversaire paie)', () => {
         assert.equal(s.p[0].lore, expectLore);
     }
 });
+
+test('lot 89 : réduction statique par nom, dégâts de défi avec ⛉ (Dale), Isabela, Launchpad', () => {
+    const mu = C('Munchings', { type: 'Item', fullText: 'You pay 1 ⬡ less to play characters named Gurgi.' });
+    assert.equal(mu.complete, true, JSON.stringify(mu.unparsed));
+    const g = C('Gurgi', { cost: 3 });
+    const s = game(); assert.equal(costOf(s, 0, g), 3); put(s, 0, mu); assert.equal(costOf(s, 0, g), 2);
+    assert.equal(costOf(s, 0, C('Autre', { cost: 3 })), 3);
+    const dale = C('Dale', { fullText: 'During challenges, your characters deal damage with their ⛉ instead of their ¤.' });
+    assert.equal(dale.complete, true, JSON.stringify(dale.unparsed));
+    const s2 = game(); put(s2, 0, dale);
+    const a = put(s2, 0, C('Gros', { strength: 1, willpower: 5 })); a.dry = true;
+    const e = put(s2, 1, C('Def', { strength: 0, willpower: 9 })); e.exerted = true;
+    applyAction(s2, legalActions(s2).find(x => x.t === 'challenge' && x.id === a.id));
+    assert.equal(e.damage, 5);
+    const lp = C('Launchpad', { fullText: 'WHAT DID YOU NEED? ⟳ — Draw a card. Then, choose and discard a card unless you have a character named Darkwing Duck in play.' });
+    assert.equal(lp.complete, true, JSON.stringify(lp.unparsed));
+    const is = C('Isabela', { fullText: 'When you play this character, if you removed 1 or more damage from one of your characters this turn, gain 1 lore.' });
+    assert.equal(is.complete, true, JSON.stringify(is.unparsed));
+});

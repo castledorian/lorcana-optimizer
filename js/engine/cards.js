@@ -177,6 +177,9 @@ export function parseEffects(card) {
             if (dp) { keywords.discountPer = { ...dp, n: +m[2] }; continue; }
         }
         if (/^You can ink cards from your discard$/i.test(s)) { keywords.inkFromDiscard = true; continue; }
+        if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play characters named (.+)$/i))) { (keywords.staticDiscounts ||= []).push({ n: +m[1], named: m[2] }); continue; }
+        if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play (\w+) characters$/i)) && !/^other$/i.test(m[2])) { (keywords.staticDiscounts ||= []).push({ n: +m[1], trait: m[2].toLowerCase() }); continue; }
+        if (/^During challenges, your characters deal damage with their ⛉ instead of their ¤$/i.test(s)) { keywords.dmgWillpower = true; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
         if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|can play) this (?:character|item|action|location|song)(?: for free)?$/i))) {
             const cond = parseCond(m[1]);
@@ -461,6 +464,7 @@ function parseCond(text) {
     if (/^an opposing character was banished in a challenge this turn$/i.test(t)) return { banishedInChallenge: 'opp' };
     if ((m = t.match(/^you(?:'ve)? played an? ([A-Z][\w']*(?: [A-Z][\w']*)*) character this turn$/))) return { playedTrait: m[1].toLowerCase() };
     if (/^a character quested this turn$/i.test(t)) return { anyQuested: true };
+    if (/^you removed (?:1 or more )?damage from (?:a|one of your) characters? this turn$/i.test(t)) return { healedThisTurn: true };
     if (/^you removed damage from a character this turn$/i.test(t)) return { healedThisTurn: true };
     if (/^a character was banished this turn$/i.test(t)) return { banishedThis: { any: true } };
     if ((m = t.match(/^one of your ([A-Z][\w']*(?: [A-Z][\w']*)*) characters was banished this turn$/))) return { banishedThis: { own: true, trait: m[1].toLowerCase() } };
@@ -667,6 +671,7 @@ function parseOps(body) {
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
     if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];
     if ((rv = body.match(/^banish (chosen item or location|chosen item|chosen location) and all other items or locations with the same name\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'banishSame' }];
+    if ((rv = body.match(/^draw a card\. then,? choose and discard a card unless you have a character named (.+?) in play\.?$/i))) return [{ op: 'draw', n: 1 }, { op: 'ifElse', cond: { named: rv[1] }, ops: [], else: [{ op: 'discardOwn', n: 1 }] }];
     const parts = body.split(/\.\s*|;\s*|,\s*then\s+|(?<!\bif you do),\s*(?:and\s+)?(?=gain \d|draw (?:a|\d)|deal \d)|\s+and\s+(?=draw\b|gain\b|deal\b|give\b|you gain\b|each opponent\b)/i).map(p => p.trim()).filter(Boolean);
     if (parts.length === 0) return null;
     for (const part of parts) {
@@ -903,6 +908,8 @@ export function toEngineCard(raw) {
         discountPer: keywords.discountPer || null,
         discountIfs: keywords.discountIfs || null,
         playUnless: keywords.playUnless || null,
+        staticDiscounts: keywords.staticDiscounts || null,
+        dmgWillpower: !!keywords.dmgWillpower,
         inkFromDiscard: !!keywords.inkFromDiscard,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
         singer: keywords.singer,
