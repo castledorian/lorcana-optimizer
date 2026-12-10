@@ -1386,3 +1386,16 @@ test('lot 50 : bannir l\'attaquant, défier des personnages prêts, allié défi
     const c = C('Ordre', { fullText: 'When you play this character, chosen character can challenge ready characters this turn.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 51 : défi contre un adversaire faible / d\'un trait, défausse adverse, encrier', () => {
+    const a = C('Brom', { strength: 3, fullText: 'Whenever this character challenges a character with 2 ¤ or less, each opponent loses 1 lore.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); const i = put(s, 0, a); i.dry = true; const d = put(s, 1, C('Faible', { strength: 1, willpower: 5 })); d.exerted = true;
+    s.p[1].lore = 3;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === i.id && x.target === d.id));
+    assert.equal(s.p[1].lore, 2);
+    const b = C('Anna', { fullText: 'When you play this character, you may put a card from chosen player\'s discard on the bottom of their deck.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Fairy', { type: 'Item', fullText: 'During your turn, whenever you put a card into your inkwell, chosen Princess character of yours gains Ward until the start of your next turn.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+});
