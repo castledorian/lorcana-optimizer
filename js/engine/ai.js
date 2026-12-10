@@ -3,7 +3,7 @@
 // recherche avec élagage des doublons et budget de nœuds), évalue la position obtenue en fin
 // de tour et joue la meilleure suite. Aucune information cachée n'est utilisée (ni la main
 // adverse, ni l'ordre du deck).
-import { kw, cloneState, applyAction, legalActions, opp, isCharacter, isLocation, strengthOf, loreOf, readyInk, LORE_TO_WIN, HAND_SIZE } from './rules.js';
+import { kw, cloneState, applyAction, legalActions, opp, isCharacter, isLocation, strengthOf, loreOf, willpowerOf, readyInk, LORE_TO_WIN, HAND_SIZE } from './rules.js';
 
 const WIN = 1e6;
 
@@ -19,7 +19,7 @@ const loreValue = l => l * W.lore + (l > 14 ? (l - 14) * W.endgame : 0);
 
 function charValue(i) {
     const c = i.card;
-    const hp = Math.max(1, c.willpower - i.damage);
+    const hp = Math.max(1, willpowerOf(i) - i.damage);
     let v = loreOf(i) * W.charLore + strengthOf(i) * W.charStr + hp * W.charHp;
     if (c.evasive) v += 1.5 + c.lore * 0.8;
     if (c.bodyguard) v += 1.2;
@@ -29,7 +29,7 @@ function charValue(i) {
     if (c.rush) v += 0.5;
     if (c.support) v += 0.5;
     if (c.reckless) v -= 1.5;
-    return v * (0.55 + 0.45 * (hp / Math.max(1, c.willpower)));
+    return v * (0.55 + 0.45 * (hp / Math.max(1, willpowerOf(i))));
 }
 
 /** Lore que l'adversaire peut marquer à son prochain tour (tous ses personnages seront secs et prêts). */
