@@ -841,3 +841,27 @@ test('lot 13 : révéler le dessus du deck, regarder et réordonner', () => {
     const scry = C('Jafar', { fullText: 'When you play this character, look at the top 2 cards of your deck. Put one on the top of your deck and the other on the bottom of your deck.' });
     assert.equal(scry.complete, true, JSON.stringify(scry.unparsed));
 });
+
+test('lot 14 : déclencheur de défi, jouer gratuitement, ne peut pas défier, défier un personnage prêt', () => {
+    const hit = C('Bagarreur', { fullText: 'Whenever this character challenges another character, gain 1 lore.' });
+    assert.equal(hit.complete, true, JSON.stringify(hit.unparsed));
+    const s = game();
+    const a = put(s, 0, hit); a.dry = true;
+    const foe = put(s, 1, C('Cible', { willpower: 5 }), { exerted: true });
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge'));
+    assert.equal(s.p[0].lore, 1);
+    const free = C('Mage', { fullText: 'When you play this character, you may play a character with cost 2 or less for free.' });
+    assert.equal(free.complete, true, JSON.stringify(free.unparsed));
+    const s2 = game(); ink(s2, 0, 5); s2.p[0].hand = [free, C('Petit', { cost: 2 }), C('Gros', { cost: 5 })];
+    applyAction(s2, { t: 'play', h: 0, target: null });
+    assert.equal(s2.p[0].play.length, 2);
+    assert.equal(s2.p[0].hand.length, 1);
+    const pacifist = C('Doux', { fullText: "This character can't challenge." });
+    assert.equal(pacifist.complete, true);
+    const s3 = game(); const p = put(s3, 0, pacifist); put(s3, 1, C('Cible'), { exerted: true });
+    assert.equal(legalActions(s3).some(x => x.t === 'challenge'), false);
+    const brute = C('Brute', { fullText: 'This character can challenge ready Villain characters.' });
+    assert.equal(brute.complete, true, JSON.stringify(brute.unparsed));
+    const s4 = game(); put(s4, 0, brute); put(s4, 1, C('Vilain', { subtypes: ['Villain'] }));
+    assert.ok(legalActions(s4).some(x => x.t === 'challenge'));
+});
