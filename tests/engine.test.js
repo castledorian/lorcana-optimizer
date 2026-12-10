@@ -1026,3 +1026,28 @@ test('lot 23 : coûts de capacité (défausse, sacrifice), vider la main, perte 
     const f = C('Sac', { type: 'Action', fullText: 'Banish chosen character of yours to draw 2 cards.' });
     assert.equal(f.complete, true, JSON.stringify(f.unparsed));
 });
+
+test('lot 24 : bonus collectifs par classe, verrouillage adverse, chanter déclenche, mort vers l\'encrier', () => {
+    const a = C('Chef', { fullText: 'Whenever this character quests, your other Hero characters get +1 ◊ this turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); put(s, 0, a); const h = put(s, 0, C('Héros', { subtypes: ['Hero'] }));
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id !== h.id));
+    assert.equal(loreOf(h), 2);
+    const b = C('Gel', { fullText: 'When you play this character, opponents can\'t play actions until the start of your next turn.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const s2 = game(); ink(s2, 0, 5); s2.p[0].hand = [b]; s2.p[1].hand = [C('Coup', { type: 'Action', cost: 1, fullText: 'Gain 1 lore.' })]; ink(s2, 1, 3);
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    applyAction(s2, { t: 'end' });
+    assert.equal(legalActions(s2).some(x => x.t === 'play' && s2.p[1].hand[x.h].type === 'Action'), false, 'actions interdites');
+    const c = C('Rescapé', { fullText: 'When this character is banished, you may put this card into your inkwell facedown and exerted.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const s3 = game(); const r = put(s3, 0, c, { damage: 0 });
+    s3.p[1].hand = []; s3.active = 1;
+    s3.p[1].play.push({ id: 9999, card: C('Bourreau', { strength: 9 }), damage: 0, exerted: false, dry: true, at: null, stack: [], tmp: null });
+    r.exerted = true; s3.p[1].play[0].stack = [s3.p[1].play[0].card];
+    applyAction(s3, legalActions(s3).find(x => x.t === 'challenge'));
+    assert.equal(s3.p[0].inkwell.length, 1);
+    assert.equal(s3.p[0].discard.length, 0);
+    const d = C('Chanteur', { fullText: 'Whenever this character sings a song, gain 1 lore.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+});

@@ -106,6 +106,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     s.discBase = [s.p[0].discard.length, s.p[1].discard.length];
     s.chBanished = [false, false];
     for (const side of s.p) for (const i of side.play) if (i.ext && i.ext.until === who) i.ext = null;
+    for (const side of s.p) if (side.lock && side.lock.until === who) side.lock = null;
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
@@ -320,7 +321,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'buffAll': case 'buffSelf': {
-                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(isCharacter);
+                const list = op.op === 'buffSelf' ? (self ? [self] : []) : s.p[op.side === 'opp' ? opp(who) : who].play.filter(i => isCharacter(i) && !(op.other && i === self) && (!op.trait || (i.card.traits || []).includes(op.trait)) && (!op.withKw || (op.withKw === 'singer' ? i.card.singer != null : kw(i, op.withKw))));
                 const slot = op.duration === 'next' ? 'ext' : 'tmp';
                 for (const t of list) {
                     const cur = t[slot] || (t[slot] = slot === 'ext' ? { until: who } : {});
@@ -510,6 +511,14 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'selfToInk': {
+                const pl = s.p[who];
+                const idx = self ? pl.discard.lastIndexOf(self.card) : -1;
+                if (idx >= 0) pl.inkwell.push({ card: pl.discard.splice(idx, 1)[0], ready: false }); else lastOk = false;
+                break;
+            }
+            case 'inkReadyAll': for (const i of s.p[who].inkwell) i.ready = true; break;
+            case 'lockOpp': { const o = s.p[opp(who)]; o.lock = { actions: true, items: !!op.items, until: who }; break; }
             case 'discardHand': { const pl = s.p[who]; pl.discard.push(...pl.hand); pl.hand = []; break; }
             case 'inkExertAll': for (const i of s.p[who].inkwell) i.ready = false; break;
             case 'loseLoreSelf': s.p[who].lore = Math.max(0, s.p[who].lore - op.n); break;
@@ -819,7 +828,8 @@ export function legalActions(s) {
             build(pool.slice().sort((a, b) => targetWorth(a) - targetWorth(b))); // les moins utiles d'abord
             for (const team of groups.values()) for (const target of targetChoices(s, who, c, 'play')) actions.push({ t: 'sing', h, by: team[0].id, team: team.slice(1).map(i => i.id), target });
         }
-        if (costOf(s, who, c) <= ink) {
+        const locked = pl.lock && ((c.type === 'Action' && pl.lock.actions) || (c.type === 'Item' && pl.lock.items));
+        if (!locked && costOf(s, who, c) <= ink) {
             const payCost = c.effects.reduce((m, e) => (e.trigger === 'play' ? e.ops.reduce((x, o) => (o.op === 'payThen' ? o.cost : x), m) : m), null);
             for (const target of targetChoices(s, who, c, 'play')) {
                 actions.push({ t: 'play', h, target });
@@ -946,7 +956,7 @@ export function applyAction(s, a) {
             pl.played++;
             if (c.type === 'Action') pl.actions = (pl.actions || 0) + 1;
             if (a.t === 'play') { payInk(pl, costOf(s, who, c)); if (discountFor(pl, c)) pl.discount = null; }
-            else { const singer = findInst(s, who, a.by); if (singer) singer.exerted = true; for (const id of a.team || []) { const m = findInst(s, who, id); if (m) m.exerted = true; } }
+            else { const singer = findInst(s, who, a.by); if (singer) { singer.exerted = true; triggerEffects(s, who, singer.card, 'sing', null, singer); } for (const id of a.team || []) { const m = findInst(s, who, id); if (m) { m.exerted = true; triggerEffects(s, who, m.card, 'sing', null, m); } } }
             s.payNow = !!a.pay;
             if (c.type === 'Action') {
                 if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); }
