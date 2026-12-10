@@ -1194,3 +1194,14 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor
     width: 100%; padding: 10px; border: 0; border-radius: 10px;
     background: #F2B634; color: #0E1424; font-weight: 600; cursor: pointer;
 }
+
+.meta-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.75); padding: 16px; }
+.meta-modal[hidden] { display: none; }
+.meta-card { background: var(--slate-700, #1C2438); border: 1px solid rgba(242,182,52,.35); border-radius: 16px; padding: 20px; width: min(560px, 100%); max-height: 90vh; overflow: auto; }
+.meta-card h3 { margin: 0 0 8px; color: #F2B634; }
+.meta-note, .meta-status { font-size: 13px; color: var(--text-muted, #9aa3b8); margin: 0 0 12px; line-height: 1.5; }
+.meta-progress { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; margin-bottom: 8px; }
+.meta-progress-fill { height: 100%; width: 0; background: #F2B634; transition: width .2s; }
+.meta-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.meta-table th, .meta-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); }
+.meta-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }

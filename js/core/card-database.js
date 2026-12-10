@@ -111,6 +111,22 @@ class CardDatabase {
         next();
     }
 
+    /** Charge l'anglais : le moteur de règles lit le texte anglais des cartes, quelle que soit la langue affichée. */
+    async ensureEnglish() {
+        return this.fetchLanguage('en');
+    }
+
+    /** Version anglaise (chargée) d'une carte, ou la carte elle-même à défaut. */
+    englishCard(card) {
+        if (!card) return card;
+        return this.byLanguage.get('en')?.byPrint.get(printKey(card)) || card;
+    }
+
+    /** Cartes anglaises (jouables marquées), ou [] si l'anglais n'est pas chargé. */
+    englishCards() {
+        return this.byLanguage.get('en')?.cards || [];
+    }
+
     /** Traduit un nom de carte d'une langue vers une autre (via extension + numéro). */
     translateFullName(fullName, fromLang, toLang) {
         const to = this.byLanguage.get(toLang);

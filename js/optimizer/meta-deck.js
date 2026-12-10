@@ -90,7 +90,8 @@ export function buildCandidateDecks(cards, getWinrate = null) {
 export function toEngineCards(deck, cardDB) {
     const out = [];
     for (const { fullName, quantity } of deck.entries) {
-        const card = toEngineCard(cardDB.getCardById(fullName));
+        const card = toEngineCard(cardDB.byLanguage.get('en')?.byName.get(fullName));
+        if (!card) throw new Error(`Carte introuvable : ${fullName}`);
         for (let i = 0; i < quantity; i++) out.push(card);
     }
     return out;

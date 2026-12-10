@@ -185,7 +185,7 @@ export function toEngineDeck(entries, cardDB) {
     for (const { fullName, quantity } of entries) {
         let card = cache.get(fullName);
         if (!card) {
-            card = toEngineCard(cardDB.getCardById(fullName));
+            card = toEngineCard(cardDB.englishCard(cardDB.getCardById(fullName)));
             if (!card) continue;
             cache.set(fullName, card);
         }

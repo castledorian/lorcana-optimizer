@@ -281,6 +281,7 @@ export function createDeckAnalyzerView() {
             if (isDestroyed || !store.cardDB || !store.cardDB.ready) return;
             btn.disabled = true;
             out.innerHTML = '';
+            await store.cardDB.ensureEnglish();
             const engineDeck = toEngineDeck(deck.cards, store.cardDB);
             const fidelity = deckFidelity(engineDeck);
             try {
