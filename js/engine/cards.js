@@ -730,6 +730,8 @@ function parseOps(body) {
         else if (/^play those characters from your discard for free$/i.test(p)) ops.push({ op: 'playUnderChars' });
         else if (/^choose and discard a card or banish (?:him|her|it|this character)$/i.test(p)) ops.push({ op: 'discardOrBanishSelf' });
         else if (/^put a card from your discard into your inkwell facedown and exerted$/i.test(p)) ops.push({ op: 'inkFromDiscard' });
+        else if (/^put that card (?:from your discard )?into your inkwell facedown and exerted$/i.test(p)) ops.push({ op: 'subjToInk' });
+        else if (/^return that card to your hand$/i.test(p)) ops.push({ op: 'subjToHand' });
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }

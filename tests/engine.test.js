@@ -1556,3 +1556,17 @@ test('lot 62 : défausser ou se bannir, encrier depuis la défausse, capacité �
     const c = C('Jiminy', { fullText: 'Whenever you put a card under this character, you may put a card from your discard into your inkwell facedown and exerted.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 63 : « that card » — récupérer un allié banni (encrier / main)', () => {
+    const a = C('Belle', { fullText: 'Whenever one of your characters is banished, you may put that card from your discard into your inkwell facedown and exerted.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Horned', { fullText: 'Whenever one of your other characters is banished in a challenge, you may return that card to your hand, then choose and discard a card.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    // Belle en jeu, l'ennemi défie et bannit l'allié : la carte part à l'encrier au lieu de la défausse
+    const s = game(); put(s, 0, a); const v = put(s, 0, C('Victime', { strength: 1, willpower: 1 })); v.exerted = true;
+    s.active = 1; const att = put(s, 1, C('Att', { strength: 3 })); att.dry = true;
+    const ink0 = s.p[0].inkwell.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === v.id));
+    assert.equal(s.p[0].inkwell.length, ink0 + 1);
+    assert.ok(!s.p[0].discard.includes(v.card));
+});
