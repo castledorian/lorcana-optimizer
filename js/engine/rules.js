@@ -274,7 +274,7 @@ function canSing(inst, song) {
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
 export function challengeTargets(s, who, attacker) {
     const enemy = s.p[opp(who)].play;
-    const chars = enemy.filter(i => isCharacter(i) && i.exerted && (!i.card.evasive || attacker.card.evasive));
+    const chars = enemy.filter(i => isCharacter(i) && i.exerted && (!i.card.evasive || attacker.card.evasive || attacker.card.alert));
     const guards = chars.filter(i => i.card.bodyguard);
     const targets = guards.length ? guards : chars;
     return targets.concat(enemy.filter(isLocation));
