@@ -682,6 +682,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 lastOk = any;
                 break;
             }
+            case 'selfUnderBoost': {   // Roo - Little Helper : se glisse sous un personnage/lieu avec Boost
+                const pl = s.p[who];
+                const dest = pl.play.filter(i => i !== self && i.card.boost && (isCharacter(i) || isLocation(i))).sort((a, b) => (b.under || 0) - (a.under || 0))[0];
+                if (!self || !dest || !pl.play.includes(self)) { lastOk = false; break; }
+                pl.play.splice(pl.play.indexOf(self), 1);
+                dest.underCards = (dest.underCards || []).concat([self.card]); dest.under = (dest.under || 0) + 1;
+                pl.putUnder = (pl.putUnder || 0) + 1; fireEvent(s, who, 'putUnder', dest);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);

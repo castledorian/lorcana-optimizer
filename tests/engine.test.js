@@ -2826,3 +2826,15 @@ test('lot 149 : Bambi, Donald Duck - Fred Honeywell, Mickey - Bob Cratchit, Scro
     assert.equal(a.under, 1); assert.equal(b.under, 1);
     assert.ok(kw(a, 'ward'));
 });
+
+test('lot 150 : Roo - Little Helper', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const roo = toEngineCard(en.cards.find(x => x.fullName === 'Roo - Little Helper'));
+    assert.equal(roo.complete, true);
+    const s = game();
+    const r = put(s, 0, roo); r.dry = true;
+    const b = put(s, 0, C('Boosty')); b.card.boost = 1;
+    applyAction(s, legalActions(s).find(x => x.t === 'activate' && x.id === r.id));
+    assert.ok(!s.p[0].play.includes(r));
+    assert.equal(b.under, 1);
+});

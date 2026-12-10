@@ -748,6 +748,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^put this character facedown under one of your characters or locations with boost\.?$/i.test(body)) return [{ op: 'selfUnderBoost' }];
     if (/^reveal a number of cards from the top of your deck equal to the number of cards under (?:him|her|it|this character)\.? put all revealed character cards into your hand\.? put the rest on the bottom of your deck in any order\.?$/i.test(body)) return [{ op: 'dig', n: 0, nFromUnder: true, take: [{ kind: 'character', max: 99 }], rest: 'bottom' }];
     if (/^(?:you may )?draw a card for each card that was under them\.?$/i.test(body)) return [{ op: 'drawSubjUnder' }];
     if (/^(?:you may )?put all cards that were under (?:him|her|it|this character) under another chosen character or location of yours facedown\.?$/i.test(body)) return [{ op: 'underTransfer' }];
