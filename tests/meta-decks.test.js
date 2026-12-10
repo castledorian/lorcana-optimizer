@@ -98,3 +98,57 @@ test('le magasin méta charge meta/decks.json avec sa source, et ignore un fichi
         assert.equal(metaStore.hasData, false);
     } finally { globalThis.fetch = saved; }
 });
+
+const { nameByInks } = await import('../js/core/meta-decks.js');
+
+test('sans en-tête, un deck par bloc séparé par une ligne vide, nommé d\'après ses encres', async () => {
+    const two = `4 Let It Go (1-163)\n56 Let It Go (1-163)\n\n4 Let It Go (1-163)\n`;
+    const blocks = splitMetaPaste(two);
+    assert.equal(blocks.length, 2);
+    assert.equal(blocks[0].archetype, '');
+    const named = nameByInks([{ archetype: '', colors: ['Amber', 'Steel'] }, { archetype: '', colors: ['Amber', 'Steel'] }, { archetype: '', colors: ['Ruby', 'Sapphire'] }, { archetype: 'Nommé', colors: ['Amber'] }]);
+    assert.deepEqual(named.map(d => d.archetype), ['Ambre / Acier 1', 'Ambre / Acier 2', 'Rubis / Saphir', 'Nommé']);
+});
+
+test('une référence (extension-numéro) qui ne désigne pas la carte nommée est signalée et bloque', async () => {
+    const { problems } = await importMetaDecks(`=== X\n4 Let It Go (1-164)\n56 Let It Go (1-163)`, cardDB);
+    assert.ok(problems.some(p => p.kind === 'ambiguë' && isBlocking(p) && /One Jump Ahead/.test(p.detail)));
+});
+
+test('un deck de 61 cartes est légal (signalé, pas bloquant), un deck de 59 bloque', () => {
+    assert.equal(isBlocking({ kind: 'avertissement', detail: 'Le deck contient 61 cartes (60 attendues).' }), false);
+    assert.equal(isBlocking({ kind: 'avertissement', detail: 'Le deck contient 59 cartes (60 attendues).' }), true);
+});
+
+test('meta/decks.json : chaque deck a au moins 60 cartes, 4 exemplaires max, et chaque carte existe en anglais', () => {
+    const file = path.join(root, 'meta/decks.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const en = cardDB.byLanguage.get('en');
+    assert.ok(data.source && data.collected && data.decks.length > 0);
+    for (const d of data.decks) {
+        assert.ok(d.source && d.format && d.collected, d.archetype);
+        assert.ok(d.entries.reduce((s, e) => s + e.quantity, 0) >= 60, d.archetype);
+        for (const e of d.entries) {
+            assert.ok(e.quantity >= 1 && e.quantity <= 4, `${d.archetype} : ${e.fullName}`);
+            assert.ok(en.byName.has(e.fullName), `${d.archetype} : ${e.fullName}`);
+        }
+    }
+});
+
+test('le texte collé conservé dans meta/sources se ré-importe à l\'identique de meta/decks.json (Core BO1)', async () => {
+    const text = fs.readFileSync(path.join(root, 'meta/sources/duels-ink-core-bo1-2026-12-10.txt'), 'utf8');
+    const { decks, problems } = await importMetaDecks(text, cardDB);
+    assert.deepEqual(problems.filter(isBlocking), []);
+    const stored = JSON.parse(fs.readFileSync(path.join(root, 'meta/decks.json'), 'utf8')).decks.filter(d => d.format === 'Core BO1');
+    assert.equal(decks.length, stored.length);
+    decks.forEach((d, i) => assert.deepEqual(d.entries, stored[i].entries));
+});
+
+test('page de stats copiée en entier (Ctrl+A) : archétype, decks, parties, winrate et liste de chaque bloc', async () => {
+    const text = fs.readFileSync(path.join(root, 'tests/fixtures/duels-ink-page-sample.txt'), 'utf8');
+    const { decks, problems } = await importMetaDecks(text, cardDB);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(decks.map(d => [d.archetype, d.winrate, d.games, d.lists, d.total]),
+        [['Amber/Steel 1', 60, 2867, 186, 60], ['Amber/Steel 2', 58.3, 1252, 94, 60]]);
+    assert.ok(decks[0].entries.some(e => e.fullName === 'Cinderella - Ballroom Sensation' && e.quantity === 4));
+});

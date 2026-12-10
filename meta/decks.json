@@ -1,0 +1,2942 @@
+{
+  "source": "duels.ink",
+  "url": "https://duels.ink",
+  "format": "Core BO1",
+  "collected": "2026-12-10",
+  "method": "copié-collé à la main depuis la page publique (pas de collecte automatique)",
+  "updated": "2026-12-10",
+  "decks": [
+    {
+      "archetype": "Ambre / Saphir 1",
+      "colors": [
+        "Amber",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Higgins - Undercover Officer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Eilonwy - Princess of Llyr",
+          "quantity": 3
+        },
+        {
+          "fullName": "Judy Hopps - Helpful Officer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mowgli - Man Cub",
+          "quantity": 2
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 3
+        },
+        {
+          "fullName": "Fangmeyer - Icy Officer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Grandmother Willow - Ancient Advisor",
+          "quantity": 2
+        },
+        {
+          "fullName": "Hamm - Piggy Bank",
+          "quantity": 2
+        },
+        {
+          "fullName": "Gaston - Superior Archer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Besties, Assemble!",
+          "quantity": 3
+        },
+        {
+          "fullName": "Nick Wilde - Toy Drive Officer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Elisa Maza - Hardworking Detective",
+          "quantity": 4
+        },
+        {
+          "fullName": "Judy Hopps - Always Vigilant",
+          "quantity": 4
+        },
+        {
+          "fullName": "Nick Wilde - Providing Backup",
+          "quantity": 4
+        },
+        {
+          "fullName": "Judy Hopps - On the Case",
+          "quantity": 2
+        },
+        {
+          "fullName": "Judy Hopps - Lead Detective",
+          "quantity": 3
+        },
+        {
+          "fullName": "Judy Hopps - Uncovering Clues",
+          "quantity": 4
+        },
+        {
+          "fullName": "Belle - Snowfield Strategist",
+          "quantity": 2
+        },
+        {
+          "fullName": "Judy Hopps - Day Camp Instructor",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Saphir 2",
+      "colors": [
+        "Amber",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Aurora - Holding Court",
+          "quantity": 4
+        },
+        {
+          "fullName": "Stitch - Carefree Surfer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Infernal Schemer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Develop Your Brain",
+          "quantity": 4
+        },
+        {
+          "fullName": "Let It Go",
+          "quantity": 1
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 3
+        },
+        {
+          "fullName": "Raging Storm",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ohana Means Family",
+          "quantity": 2
+        },
+        {
+          "fullName": "Hamm - Piggy Bank",
+          "quantity": 4
+        },
+        {
+          "fullName": "Gaston - Superior Archer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Besties, Assemble!",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lionheart - Incumbent Mayor",
+          "quantity": 1
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cinderella - Dream Come True",
+          "quantity": 4
+        },
+        {
+          "fullName": "Spooky Sight",
+          "quantity": 1
+        },
+        {
+          "fullName": "Moana - Curious Explorer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Belle - Snowfield Strategist",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Meticulous Schemer",
+          "quantity": 1
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cinderella - Unintentional Icon",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Saphir 3",
+      "colors": [
+        "Amber",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Aurora - Holding Court",
+          "quantity": 4
+        },
+        {
+          "fullName": "Stitch - Carefree Surfer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Infernal Schemer",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 4
+        },
+        {
+          "fullName": "Raging Storm",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ohana Means Family",
+          "quantity": 3
+        },
+        {
+          "fullName": "Hamm - Piggy Bank",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lionheart - Incumbent Mayor",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 3
+        },
+        {
+          "fullName": "Scuttle - Birdbrained",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cinderella - Dream Come True",
+          "quantity": 4
+        },
+        {
+          "fullName": "Spooky Sight",
+          "quantity": 2
+        },
+        {
+          "fullName": "Inkrunner",
+          "quantity": 1
+        },
+        {
+          "fullName": "Belle - Snowfield Strategist",
+          "quantity": 3
+        },
+        {
+          "fullName": "Hades - Meticulous Schemer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cinderella - Homespun Dressmaker",
+          "quantity": 4
+        },
+        {
+          "fullName": "Priscilla - Efficient Clerk",
+          "quantity": 2
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 2
+        },
+        {
+          "fullName": "Cinderella - Unintentional Icon",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Émeraude 1",
+      "colors": [
+        "Amber",
+        "Emerald"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Aurora - Holding Court",
+          "quantity": 4
+        },
+        {
+          "fullName": "Thomas - Wide-Eyed Recruit",
+          "quantity": 3
+        },
+        {
+          "fullName": "David - Protective Snowboarder",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pluto - Friendly Pooch",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ursula - Deceiver",
+          "quantity": 4
+        },
+        {
+          "fullName": "Bobby Zimuruski - Spray Cheese Kid",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mickey Mouse - Amber Champion",
+          "quantity": 2
+        },
+        {
+          "fullName": "Grandmother Willow - Ancient Advisor",
+          "quantity": 4
+        },
+        {
+          "fullName": "Nani - Stage Manager",
+          "quantity": 3
+        },
+        {
+          "fullName": "Pocahontas - Peacekeeper",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dale - Ready for His Shot",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mickey Mouse - Expedition Leader",
+          "quantity": 2
+        },
+        {
+          "fullName": "Elinor - Renowned Diplomat",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pocahontas - Guiding the Tribe",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mike Wazowski - Heroic Climber",
+          "quantity": 4
+        },
+        {
+          "fullName": "Rapunzel - Tower Defender",
+          "quantity": 2
+        },
+        {
+          "fullName": "Lionheart - Incumbent Mayor",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Émeraude 2",
+      "colors": [
+        "Amber",
+        "Emerald"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Strike a Good Match",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ursula - Vanessa",
+          "quantity": 4
+        },
+        {
+          "fullName": "Prince Phillip - Vanquisher of Foes",
+          "quantity": 4
+        },
+        {
+          "fullName": "Circle of Life",
+          "quantity": 4
+        },
+        {
+          "fullName": "Max Goof - Rebellious Teen",
+          "quantity": 2
+        },
+        {
+          "fullName": "Max Goof - Chart Topper",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ariel - Ethereal Voice",
+          "quantity": 1
+        },
+        {
+          "fullName": "Malicious, Mean, and Scary",
+          "quantity": 4
+        },
+        {
+          "fullName": "Angel - Siren Singer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Akood et Emuti",
+          "quantity": 4
+        },
+        {
+          "fullName": "Chernabog - Unnatural Force",
+          "quantity": 2
+        },
+        {
+          "fullName": "Lenny - Toy Binoculars",
+          "quantity": 2
+        },
+        {
+          "fullName": "Milo Thatch - Getting His Hands Dirty",
+          "quantity": 4
+        },
+        {
+          "fullName": "Meilin Lee - Losing Control",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tod - Clever Fox",
+          "quantity": 4
+        },
+        {
+          "fullName": "Don Karnage - Khan's Courier",
+          "quantity": 1
+        },
+        {
+          "fullName": "Don Karnage - Debonair Pirate",
+          "quantity": 2
+        },
+        {
+          "fullName": "Max Goof - Karaoke Star",
+          "quantity": 4
+        },
+        {
+          "fullName": "To Wither a Flower",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Émeraude 3",
+      "colors": [
+        "Amber",
+        "Emerald"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Aurora - Holding Court",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mother Knows Best",
+          "quantity": 3
+        },
+        {
+          "fullName": "Strike a Good Match",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ursula - Vanessa",
+          "quantity": 4
+        },
+        {
+          "fullName": "Max Goof - Chart Topper",
+          "quantity": 3
+        },
+        {
+          "fullName": "Bobby Zimuruski - Spray Cheese Kid",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ariel - Ethereal Voice",
+          "quantity": 2
+        },
+        {
+          "fullName": "Malicious, Mean, and Scary",
+          "quantity": 4
+        },
+        {
+          "fullName": "Angel - Siren Singer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Akood et Emuti",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lenny - Toy Binoculars",
+          "quantity": 2
+        },
+        {
+          "fullName": "Elinor - Renowned Diplomat",
+          "quantity": 4
+        },
+        {
+          "fullName": "Meilin Lee - Losing Control",
+          "quantity": 4
+        },
+        {
+          "fullName": "Aurora - Delightful Musician",
+          "quantity": 4
+        },
+        {
+          "fullName": "Miguel Rivera - Street Musician",
+          "quantity": 4
+        },
+        {
+          "fullName": "Max Goof - Karaoke Star",
+          "quantity": 4
+        },
+        {
+          "fullName": "To Wither a Flower",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Émeraude / Acier",
+      "colors": [
+        "Emerald",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Ursula - Deceiver",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pegasus - Gift for Hercules",
+          "quantity": 3
+        },
+        {
+          "fullName": "Max Goof - Rebellious Teen",
+          "quantity": 3
+        },
+        {
+          "fullName": "Bobby Zimuruski - Spray Cheese Kid",
+          "quantity": 1
+        },
+        {
+          "fullName": "Vixey - Forest Friend",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tod - All Alone",
+          "quantity": 4
+        },
+        {
+          "fullName": "White Rabbit - Late Again",
+          "quantity": 4
+        },
+        {
+          "fullName": "Gaetan Moliere - Clever Burrower",
+          "quantity": 1
+        },
+        {
+          "fullName": "Elinor - Renowned Diplomat",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Queen - Devious Disguise",
+          "quantity": 2
+        },
+        {
+          "fullName": "The Huntsman - On the Queen's Orders",
+          "quantity": 1
+        },
+        {
+          "fullName": "Mushu - Stealthy Dragon",
+          "quantity": 4
+        },
+        {
+          "fullName": "Don Karnage - Khan's Courier",
+          "quantity": 1
+        },
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 4
+        },
+        {
+          "fullName": "Broadway - Sturdy and Strong",
+          "quantity": 2
+        },
+        {
+          "fullName": "Darkwing Duck - Crime Fighter",
+          "quantity": 1
+        },
+        {
+          "fullName": "Launchpad - Trusty Sidekick",
+          "quantity": 1
+        },
+        {
+          "fullName": "Angela - Night Warrior",
+          "quantity": 3
+        },
+        {
+          "fullName": "Angel - Experiment 624",
+          "quantity": 3
+        },
+        {
+          "fullName": "Omnidroid - V.8",
+          "quantity": 1
+        },
+        {
+          "fullName": "Flash - Efficient Clerk",
+          "quantity": 3
+        },
+        {
+          "fullName": "Woolter & Jesse - Bellwether's Henchmen",
+          "quantity": 3
+        },
+        {
+          "fullName": "Toulouse - Rough and Tumble",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Améthyste 1",
+      "colors": [
+        "Amber",
+        "Amethyst"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Aurora - Holding Court",
+          "quantity": 4
+        },
+        {
+          "fullName": "Thomas - Wide-Eyed Recruit",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pocahontas - Finding the Way",
+          "quantity": 4
+        },
+        {
+          "fullName": "Nani - Stage Manager",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pocahontas - Peacekeeper",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pocahontas - Following the Wind",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dale - Ready for His Shot",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Prince - Searching for His Love",
+          "quantity": 4
+        },
+        {
+          "fullName": "Will o' the Wisp - Forest Spirit",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dash Parr - Lava Runner",
+          "quantity": 2
+        },
+        {
+          "fullName": "Pocahontas - Guiding the Tribe",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mike Wazowski - Heroic Climber",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tinker Bell - Curious Fairy",
+          "quantity": 4
+        },
+        {
+          "fullName": "Rapunzel - Outgoing Artist",
+          "quantity": 4
+        },
+        {
+          "fullName": "Magnificent, Marvelous",
+          "quantity": 2
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Améthyste 2",
+      "colors": [
+        "Amber",
+        "Amethyst"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Rafiki - Mystical Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mowgli - Man Cub",
+          "quantity": 2
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 4
+        },
+        {
+          "fullName": "Elsa - Exploring the Unknown",
+          "quantity": 1
+        },
+        {
+          "fullName": "Demona - Scourge of the Wyvern Clan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 3
+        },
+        {
+          "fullName": "Junior Woodchuck Guidebook",
+          "quantity": 4
+        },
+        {
+          "fullName": "Raging Storm",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hamm - Piggy Bank",
+          "quantity": 1
+        },
+        {
+          "fullName": "Luisa Madrigal - Pushing Through",
+          "quantity": 2
+        },
+        {
+          "fullName": "Gaston - Superior Archer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Merida - Wisp Conjurer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Lionheart - Incumbent Mayor",
+          "quantity": 1
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 4
+        },
+        {
+          "fullName": "Remember Me",
+          "quantity": 1
+        },
+        {
+          "fullName": "Pepita - Watchful Alebrije",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Imperious Spellcaster",
+          "quantity": 4
+        },
+        {
+          "fullName": "Merlin - Profoundly Curious",
+          "quantity": 4
+        },
+        {
+          "fullName": "Merlin's Shop and Smithy - Magical Market",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Améthyste 3",
+      "colors": [
+        "Amber",
+        "Amethyst"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Stitch - Carefree Surfer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Agustin Madrigal - Exceptionally Kind",
+          "quantity": 1
+        },
+        {
+          "fullName": "Rafiki - Mystical Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dumbo - Ninth Wonder of the Universe",
+          "quantity": 1
+        },
+        {
+          "fullName": "Dumbo - The Flying Elephant",
+          "quantity": 1
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Scourge of the Wyvern Clan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 2
+        },
+        {
+          "fullName": "Ursula - Whisper of Vanessa",
+          "quantity": 1
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 4
+        },
+        {
+          "fullName": "Junior Woodchuck Guidebook",
+          "quantity": 1
+        },
+        {
+          "fullName": "Grandmother Willow - Ancient Advisor",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ohana Means Family",
+          "quantity": 1
+        },
+        {
+          "fullName": "Tigger - Bouncing All the Way",
+          "quantity": 3
+        },
+        {
+          "fullName": "Isis Vanderchill - Ice Queen of St. Canard",
+          "quantity": 4
+        },
+        {
+          "fullName": "Sven - Leaping Reindeer",
+          "quantity": 1
+        },
+        {
+          "fullName": "Hamm - Piggy Bank",
+          "quantity": 4
+        },
+        {
+          "fullName": "Luisa Madrigal - Confident Climber",
+          "quantity": 2
+        },
+        {
+          "fullName": "Luisa Madrigal - Pushing Through",
+          "quantity": 4
+        },
+        {
+          "fullName": "Gaston - Superior Archer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Besties, Assemble!",
+          "quantity": 3
+        },
+        {
+          "fullName": "Lionheart - Incumbent Mayor",
+          "quantity": 1
+        },
+        {
+          "fullName": "Demona - Imperious Spellcaster",
+          "quantity": 2
+        },
+        {
+          "fullName": "Merlin's Shop and Smithy - Magical Market",
+          "quantity": 1
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Acier",
+      "colors": [
+        "Amethyst",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Rafiki - Mystical Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dumbo - Ninth Wonder of the Universe",
+          "quantity": 3
+        },
+        {
+          "fullName": "Tinker Bell - Giant Fairy",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Scourge of the Wyvern Clan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 4
+        },
+        {
+          "fullName": "Luisa Madrigal - Pushing Through",
+          "quantity": 1
+        },
+        {
+          "fullName": "Pepita - Watchful Alebrije",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tinker Bell - Curious Fairy",
+          "quantity": 4
+        },
+        {
+          "fullName": "Peter Pan's Shadow - Elusive Prankster",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Imperious Spellcaster",
+          "quantity": 1
+        },
+        {
+          "fullName": "Merlin's Shop and Smithy - Magical Market",
+          "quantity": 4
+        },
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 4
+        },
+        {
+          "fullName": "Goliath - Clan Leader",
+          "quantity": 1
+        },
+        {
+          "fullName": "Lexington - Small in Stature",
+          "quantity": 1
+        },
+        {
+          "fullName": "Angela - Night Warrior",
+          "quantity": 2
+        },
+        {
+          "fullName": "Angel - Experiment 624",
+          "quantity": 2
+        },
+        {
+          "fullName": "Flash - Efficient Clerk",
+          "quantity": 2
+        },
+        {
+          "fullName": "Wildcat - Unconventional Mechanic",
+          "quantity": 1
+        },
+        {
+          "fullName": "Toulouse - Rough and Tumble",
+          "quantity": 1
+        },
+        {
+          "fullName": "Marie - Caught in the Act",
+          "quantity": 1
+        },
+        {
+          "fullName": "Shere Khan - Khan Industries CEO",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Acier 1",
+      "colors": [
+        "Amber",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Stitch - Rock Star",
+          "quantity": 2
+        },
+        {
+          "fullName": "Lilo - Snow Artist",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pudge - Controls the Weather",
+          "quantity": 4
+        },
+        {
+          "fullName": "Grandmother Willow - Ancient Advisor",
+          "quantity": 4
+        },
+        {
+          "fullName": "Nani - Stage Manager",
+          "quantity": 4
+        },
+        {
+          "fullName": "Angel - Siren Singer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dale - Ready for His Shot",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mickey Mouse - Expedition Leader",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mike Wazowski - Heroic Climber",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lilo & Stitch - Fun-Loving Friends",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 4
+        },
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lilo - Bundled Up",
+          "quantity": 4
+        },
+        {
+          "fullName": "Stitch - Protector of Frogs",
+          "quantity": 4
+        },
+        {
+          "fullName": "Flash - Efficient Clerk",
+          "quantity": 2
+        },
+        {
+          "fullName": "Toulouse - Rough and Tumble",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mr. Big - Distribution Magnate",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Acier 2",
+      "colors": [
+        "Amber",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Stitch - Carefree Snowboarder",
+          "quantity": 4
+        },
+        {
+          "fullName": "Gazelle - Pop Diva",
+          "quantity": 2
+        },
+        {
+          "fullName": "World's Greatest Criminal Mind",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ursula - Vanessa",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pleakley - Arctic Naturalist",
+          "quantity": 3
+        },
+        {
+          "fullName": "Bambi - Ethereal Fawn",
+          "quantity": 2
+        },
+        {
+          "fullName": "Angel - Siren Singer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Akood et Emuti",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dale - Ready for His Shot",
+          "quantity": 2
+        },
+        {
+          "fullName": "This Growing Pressure",
+          "quantity": 2
+        },
+        {
+          "fullName": "Meilin Lee - Losing Control",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lilo & Stitch - Fun-Loving Friends",
+          "quantity": 4
+        },
+        {
+          "fullName": "Aurora - Delightful Musician",
+          "quantity": 3
+        },
+        {
+          "fullName": "Miguel Rivera - Street Musician",
+          "quantity": 4
+        },
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 4
+        },
+        {
+          "fullName": "He Hurled His Thunderbolt",
+          "quantity": 4
+        },
+        {
+          "fullName": "Angel - Experiment 624",
+          "quantity": 3
+        },
+        {
+          "fullName": "Stitch - Protector of Frogs",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Rubis",
+      "colors": [
+        "Amethyst",
+        "Ruby"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Rafiki - Mystical Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dumbo - Ninth Wonder of the Universe",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Scourge of the Wyvern Clan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ursula - Whisper of Vanessa",
+          "quantity": 1
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 4
+        },
+        {
+          "fullName": "Junior Woodchuck Guidebook",
+          "quantity": 1
+        },
+        {
+          "fullName": "Isis Vanderchill - Ice Queen of St. Canard",
+          "quantity": 3
+        },
+        {
+          "fullName": "Luisa Madrigal - Confident Climber",
+          "quantity": 1
+        },
+        {
+          "fullName": "Luisa Madrigal - Pushing Through",
+          "quantity": 4
+        },
+        {
+          "fullName": "Peter Pan & Tinker Bell - Fast Friends",
+          "quantity": 1
+        },
+        {
+          "fullName": "Pepita - Watchful Alebrije",
+          "quantity": 4
+        },
+        {
+          "fullName": "Peter Pan's Shadow - Elusive Prankster",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Imperious Spellcaster",
+          "quantity": 1
+        },
+        {
+          "fullName": "Merlin's Shop and Smithy - Magical Market",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mulan - Elite Archer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mulan - Injured Soldier",
+          "quantity": 1
+        },
+        {
+          "fullName": "Medallion Weights",
+          "quantity": 2
+        },
+        {
+          "fullName": "Liquidator - Iced Over",
+          "quantity": 1
+        },
+        {
+          "fullName": "Jebidiah Farnsworth - Cookie",
+          "quantity": 4
+        },
+        {
+          "fullName": "Vincenzo Santorini - On the Run",
+          "quantity": 1
+        },
+        {
+          "fullName": "Red Alert",
+          "quantity": 1
+        },
+        {
+          "fullName": "Wasabi - Called into Battle",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mulan - Martial Arts Master",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Émeraude 1",
+      "colors": [
+        "Amethyst",
+        "Emerald"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Strike a Good Match",
+          "quantity": 4
+        },
+        {
+          "fullName": "Prince Phillip - Vanquisher of Foes",
+          "quantity": 4
+        },
+        {
+          "fullName": "Elsa - Exploring the Unknown",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 4
+        },
+        {
+          "fullName": "Junior Woodchuck Guidebook",
+          "quantity": 4
+        },
+        {
+          "fullName": "Malicious, Mean, and Scary",
+          "quantity": 4
+        },
+        {
+          "fullName": "Taran - Magically Armed",
+          "quantity": 2
+        },
+        {
+          "fullName": "Lenny - Toy Binoculars",
+          "quantity": 2
+        },
+        {
+          "fullName": "Milo Thatch - Getting His Hands Dirty",
+          "quantity": 4
+        },
+        {
+          "fullName": "Aladdin & Genie - Mischievous Pals",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tod - Clever Fox",
+          "quantity": 4
+        },
+        {
+          "fullName": "Aladdin - Doing His Part",
+          "quantity": 4
+        },
+        {
+          "fullName": "Everyone Knows Juanita",
+          "quantity": 2
+        },
+        {
+          "fullName": "Don Karnage - Khan's Courier",
+          "quantity": 4
+        },
+        {
+          "fullName": "Don Karnage - Debonair Pirate",
+          "quantity": 3
+        },
+        {
+          "fullName": "Retro Evolution Device",
+          "quantity": 4
+        },
+        {
+          "fullName": "To Wither a Flower",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Émeraude 2",
+      "colors": [
+        "Amethyst",
+        "Emerald"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Mother Knows Best",
+          "quantity": 2
+        },
+        {
+          "fullName": "Cursed Merfolk - Ursula's Handiwork",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ursula - Deceiver",
+          "quantity": 4
+        },
+        {
+          "fullName": "Olaf - Helping Hand",
+          "quantity": 2
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tigger - Bouncing All the Way",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pocahontas - Following the Wind",
+          "quantity": 3
+        },
+        {
+          "fullName": "Christopher Robin - Joining the Fun",
+          "quantity": 4
+        },
+        {
+          "fullName": "Vixey - Forest Friend",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tod - All Alone",
+          "quantity": 4
+        },
+        {
+          "fullName": "Will o' the Wisp - Forest Spirit",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dash Parr - Lava Runner",
+          "quantity": 2
+        },
+        {
+          "fullName": "Elinor - Renowned Diplomat",
+          "quantity": 4
+        },
+        {
+          "fullName": "Rapunzel - Tower Defender",
+          "quantity": 4
+        },
+        {
+          "fullName": "Owen Burnett - Xanatos's Assistant",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lexington - Fearless Flier",
+          "quantity": 4
+        },
+        {
+          "fullName": "Merlin's Shop and Smithy - Magical Market",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Émeraude 3",
+      "colors": [
+        "Amethyst",
+        "Emerald"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Strike a Good Match",
+          "quantity": 4
+        },
+        {
+          "fullName": "Belle - Accomplished Mystic",
+          "quantity": 3
+        },
+        {
+          "fullName": "Max Goof - Chart Topper",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 4
+        },
+        {
+          "fullName": "Junior Woodchuck Guidebook",
+          "quantity": 4
+        },
+        {
+          "fullName": "Malicious, Mean, and Scary",
+          "quantity": 4
+        },
+        {
+          "fullName": "Education or Elimination",
+          "quantity": 4
+        },
+        {
+          "fullName": "Rapunzel - Tower Defender",
+          "quantity": 3
+        },
+        {
+          "fullName": "Rapunzel - Outgoing Artist",
+          "quantity": 4
+        },
+        {
+          "fullName": "Everyone Knows Juanita",
+          "quantity": 3
+        },
+        {
+          "fullName": "Don Karnage - Khan's Courier",
+          "quantity": 4
+        },
+        {
+          "fullName": "Belle - Reflective Writer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Don Karnage - Debonair Pirate",
+          "quantity": 4
+        },
+        {
+          "fullName": "Max Goof - Karaoke Star",
+          "quantity": 4
+        },
+        {
+          "fullName": "Belle - Exceptional Writer",
+          "quantity": 4
+        },
+        {
+          "fullName": "To Wither a Flower",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Émeraude / Rubis",
+      "colors": [
+        "Emerald",
+        "Ruby"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Improvise",
+          "quantity": 4
+        },
+        {
+          "fullName": "Strike a Good Match",
+          "quantity": 4
+        },
+        {
+          "fullName": "Prince Phillip - Vanquisher of Foes",
+          "quantity": 3
+        },
+        {
+          "fullName": "Malicious, Mean, and Scary",
+          "quantity": 4
+        },
+        {
+          "fullName": "Lyle Tiberius Rourke - Adventurer for Hire",
+          "quantity": 3
+        },
+        {
+          "fullName": "Strange Things",
+          "quantity": 2
+        },
+        {
+          "fullName": "Tod - Clever Fox",
+          "quantity": 4
+        },
+        {
+          "fullName": "Max Goof - Karaoke Star",
+          "quantity": 4
+        },
+        {
+          "fullName": "Another Tale to Spin",
+          "quantity": 4
+        },
+        {
+          "fullName": "Retro Evolution Device",
+          "quantity": 4
+        },
+        {
+          "fullName": "Olaf - Snowman of Action",
+          "quantity": 4
+        },
+        {
+          "fullName": "Roller Bob - Sid's Toy",
+          "quantity": 2
+        },
+        {
+          "fullName": "The Leviathan - Guardian of Atlantis",
+          "quantity": 4
+        },
+        {
+          "fullName": "Inner Strength",
+          "quantity": 4
+        },
+        {
+          "fullName": "To Wither a Flower",
+          "quantity": 2
+        },
+        {
+          "fullName": "Rivera Family Photo",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Torn Corner",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Rubis 1",
+      "colors": [
+        "Amber",
+        "Ruby"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Be Our Guest",
+          "quantity": 1
+        },
+        {
+          "fullName": "Woody - Waiting for a Friend",
+          "quantity": 4
+        },
+        {
+          "fullName": "Woody - Helping a Friend",
+          "quantity": 1
+        },
+        {
+          "fullName": "World's Greatest Criminal Mind",
+          "quantity": 1
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 1
+        },
+        {
+          "fullName": "Rex - Protective Dinosaur",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hamm - Piggy Bank",
+          "quantity": 4
+        },
+        {
+          "fullName": "Woody - Jungle Guide",
+          "quantity": 3
+        },
+        {
+          "fullName": "Bullseye - Loyal Horse",
+          "quantity": 4
+        },
+        {
+          "fullName": "Jessie - Lively Cowgirl",
+          "quantity": 4
+        },
+        {
+          "fullName": "Woody - Leader of the Toys",
+          "quantity": 3
+        },
+        {
+          "fullName": "You've Got a Friend in Me",
+          "quantity": 4
+        },
+        {
+          "fullName": "Woody - Town Sheriff",
+          "quantity": 1
+        },
+        {
+          "fullName": "Gaston - Superior Archer",
+          "quantity": 1
+        },
+        {
+          "fullName": "The Headless Horseman - Terror of Sleepy Hollow",
+          "quantity": 1
+        },
+        {
+          "fullName": "Jingle Joe - Sid's Toy",
+          "quantity": 1
+        },
+        {
+          "fullName": "Wind-Up Frog - Sid's Toy",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hand-in-the-Box - Sid's Toy",
+          "quantity": 4
+        },
+        {
+          "fullName": "Babyhead - Leader of Sid's Toys",
+          "quantity": 3
+        },
+        {
+          "fullName": "Bouncing Ducky - Sid's Toy",
+          "quantity": 2
+        },
+        {
+          "fullName": "Sid Phillips - Toy Surgeon",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pterodactyl Janie Doll - Sid's Toy",
+          "quantity": 4
+        },
+        {
+          "fullName": "If She Doesn't Scare You",
+          "quantity": 1
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Rubis 2",
+      "colors": [
+        "Amber",
+        "Ruby"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Agustin Madrigal - Exceptionally Kind",
+          "quantity": 1
+        },
+        {
+          "fullName": "World's Greatest Criminal Mind",
+          "quantity": 1
+        },
+        {
+          "fullName": "Maleficent - Monstrous Dragon",
+          "quantity": 2
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 4
+        },
+        {
+          "fullName": "Webby's Diary",
+          "quantity": 4
+        },
+        {
+          "fullName": "Raging Storm",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ohana Means Family",
+          "quantity": 2
+        },
+        {
+          "fullName": "Gaston - Superior Archer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Sulley - The New Boss",
+          "quantity": 3
+        },
+        {
+          "fullName": "Sulley & Boo - Scare Buddies",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mickey Mouse - Best in Town",
+          "quantity": 1
+        },
+        {
+          "fullName": "Medallion Weights",
+          "quantity": 1
+        },
+        {
+          "fullName": "Ares - God of War",
+          "quantity": 1
+        },
+        {
+          "fullName": "Aladdin - Barreling Through",
+          "quantity": 4
+        },
+        {
+          "fullName": "Scrooge McDuck - Ghostly Ebenezer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Copper - On the Scent",
+          "quantity": 1
+        },
+        {
+          "fullName": "Liquidator - Iced Over",
+          "quantity": 3
+        },
+        {
+          "fullName": "Hercules - Spectral Demigod",
+          "quantity": 4
+        },
+        {
+          "fullName": "Olaf - Snowman of Action",
+          "quantity": 3
+        },
+        {
+          "fullName": "Scrooge's Counting House - Ebenezer's Office",
+          "quantity": 4
+        },
+        {
+          "fullName": "Jebidiah Farnsworth - Cookie",
+          "quantity": 3
+        },
+        {
+          "fullName": "Red Alert",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mulan - Martial Arts Master",
+          "quantity": 1
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Rubis 3",
+      "colors": [
+        "Amber",
+        "Ruby"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Or Rewrite History!",
+          "quantity": 2
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 3
+        },
+        {
+          "fullName": "Raging Storm",
+          "quantity": 4
+        },
+        {
+          "fullName": "Sulley - The New Boss",
+          "quantity": 3
+        },
+        {
+          "fullName": "Sulley & Boo - Scare Buddies",
+          "quantity": 1
+        },
+        {
+          "fullName": "Remember Me",
+          "quantity": 2
+        },
+        {
+          "fullName": "Time to Go!",
+          "quantity": 1
+        },
+        {
+          "fullName": "Liquidator - Iced Over",
+          "quantity": 4
+        },
+        {
+          "fullName": "Olaf - Snowman of Action",
+          "quantity": 4
+        },
+        {
+          "fullName": "Roller Bob - Sid's Toy",
+          "quantity": 3
+        },
+        {
+          "fullName": "Jebidiah Farnsworth - Cookie",
+          "quantity": 3
+        },
+        {
+          "fullName": "Hercules - Young Rescuer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Inner Strength",
+          "quantity": 4
+        },
+        {
+          "fullName": "Firefly Swarm",
+          "quantity": 2
+        },
+        {
+          "fullName": "Dangerous Plan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Red Alert",
+          "quantity": 4
+        },
+        {
+          "fullName": "Though I Have to Say Goodbye",
+          "quantity": 4
+        },
+        {
+          "fullName": "Rivera Family Photo",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Torn Corner",
+          "quantity": 4
+        },
+        {
+          "fullName": "Land of the Dead - Marigold Bridge",
+          "quantity": 2
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Ambre / Rubis 4",
+      "colors": [
+        "Amber",
+        "Ruby"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Alan-a-Dale - Loyal Bard",
+          "quantity": 1
+        },
+        {
+          "fullName": "Look at This Family",
+          "quantity": 4
+        },
+        {
+          "fullName": "Ariel - Ethereal Voice",
+          "quantity": 2
+        },
+        {
+          "fullName": "Gazelle - Ballad Singer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Della's Moon Lullaby",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Horseman Strikes!",
+          "quantity": 1
+        },
+        {
+          "fullName": "Angel - Siren Singer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Raging Storm",
+          "quantity": 1
+        },
+        {
+          "fullName": "Akood et Emuti",
+          "quantity": 4
+        },
+        {
+          "fullName": "This Growing Pressure",
+          "quantity": 1
+        },
+        {
+          "fullName": "Meilin Lee - Losing Control",
+          "quantity": 4
+        },
+        {
+          "fullName": "Powerline - Megastar",
+          "quantity": 3
+        },
+        {
+          "fullName": "Never Too Far Apart",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ancestral Guitar",
+          "quantity": 4
+        },
+        {
+          "fullName": "Be King Undisputed",
+          "quantity": 2
+        },
+        {
+          "fullName": "Powerline - Taking the Stage",
+          "quantity": 4
+        },
+        {
+          "fullName": "Powerline - World's Greatest Rock Star",
+          "quantity": 4
+        },
+        {
+          "fullName": "Grab Your Bow",
+          "quantity": 3
+        },
+        {
+          "fullName": "Red Moon Ritual",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ernesto de la Cruz - Ruthless Musician",
+          "quantity": 3
+        },
+        {
+          "fullName": "Meilin Lee - Ecstatic Fan",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Émeraude / Saphir",
+      "colors": [
+        "Emerald",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Strike a Good Match",
+          "quantity": 3
+        },
+        {
+          "fullName": "Prince Phillip - Vanquisher of Foes",
+          "quantity": 1
+        },
+        {
+          "fullName": "Under the Sea",
+          "quantity": 1
+        },
+        {
+          "fullName": "Hades - Infernal Schemer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mickey Mouse - Detective",
+          "quantity": 4
+        },
+        {
+          "fullName": "Develop Your Brain",
+          "quantity": 1
+        },
+        {
+          "fullName": "Malicious, Mean, and Scary",
+          "quantity": 1
+        },
+        {
+          "fullName": "Minnie Mouse - Spinning Skater",
+          "quantity": 4
+        },
+        {
+          "fullName": "Chernabog - Unnatural Force",
+          "quantity": 1
+        },
+        {
+          "fullName": "Milo Thatch - Getting His Hands Dirty",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tod - Clever Fox",
+          "quantity": 3
+        },
+        {
+          "fullName": "Winifred - Exasperated Elephant",
+          "quantity": 3
+        },
+        {
+          "fullName": "Minnie Mouse - Curious Adventurer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dr. Bushroot - Evil Botanist",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mushu - Stealthy Dragon",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mickey Mouse & Minnie Mouse - Adventuring Duo",
+          "quantity": 4
+        },
+        {
+          "fullName": "Minnie Mouse - Busy Go-Getter",
+          "quantity": 1
+        },
+        {
+          "fullName": "Scuttle - Birdbrained",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mickey Mouse - Bob Cratchit",
+          "quantity": 4
+        },
+        {
+          "fullName": "Minnie Mouse - Practical Traveler",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Meticulous Schemer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 2
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Saphir / Acier 1",
+      "colors": [
+        "Sapphire",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Cinderella - Dream Come True",
+          "quantity": 4
+        },
+        {
+          "fullName": "Goliath - Clan Leader",
+          "quantity": 3
+        },
+        {
+          "fullName": "He Hurled His Thunderbolt",
+          "quantity": 1
+        },
+        {
+          "fullName": "Darkwing Duck - Drake Mallard",
+          "quantity": 3
+        },
+        {
+          "fullName": "Darkwing Duck - Crime Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Launchpad - Trusty Sidekick",
+          "quantity": 4
+        },
+        {
+          "fullName": "The Terror That Flaps in the Night",
+          "quantity": 4
+        },
+        {
+          "fullName": "Merida - Formidable Archer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Three Arrows",
+          "quantity": 4
+        },
+        {
+          "fullName": "Darkwing Duck & Launchpad - St. Canard's Finest",
+          "quantity": 4
+        },
+        {
+          "fullName": "Windstorm",
+          "quantity": 3
+        },
+        {
+          "fullName": "Priscilla - Efficient Clerk",
+          "quantity": 4
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cinderella - Unintentional Icon",
+          "quantity": 3
+        },
+        {
+          "fullName": "Marie - Caught in the Act",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tiana - Party Hostess",
+          "quantity": 4
+        },
+        {
+          "fullName": "Khan Industries - Greenway Landmark",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Saphir / Acier 2",
+      "colors": [
+        "Sapphire",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Mickey Mouse - Detective",
+          "quantity": 1
+        },
+        {
+          "fullName": "Let It Go",
+          "quantity": 3
+        },
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 4
+        },
+        {
+          "fullName": "Judy Hopps - On the Case",
+          "quantity": 3
+        },
+        {
+          "fullName": "Judy Hopps - Lead Detective",
+          "quantity": 4
+        },
+        {
+          "fullName": "Judy Hopps - Uncovering Clues",
+          "quantity": 4
+        },
+        {
+          "fullName": "Goliath - Clan Leader",
+          "quantity": 1
+        },
+        {
+          "fullName": "Francine - Eyeing the Evidence",
+          "quantity": 2
+        },
+        {
+          "fullName": "Nick Wilde - Sly Fox Sleuth",
+          "quantity": 4
+        },
+        {
+          "fullName": "Nick Wilde - Persistent Investigator",
+          "quantity": 4
+        },
+        {
+          "fullName": "He Hurled His Thunderbolt",
+          "quantity": 2
+        },
+        {
+          "fullName": "Darkwing Duck - Drake Mallard",
+          "quantity": 4
+        },
+        {
+          "fullName": "Darkwing Duck - Crime Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Launchpad - Trusty Sidekick",
+          "quantity": 4
+        },
+        {
+          "fullName": "McHorn - Ice-Cold Officer",
+          "quantity": 1
+        },
+        {
+          "fullName": "Angel - Experiment 624",
+          "quantity": 1
+        },
+        {
+          "fullName": "Darkwing Duck - Cool Under Pressure",
+          "quantity": 1
+        },
+        {
+          "fullName": "Judy Hopps - Snowball Patrol",
+          "quantity": 1
+        },
+        {
+          "fullName": "The Terror That Flaps in the Night",
+          "quantity": 4
+        },
+        {
+          "fullName": "Darkwing Duck & Launchpad - St. Canard's Finest",
+          "quantity": 4
+        },
+        {
+          "fullName": "Darkwing Duck - Shadowy Superhero",
+          "quantity": 1
+        },
+        {
+          "fullName": "Judy Hopps - Day Camp Instructor",
+          "quantity": 1
+        },
+        {
+          "fullName": "Shere Khan - Khan Industries CEO",
+          "quantity": 2
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Saphir / Acier 3",
+      "colors": [
+        "Sapphire",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Let It Go",
+          "quantity": 4
+        },
+        {
+          "fullName": "One Jump Ahead",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tinker Bell - Giant Fairy",
+          "quantity": 4
+        },
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 3
+        },
+        {
+          "fullName": "Ariel - Sonic Warrior",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mulan - Considerate Diplomat",
+          "quantity": 1
+        },
+        {
+          "fullName": "Cinderella - Dream Come True",
+          "quantity": 4
+        },
+        {
+          "fullName": "Goliath - Clan Leader",
+          "quantity": 4
+        },
+        {
+          "fullName": "He Hurled His Thunderbolt",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pete - Ghost of Christmas Future",
+          "quantity": 3
+        },
+        {
+          "fullName": "Angel - Experiment 624",
+          "quantity": 2
+        },
+        {
+          "fullName": "Judy Hopps - Snowball Patrol",
+          "quantity": 3
+        },
+        {
+          "fullName": "Merida - Formidable Archer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Three Arrows",
+          "quantity": 4
+        },
+        {
+          "fullName": "Violet Parr - Super Resilient",
+          "quantity": 2
+        },
+        {
+          "fullName": "Violet Parr - Force Field Practice",
+          "quantity": 3
+        },
+        {
+          "fullName": "Mulan - Created by the Vine",
+          "quantity": 2
+        },
+        {
+          "fullName": "Windstorm",
+          "quantity": 2
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 2
+        },
+        {
+          "fullName": "Cinderella - Unintentional Icon",
+          "quantity": 2
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Saphir 1",
+      "colors": [
+        "Amethyst",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Rafiki - Mystical Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Infernal Schemer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Let It Go",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Scourge of the Wyvern Clan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 3
+        },
+        {
+          "fullName": "Junior Woodchuck Guidebook",
+          "quantity": 4
+        },
+        {
+          "fullName": "Taran - Magically Armed",
+          "quantity": 2
+        },
+        {
+          "fullName": "Luisa Madrigal - Confident Climber",
+          "quantity": 4
+        },
+        {
+          "fullName": "Luisa Madrigal - Pushing Through",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cruella De Vil - Fashionable Cruiser",
+          "quantity": 3
+        },
+        {
+          "fullName": "Inkrunner",
+          "quantity": 2
+        },
+        {
+          "fullName": "Belle - Snowfield Strategist",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cinderella - Homespun Dressmaker",
+          "quantity": 4
+        },
+        {
+          "fullName": "Priscilla - Efficient Clerk",
+          "quantity": 2
+        },
+        {
+          "fullName": "Daisy Duck - Savvy Investor",
+          "quantity": 2
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 3
+        },
+        {
+          "fullName": "Cinderella - Unintentional Icon",
+          "quantity": 4
+        },
+        {
+          "fullName": "A Dark Age No More",
+          "quantity": 2
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Améthyste / Saphir 2",
+      "colors": [
+        "Amethyst",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Rafiki - Mystical Fighter",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dumbo - Ninth Wonder of the Universe",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Infernal Schemer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Develop Your Brain",
+          "quantity": 1
+        },
+        {
+          "fullName": "Let It Go",
+          "quantity": 2
+        },
+        {
+          "fullName": "Demona - Scourge of the Wyvern Clan",
+          "quantity": 4
+        },
+        {
+          "fullName": "Hades - Looking for a Deal",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cheshire Cat - Inexplicable",
+          "quantity": 4
+        },
+        {
+          "fullName": "Luisa Madrigal - Confident Climber",
+          "quantity": 2
+        },
+        {
+          "fullName": "Luisa Madrigal - Pushing Through",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pepita - Watchful Alebrije",
+          "quantity": 4
+        },
+        {
+          "fullName": "Peter Pan's Shadow - Elusive Prankster",
+          "quantity": 4
+        },
+        {
+          "fullName": "Demona - Imperious Spellcaster",
+          "quantity": 3
+        },
+        {
+          "fullName": "Creative Inspiration",
+          "quantity": 1
+        },
+        {
+          "fullName": "Merlin's Shop and Smithy - Magical Market",
+          "quantity": 4
+        },
+        {
+          "fullName": "Cruella De Vil - Fashionable Cruiser",
+          "quantity": 4
+        },
+        {
+          "fullName": "Merryweather - Feisty Fairy",
+          "quantity": 3
+        },
+        {
+          "fullName": "Judy Hopps - Day Camp Instructor",
+          "quantity": 4
+        },
+        {
+          "fullName": "Everything Else Is Obsolete",
+          "quantity": 1
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Rubis / Acier",
+      "colors": [
+        "Ruby",
+        "Steel"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Strength of a Raging Fire",
+          "quantity": 4
+        },
+        {
+          "fullName": "Medallion Weights",
+          "quantity": 3
+        },
+        {
+          "fullName": "One Last Hope",
+          "quantity": 4
+        },
+        {
+          "fullName": "Peter Pan - High Flyer",
+          "quantity": 1
+        },
+        {
+          "fullName": "Hercules - Mighty Leader",
+          "quantity": 1
+        },
+        {
+          "fullName": "Lexington - Small in Stature",
+          "quantity": 3
+        },
+        {
+          "fullName": "He Hurled His Thunderbolt",
+          "quantity": 1
+        },
+        {
+          "fullName": "Mr. Incredible - Bob Parr",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mr. Incredible - Super Strong",
+          "quantity": 4
+        },
+        {
+          "fullName": "Mrs. Incredible - Determined Rescuer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Dash Parr - Super Fast",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dash Parr - Dodgeball Dynamo",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dash Parr & Violet Parr - Super Siblings",
+          "quantity": 2
+        },
+        {
+          "fullName": "Violet Parr - Super Resilient",
+          "quantity": 4
+        },
+        {
+          "fullName": "Violet Parr - Force Field Practice",
+          "quantity": 4
+        },
+        {
+          "fullName": "Tramp - Quick on His Feet",
+          "quantity": 1
+        },
+        {
+          "fullName": "Wasabi - Called into Battle",
+          "quantity": 1
+        },
+        {
+          "fullName": "Mulan - Martial Arts Master",
+          "quantity": 4
+        },
+        {
+          "fullName": "Wildcat - Unconventional Mechanic",
+          "quantity": 2
+        },
+        {
+          "fullName": "Arthur - Novice Blacksmith",
+          "quantity": 1
+        },
+        {
+          "fullName": "Arthur - Jousting Knight",
+          "quantity": 1
+        },
+        {
+          "fullName": "Shere Khan - Khan Industries CEO",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Rubis / Saphir 1",
+      "colors": [
+        "Ruby",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Maleficent - Monstrous Dragon",
+          "quantity": 2
+        },
+        {
+          "fullName": "Medallion Weights",
+          "quantity": 3
+        },
+        {
+          "fullName": "Time to Go!",
+          "quantity": 4
+        },
+        {
+          "fullName": "Wreck-It Ralph - Raging Wrecker",
+          "quantity": 4
+        },
+        {
+          "fullName": "Scrooge McDuck - Ghostly Ebenezer",
+          "quantity": 4
+        },
+        {
+          "fullName": "Liquidator - Iced Over",
+          "quantity": 3
+        },
+        {
+          "fullName": "Marching Off to Battle",
+          "quantity": 3
+        },
+        {
+          "fullName": "Lonely Grave",
+          "quantity": 4
+        },
+        {
+          "fullName": "Scrooge's Counting House - Ebenezer's Office",
+          "quantity": 3
+        },
+        {
+          "fullName": "Jiminy Cricket - Ghost of Christmas Past",
+          "quantity": 4
+        },
+        {
+          "fullName": "Belle - Snowfield Strategist",
+          "quantity": 4
+        },
+        {
+          "fullName": "Jebidiah Farnsworth - Cookie",
+          "quantity": 4
+        },
+        {
+          "fullName": "Babyhead - Leader of Sid's Toys",
+          "quantity": 4
+        },
+        {
+          "fullName": "Pterodactyl Janie Doll - Sid's Toy",
+          "quantity": 3
+        },
+        {
+          "fullName": "If She Doesn't Scare You",
+          "quantity": 4
+        },
+        {
+          "fullName": "Priscilla - Efficient Clerk",
+          "quantity": 4
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 4
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    },
+    {
+      "archetype": "Rubis / Saphir 2",
+      "colors": [
+        "Ruby",
+        "Sapphire"
+      ],
+      "winrate": null,
+      "games": null,
+      "entries": [
+        {
+          "fullName": "Maleficent - Monstrous Dragon",
+          "quantity": 3
+        },
+        {
+          "fullName": "Aurora - Dreaming Guardian",
+          "quantity": 3
+        },
+        {
+          "fullName": "Hades - Infernal Schemer",
+          "quantity": 2
+        },
+        {
+          "fullName": "Let It Go",
+          "quantity": 4
+        },
+        {
+          "fullName": "Medallion Weights",
+          "quantity": 1
+        },
+        {
+          "fullName": "Inkrunner",
+          "quantity": 2
+        },
+        {
+          "fullName": "Scrooge McDuck - Ghostly Ebenezer",
+          "quantity": 3
+        },
+        {
+          "fullName": "Scrooge McDuck - Ebenezer Scrooge",
+          "quantity": 2
+        },
+        {
+          "fullName": "Pete - Ghost of Christmas Future",
+          "quantity": 4
+        },
+        {
+          "fullName": "Belle - Snowfield Strategist",
+          "quantity": 4
+        },
+        {
+          "fullName": "Dash Parr - Super Fast",
+          "quantity": 4
+        },
+        {
+          "fullName": "Beast - Fierce Defender",
+          "quantity": 4
+        },
+        {
+          "fullName": "Randall Boggs - Envious Coworker",
+          "quantity": 3
+        },
+        {
+          "fullName": "Belle & Beast - Certain as the Sun",
+          "quantity": 2
+        },
+        {
+          "fullName": "Red Alert",
+          "quantity": 4
+        },
+        {
+          "fullName": "Wasabi - Called into Battle",
+          "quantity": 2
+        },
+        {
+          "fullName": "Mulan - Martial Arts Master",
+          "quantity": 4
+        },
+        {
+          "fullName": "Thomas O'Malley - Savvy Vagabond",
+          "quantity": 4
+        },
+        {
+          "fullName": "Duchess - Cosmopolitan Cat",
+          "quantity": 3
+        },
+        {
+          "fullName": "Minnie Mouse - Urban Visionary",
+          "quantity": 3
+        }
+      ],
+      "source": "duels.ink",
+      "url": "https://duels.ink",
+      "format": "Core BO1",
+      "collected": "2026-12-10",
+      "criteria": "WR > 40 %"
+    }
+  ]
+}

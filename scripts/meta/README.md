@@ -9,7 +9,16 @@ Ces decks sont **copiés-collés à la main** depuis la page publique de statist
 npm run meta:import -- decks-colles.txt --source duels.ink --url https://duels.ink/stats/infinity-bo1 --format "Infinity BO1" --append
 ```
 
-Format du fichier collé : un en-tête « === » par deck (nom de l'archétype, puis facultativement
+Trois formats de texte collé sont acceptés :
+
+1. **Page de stats entière** (le plus simple) : sur la page, Ctrl+A puis Ctrl+C, et coller tel quel.
+   Chaque bloc « Archétype Amber/Steel » donne le nombre de listes, de parties, le taux de victoire
+   et la liste ; le reste de la page est ignoré.
+2. **Decks séparés par une ligne vide**, sans en-tête : nommés d'après leurs encres
+   (« Ambre / Acier 1 »…), sans statistiques (`--criteria "WR > 40 %"` pour noter le critère de sélection).
+3. **En-tête « === »** écrit à la main :
+
+Format 3 : un en-tête « === » par deck (nom de l'archétype, puis facultativement
 le taux de victoire et le nombre de parties, séparés par « | »), suivi de la liste exportée.
 
 ```
@@ -21,10 +30,11 @@ le taux de victoire et le nombre de parties, séparés par « | »), suivi de la
 ```
 
 - Les noms de cartes passent par l'import de deck du site (toutes langues). Une carte inconnue ou
-  ambiguë, ou un deck qui n'a pas 60 cartes, **bloque l'écriture** : rien n'est deviné. Une faute
+  ambiguë, ou un deck de moins de 60 cartes, **bloque l'écriture** : rien n'est deviné. Une faute
   de frappe corrigée est seulement signalée.
 - Les cartes sont stockées en anglais (identifiants du moteur), avec la source, l'URL, le format et
-  la date de collecte sur chaque deck. `--append` remplace les decks du même archétype et garde les autres.
+  la date de collecte sur chaque deck. `--append` remplace tous les decks de la même source et du même format, et garde les autres.
+- Le texte collé est conservé dans `meta/sources/` (trace de la collecte, ré-importé par les tests).
 - `--date AAAA-MM-JJ` fixe la date de collecte (par défaut : aujourd'hui).
 
 ## Pourquoi pas de collecte automatique ?
