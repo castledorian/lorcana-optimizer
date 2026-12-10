@@ -135,7 +135,7 @@ export function endTurn(s) {
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     if (s.winner !== null) return;
     s.p[s.active].discount = null;
-    for (const side of s.p) side.play.forEach(i => { i.tmp = null; i.fx = null; });
+    for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
     s.active = opp(s.active);
     startTurn(s, false);
 }
@@ -640,6 +640,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'shuffleCharsIn': for (let sd = 0; sd < 2; sd++) { const pl2 = s.p[sd]; const chars = pl2.discard.filter(c => c.type === 'Character'); pl2.discard = pl2.discard.filter(c => c.type !== 'Character'); pl2.deck.push(...chars); shuffle(pl2.deck, s.rng); } break;
             case 'drawOwner': draw(s, lastTarget ? lastTarget.side : who, op.n); break;
             case 'tmpFx': if (lastTarget) lastTarget.inst.fx = [...(lastTarget.inst.fx || []), { trigger: op.trigger, ops: op.ops, once: !!op.once }]; break;
+            case 'plFx': s.p[who].fx = [...(s.p[who].fx || []), { trigger: op.trigger, ops: op.ops }]; break;
+            case 'grantFxAll': for (const i of s.p[who].play) if (isCharacter(i) && (!op.trait || hasTrI(i, op.trait))) i.fx = [...(i.fx || []), { trigger: op.trigger, ops: op.ops, once: false }]; break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
@@ -991,6 +993,7 @@ export function refreshStatics(s) {
 
 /** Événement vu par toutes les cartes de `who` en jeu (« Whenever one of your characters quests… »). */
 function fireEvent(s, who, name, subject = null, subjSide = who) {
+    for (const fx of s.p[who].fx || []) if (fx.trigger === name) { s.evSubject = subject; runOps(s, who, fx.ops, null, null); s.evSubject = null; }   // « For the rest of this turn, whenever … »
     for (const src of s.p[who].play.slice()) {
         const effects = src.card.effects;
         if (!effects || !effects.length) continue;
