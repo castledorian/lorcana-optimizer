@@ -159,7 +159,7 @@ export function parseEffects(card) {
             else unparsed.push(raw);
             continue;
         }
-        if ((m = s.match(/^Once (?:during your turn|per turn), (?:you may )?(?:pay (\d+) to |(?:choose and )?(discard a card) to )?(?!whenever)(.+)$/i)) && !/^(?:move(?! up to)|play)\b/i.test(m[3])) {
+        if ((m = s.match(/^Once (?:during your turn|per turn), (?:you may )?(?:pay (\d+) to |(?:choose and )?(discard a card) to )?(?!whenever)(.+)$/i)) && !/^(?:move(?! up to| chosen character from here)|play)\b/i.test(m[3])) {
             const ops = parseOps(m[3].replace(/\.$/, ''));
             if (ops) { abilities.push({ cost: m[1] ? +m[1] : 0, exert: false, banishSelf: false, oncePerTurn: true, ...(m[2] ? { discard: 1 } : {}), ops }); continue; }
         }
@@ -232,6 +232,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location) and whenever (?:he|she|it|they) quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play', 'quest'); body = m[1]; }
         else if ((m = s.match(/^(?:When|Whenever) you play this (?:character|item|location)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('play'); body = m[1]; }
         else if ((m = s.match(/^Whenever this character quests or challenges[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest', 'challenge'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character quests while at a location[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; preCond = { atLocation: true }; }
         else if ((m = s.match(/^(?:When|Whenever) this character quests[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('quest'); body = m[1]; }
         else if ((m = s.match(/^(?:Once during your turn, )?[Ww]henever (?:this character|he|she|it) challenges (?:(?:a|another) character with (\d+) ¤ or less|an? (\w+) character)[,:]\s*(.*)$/i)) && (m[1] || !/^(?:another)$/i.test(m[2]))) { triggers.length = 0; triggers.push('challenge'); body = m[3]; preCond = { ...(m[1] ? { defStrMax: +m[1] } : { defTrait: m[2].toLowerCase() }) }; }
         else if ((m = s.match(/^(?:Once during your turn, )?[Ww]henever (?:this character|he|she|it) challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
@@ -755,6 +756,10 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^draw cards equal to that location's ◊\.?$/i.test(body)) return [{ op: 'drawAtLocLore' }];
+    if (/^(?:you may )?move one of your other characters to that location for free\.? if you do, draw a card\.?$/i.test(body)) return [{ op: 'moveOtherToSelfLoc' }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
+    if (/^(?:you may )?move this character and up to 1 of your other characters to that location for free\.?$/i.test(body)) return [{ op: 'moveToPlayedLoc', others: 1 }];
+    if (/^(?:you may )?move chosen character from here to another location for free\.? if you do, gain 1 lore\.?$/i.test(body)) return [{ op: 'moveFromHere' }, { op: 'ifDone', ops: [{ op: 'lore', n: 1 }] }];
     if (/^(?:you may )?put all cards from under this location into your hand\.? if you do, banish this location\.?$/i.test(body)) return [{ op: 'underToHandBanishSelf' }];
     if (/^(?:you may )?put that card into your inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'inkSubj' }];
     if (/^put this character facedown under one of your characters or locations with boost\.?$/i.test(body)) return [{ op: 'selfUnderBoost' }];
