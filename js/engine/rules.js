@@ -276,6 +276,7 @@ function damage(s, who, inst, n, reduced = false) {
     inst.damage += n;
     s.dmgTurn = (s.dmgTurn || [false, false]).map((v, k) => v || k === who);
     if (inst.damage >= willpowerOf(inst)) banish(s, who, inst);
+    else if (s.actionSrc === opp(who) && !s.inActDmg && isCharacter(inst)) { s.inActDmg = true; fireEvent(s, opp(who), 'actionDamagedOpp', inst, who); s.inActDmg = false; }   // Merida
 }
 
 /** Cibles possibles d'un effet « chosen opposing character » (Ward = impossible à cibler). */
@@ -509,6 +510,11 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const pl = s.p[s.active]; const score = c => c.cost + c.lore + (c.inkable ? 0 : 3);
                 while (pl.hand.length > op.n) { const w = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a)); pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
                 if (pl.hand.length < op.n) draw(s, s.active, op.n - pl.hand.length);
+                break;
+            }
+            case 'drawIfNameMatch': {   // Rapunzel - Outgoing Artist : on révèle un personnage de la main dont le nom correspond à un autre personnage en jeu
+                const names = new Set(s.p[0].play.concat(s.p[1].play).filter(i => isCharacter(i) && i !== self).map(i => i.card.name));
+                if (s.p[who].hand.some(c => c.type === 'Character' && names.has(c.name))) draw(s, who, 1);
                 break;
             }
             case 'banChallenges': s.noChal = who; break;
@@ -1153,7 +1159,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'discardThen': {
                 const pl = s.p[who];
-                const ok = c => !op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind);
+                const ok = c => (!op.kind || (op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind)) && (!op.anyTraits || op.anyTraits.some(t => hasTr(c, t)));
                 const list = pl.hand.filter(ok);
                 if (!list.length) { lastOk = false; break; }
                 const worst = list.slice().sort((a, b) => (a.cost + a.lore + (a.inkable ? 0 : 3)) - (b.cost + b.lore + (b.inkable ? 0 : 3)))[0];
@@ -1730,7 +1736,7 @@ export function applyAction(s, a) {
             if (c.type === 'Action') {
                 if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); }
                 fireEvent(s, who, 'actionPlayed', null);
-                triggerEffects(s, who, c, 'play', a.target);
+                s.actionSrc = who; triggerEffects(s, who, c, 'play', a.target); s.actionSrc = null;
                 pl.discard.push(c);
             } else {
                 const placed = putIntoPlay(s, who, c, { exerted: !!a.exerted });
