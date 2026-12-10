@@ -181,6 +181,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play (\w+) characters$/i)) && !/^other$/i.test(m[2])) { (keywords.staticDiscounts ||= []).push({ n: +m[1], trait: m[2].toLowerCase() }); continue; }
         if (/^During challenges, your characters deal damage with their ⛉ instead of their ¤$/i.test(s)) { keywords.dmgWillpower = true; continue; }
         if ((m = s.match(/^While (.+?), opponents can't play actions with cost (\d+) or more$/i)) && parseCond(m[1])) { keywords.oppActionLock = { cond: parseCond(m[1]), minCost: +m[2] }; continue; }
+        if (/^All cards in your hand count as having ◉$/i.test(s)) { keywords.allInkable = true; continue; }
         if (/^This character can't sing songs without Sing Together$/i.test(s)) { keywords.singTogetherOnly = true; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
         if ((m = s.match(/^If (.+?), you (?:pay (\d+)(?: ⬡)? less to play|(?:can|may) play) this (?:character|item|action|location|song|card)(?: for free)?$/i))) {
@@ -335,8 +336,8 @@ function parseStatic(s) {
             const put = (n, sym) => { out[sym === '¤' ? 'strengthPerUnder' : sym === '◊' ? 'lorePerUnder' : 'willpowerPerUnder'] = +n; };
             put(k[1], k[2]); if (k[3]) put(k[3], k[4]); any = true;
         }
-        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here)$/i))) {
-            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
+        else if ((k = piece.match(/^gets? ([+-]\d+) (¤|◊) for each (card in your hand|location you have in play|other character you have in play|other \w+ character you have in play|card in opponents' hands|character here|different ink type of characters you have in play)$/i))) {
+            out[k[2] === '¤' ? 'strengthPer' : 'lorePer'] = { n: +k[1], what: /different ink type/.test(k[3]) ? 'inkTypes' : /opponents/.test(k[3]) ? 'oppHand' : /hand/.test(k[3]) ? 'hand' : /character here/.test(k[3]) ? 'charsHere' : /location/.test(k[3]) ? 'location' : (/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? 'otherTrait' : 'otherChars', ...((/^other (\w+) character/.exec(k[3]) && !/^other character/.test(k[3])) ? { trait: /^other (\w+) character/.exec(k[3])[1].toLowerCase() } : {}) }; any = true;
         }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ⛉$/i))) { out.willpower = (out.willpower || 0) + +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
@@ -762,6 +763,7 @@ function parseOps(body) {
         else if (/^return this (?:card|character|item) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if ((m = p.match(/^your characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', resist: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
+        else if ((m = p.match(/^your characters and locations gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', resist: +m[1], locs: true, duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^this character (?:gets|gains) (.+?)( this turn| until the start of your next turn)$/i)) && (() => {
             const sub = [];
             for (const piece of m[1].split(/,? and /i)) {
@@ -947,6 +949,7 @@ export function toEngineCard(raw) {
         discountIfs: keywords.discountIfs || null,
         playUnless: keywords.playUnless || null,
         singTogetherOnly: !!keywords.singTogetherOnly,
+        allInkable: !!keywords.allInkable,
         oppActionLock: keywords.oppActionLock || null,
         staticDiscounts: keywords.staticDiscounts || null,
         dmgWillpower: !!keywords.dmgWillpower,
