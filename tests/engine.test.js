@@ -1309,3 +1309,13 @@ test('lot 43 : déplacer des dégâts sur soi, récupérer selon ⛉, conditions
     const c = C('Doc', { fullText: 'When you play this character, if you have another Seven Dwarfs character or a Princess character in play, draw a card.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 44 : paiement facultatif sur événement (payé si l\'encre est prête)', () => {
+    const a = C('Ursula', { type: 'Item', cost: 1, fullText: 'Whenever you play a song, you may pay 1 ⬡ to draw a card.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const song = C('Chant', { type: 'Action', cost: 1, subtypes: ['Song'], fullText: 'Gain 1 lore.' });
+    const s = game(); ink(s, 0, 3); put(s, 0, a); s.p[0].hand = [song];
+    const d0 = s.p[0].deck.length;
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].deck.length, d0 - 1);
+});

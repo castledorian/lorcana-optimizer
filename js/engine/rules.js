@@ -345,6 +345,15 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
             case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind }; break;
+            case 'payAuto': {
+                // Paiement facultatif hors « quand vous jouez » : approximation = on paie dès qu'on a l'encre prête
+                if (readyInk(s.p[who]) < op.cost) break;
+                const t0 = op.ops.find(o => o.target);
+                if (t0 && !specCandidates(s, who, t0.target).length) break;
+                payInk(s.p[who], op.cost);
+                runOps(s, who, op.ops, targetId, self);
+                break;
+            }
             case 'payThen': {
                 if (!s.payNow) break;
                 payInk(s.p[who], op.cost);
