@@ -545,7 +545,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'playFree': {
                 const pl = s.p[who];
                 const zone = op.from === 'discard' ? pl.discard : pl.hand;
-                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost && (!op.sameAsLast || (lastTarget && lastTarget.inst.card.name === c.name));
+                const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.sameAsLast || (lastTarget && lastTarget.inst.card.name === c.name));
                 const cand = zone.filter(ok).sort((a, b) => b.cost - a.cost)[0];
                 lastOk = !!cand;
                 if (cand) {
@@ -664,6 +664,54 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'oppDiscardNonChar': { const o = s.p[opp(who)]; const keep = []; for (const c of o.hand) { if (c.type === 'Character') keep.push(c); else o.discard.push(c); } o.hand = keep; break; }
+            case 'clearUnder': {
+                const found = targetId != null ? findAny(s, targetId) : null;
+                const t = found?.inst || (() => { const a = autoTarget(s, who, { ...op, op: 'exert' }); return a; })();
+                if (!t) { lastOk = false; break; }
+                const owner = s.p[0].play.includes(t) ? s.p[0] : s.p[1];
+                if (t.underCards && t.underCards.length) { owner.deck.push(...t.underCards); t.underCards = []; }
+                t.under = 0;
+                break;
+            }
+            case 'underToInk': { const pl = s.p[who]; for (const t of pl.play) { if (t.underCards && t.underCards.length) { for (const c of t.underCards) pl.inkwell.push({ card: c, ready: false }); t.underCards = []; t.under = 0; } } break; }
+            case 'colorsOfWind': {
+                const cols = new Set();
+                for (const pl of s.p) { const top = pl.deck[0]; if (top) for (const k of (top.color || '').split('-')) if (k) cols.add(k); }
+                if (cols.size) draw(s, who, cols.size);
+                break;
+            }
+            case 'pocoLoco': {
+                const mine = s.p[who].play.filter(isCharacter).sort((x, y) => targetWorth(x) - targetWorth(y));
+                const cheap = mine.filter(i => i.card.cost <= 3)[0];
+                const other = mine.filter(i => i !== cheap)[0];
+                if (!cheap || !other) { lastOk = false; break; }
+                for (const t of [cheap, other]) { t.bouncing = true; banish(s, who, t); const dd = s.p[who].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[who].hand.push(t.card); }
+                break;
+            }
+            case 'oneAndOnly': {
+                const all = s.p.flatMap((pl, side) => pl.play.filter(isCharacter).map(i => ({ i, side })));
+                const names = [...new Set(all.map(x => x.i.card.name))];
+                let best = null;
+                for (const nm of names) {
+                    const group = all.filter(x => x.i.card.name === nm);
+                    const keepOpts = group.map(k => ({ keep: k, lost: group.filter(x => x !== k) }));
+                    for (const o of keepOpts) {
+                        const val = o.lost.reduce((a, x) => a + (x.side === who ? -targetWorth(x.i) : targetWorth(x.i)), 0);
+                        if (!best || val > best.val) best = { val, lost: o.lost };
+                    }
+                }
+                if (!best || best.val <= 0) { lastOk = false; break; }
+                for (const x of best.lost) if (s.p[x.side].play.includes(x.i)) banish(s, x.side, x.i);
+                break;
+            }
+            case 'eachInkTwo': {
+                for (const pl of s.p) {
+                    const list = pl.play.filter(isCharacter).sort((x, y) => targetWorth(x) - targetWorth(y)).slice(0, 2);
+                    for (const t of list) { t.bouncing = true; const side = s.p[0] === pl ? 0 : 1; banish(s, side, t); const dd = pl.discard; dd.splice(dd.length - t.stack.length, t.stack.length); pl.inkwell.push({ card: t.card, ready: false }); }
+                }
+                break;
+            }
             case 'chooseBound': {
                 const pl = s.p[who];
                 const list = pl.play.filter(i => op.kind === 'location' ? isLocation(i) : isCharacter(i));
@@ -899,6 +947,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
 
 function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
+    if (cond.hasTraits && !cond.hasTraits.every(tr => pl.play.some(i => isCharacter(i) && hasTrI(i, tr)))) return false;
     if (cond.oppDamagedThis && !(s.dmgTurn && s.dmgTurn[opp(who)])) return false;
     if (cond.namedItems && pl.play.filter(i => i.card.type === 'Item' && i.card.name === cond.namedItems.name).length < cond.namedItems.n) return false;
     if (cond.charHereKw && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id && kw(i, cond.charHereKw)))) return false;

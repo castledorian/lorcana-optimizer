@@ -2322,3 +2322,28 @@ test('lot 117 : Pocahontas (lore = ◊ d’un exercé), Marie (dégâts adverses
     applyAction(c2, legalActions(c2).find(x => x.t === 'quest'));
     assert.equal(c2.p[0].drops, 1);
 });
+
+test('lot 118 : Right Behind You, Shed Your Weary Load, Colors of the Wind, One and Only, Un Poco Loco, Visiting Christmas Past, Come Out and Fight!, Escape Plan', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Right Behind You', 'Shed Your Weary Load', 'Colors of the Wind', 'One and Only', 'Un Poco Loco', 'Visiting Christmas Past', 'Come Out and Fight!', 'Escape Plan']) assert.equal(get(n).complete, true, n);
+    // Shed Your Weary Load : l'adversaire défausse ses cartes non-personnage
+    const s = game(); ink(s, 0, 10);
+    s.p[1].hand = [C('Perso'), C('Act', { type: 'Action' }), C('It', { type: 'Item' })];
+    s.p[0].hand = [get('Shed Your Weary Load')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[1].hand.length, 1);
+    // One and Only : bannit les doublons adverses (on garde le nôtre)
+    const s2 = game(); ink(s2, 0, 10);
+    const mine = put(s2, 0, C('Clone', { willpower: 3 }));
+    const th1 = put(s2, 1, C('Clone', { willpower: 3 })); const th2 = put(s2, 1, C('Clone', { willpower: 3 }));
+    s2.p[0].hand = [get('One and Only')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[1].play.length, 0); assert.equal(s2.p[0].play.length, 1);
+    // Colors of the Wind : une carte par type d'encre révélé
+    const s3 = game(); ink(s3, 0, 10);
+    s3.p[0].deck = [C('A', { color: 'Amber' }), C('B'), C('C'), C('D')]; s3.p[1].deck = [C('R', { color: 'Ruby' }), C('E')];
+    s3.p[0].hand = [get('Colors of the Wind')];
+    applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
+    assert.equal(s3.p[0].hand.length, 2);
+});
