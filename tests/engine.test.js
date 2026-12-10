@@ -1181,3 +1181,22 @@ test('lot 34 : choix de l\'adversaire, conditions de couleur, stats multiples', 
     const d = C('Anna', { fullText: 'If you have another Hero character in play, this character gets +1 ◊.' });
     assert.equal(d.complete, true, JSON.stringify(d.unparsed));
 });
+
+test('lot 35 : filtres de force, couleur d\'encre sur événements et statiques', () => {
+    const a = C('Ghostly', { type: 'Action', cost: 1, fullText: 'Exert all opposing characters with 2 ¤ or less.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game(); ink(s, 0, 3);
+    const weak = put(s, 1, C('Faible', { strength: 2 })), strong = put(s, 1, C('Fort', { strength: 4 }));
+    s.p[0].hand = [a];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(weak.exerted, true);
+    assert.equal(!!strong.exerted, false);
+    const b = C('Minnie', { color: 'Amethyst', fullText: 'Whenever one of your other Amethyst characters is banished in a challenge, you may draw a card.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const d = C('Donald', { fullText: 'Your other Ruby characters with 7 ¤ or more get +1 ◊.' });
+    assert.equal(d.complete, true, JSON.stringify(d.unparsed));
+    const s2 = game(); const src = put(s2, 0, d);
+    const r1 = put(s2, 0, C('Rubis', { color: 'Ruby', strength: 7 })), r2 = put(s2, 0, C('Rubis2', { color: 'Ruby', strength: 3 }));
+    refreshStatics(s2);
+    assert.equal(loreOf(r1), 2); assert.equal(loreOf(r2), 1); assert.equal(loreOf(src), 1);
+});
