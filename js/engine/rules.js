@@ -640,7 +640,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const { inst: t, side } = found;
                 if (op.op === 'damage') damage(s, side, t, op.nFrom === 'chars' ? s.p[who].play.filter(isCharacter).length : op.n);
                 else if (op.op === 'banish') banish(s, side, t);
-                else if (op.op === 'bounce') { banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
+                else if (op.op === 'bounce') { t.bouncing = true; banish(s, side, t); const last = s.p[side].discard; last.splice(last.length - t.stack.length, t.stack.length); s.p[side].hand.push(t.card); }
                 else if (op.op === 'inkTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].inkwell.push({ card: t.card, ready: false }); }
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
                 else if (op.op === 'exert') t.exerted = true;
@@ -725,6 +725,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
     if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
     if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
+    if (cond.namedItem && !pl.play.some(i => i.card.type === 'Item' && i.card.name === cond.namedItem)) return false;
     if (cond.otherTraitAtLeast && pl.play.filter(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTraitAtLeast.trait)).length < cond.otherTraitAtLeast.n) return false;
     if (cond.otherTrait && !pl.play.some(i => isCharacter(i) && i.card !== card && hasTr(i.card, cond.otherTrait))) return false;
     if (cond.trait && !pl.play.some(i => isCharacter(i) && hasTr(i.card, cond.trait))) return false;
@@ -797,6 +798,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
 function triggerEffects(s, who, card, trigger, targetId, inst = null) {
     for (const e of card.effects) {
         if (e.trigger !== trigger) continue;
+        if (trigger === 'banished' && inst?.bouncing && !e.leaves) continue;   // renvoyée en main : pas « bannie »
         if (e.myTurn && s.active !== who) continue;
         if (e.oppTurn && s.active === who) continue;
         if (e.once && inst?.usedOnce) continue;

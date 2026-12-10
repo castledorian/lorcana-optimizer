@@ -1274,3 +1274,18 @@ test('lot 40 : lieux avec Résistance, ne peut pas se déplacer, restriction jus
     const c = C('Strange', { type: 'Action', cost: 1, fullText: 'Up to 2 chosen characters can\'t quest until the start of your next turn.' });
     assert.equal(c.complete, true, JSON.stringify(c.unparsed));
 });
+
+test('lot 41 : quitte le jeu, objet nommé en jeu, chaque joueur défausse', () => {
+    const a = C('Olaf', { fullText: 'When this character leaves play, gain 2 lore.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Edna', { fullText: 'While you have an item named Super Suit in play, this character gains Ward.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    const c = C('Baloo', { fullText: 'When you play this character, each player chooses and discards a card.' });
+    assert.equal(c.complete, true, JSON.stringify(c.unparsed));
+    const bn = C('Banni', { fullText: 'When this character is banished, gain 2 lore.' });
+    const bounce = C('Renvoi', { type: 'Action', cost: 1, fullText: 'Return chosen character to their player\'s hand.' });
+    const s = game(); ink(s, 0, 2); put(s, 1, bn); s.p[0].hand = [bounce];
+    const l0 = s.p[1].lore;
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[1].lore, l0, 'renvoyé en main : pas « banni »');
+});

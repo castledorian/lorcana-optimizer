@@ -166,7 +166,7 @@ export function parseEffects(card) {
         // Déclencheur
         const triggers = [];
         let body = s;
-        let ev = null, eventMeta = null;
+        let ev = null, eventMeta = null, leaves = false;
         let preCond = null;
         if ((m = s.match(/^During (?:an opponent's|each opponent's) turn, ((?:when|whenever) .*)$/i)) && !/^(?:when|whenever) one of your/i.test(m[1])) { preCond = { oppTurn: true }; s = m[1]; body = s; }
         else if ((m = s.match(/^During your turn, ((?:when|whenever) this (?:character|item|location) .*)$/i)) && !parseEvent(s)) { preCond = { myTurn: true }; s = m[1]; body = s; }
@@ -180,6 +180,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
+        else if ((m = s.match(/^(?:When|Whenever) (?:this (?:character|item|location)|he|she|it) leaves play[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; leaves = true; }
         else if ((m = s.match(/^Whenever this character sings a song[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('sing'); body = m[1]; }
         else if ((m = s.match(/^When(?:ever)? this character is challenged[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenged'); body = m[1]; }
         else if ((m = s.match(/^At the end of your turn[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('endTurn'); body = m[1]; }
@@ -208,7 +209,7 @@ export function parseEffects(card) {
         let ops = parseOps(body);
         if (ops && payCost != null) ops = [{ op: 'payThen', cost: payCost, ops }];
         if (cond?.underAtLeast) keywords.usesUnder = true;
-        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn } : {}), ops });
+        if (ops) for (const trigger of triggers) effects.push({ trigger, ...(leaves ? { leaves: true } : {}), ...(cond ? { cond } : {}), ...(eventMeta ? { filter: eventMeta.filter, once: eventMeta.once, myTurn: eventMeta.myTurn, oppTurn: eventMeta.oppTurn } : {}), ops });
         else unparsed.push(raw);
     }
     return { effects, unparsed, keywords, statics, abilities };
@@ -332,6 +333,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have a (\w+) character in play$/i))) return { trait: m[1].toLowerCase() };
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
+    if ((m = t.match(/^you have an item named (.+?) in play$/i))) return { namedItem: m[1] };
     if ((m = t.match(/^you have a location named (.+?) in play$/i))) return { namedLocation: m[1] };
     if (/^none of your characters challenged this turn$/i.test(t)) return { noChallenge: true };
     if ((m = t.match(/^an opponent has (\d+) lore$/i))) return { oppLoreAtMost: +m[1] };
@@ -616,6 +618,7 @@ function parseOps(body) {
         else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
         else if ((m = p.match(/^choose and discard (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) });
+        else if ((m = p.match(/^each player chooses and discards (a|one|two|\d+) cards?$/i))) ops.push({ op: 'discardOwn', n: num(m[1].toLowerCase()) }, { op: 'oppDiscard', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:they|he|she|that character) can't (quest|challenge)(?: or (quest|challenge))? for the rest of this turn$/i))) {
             ops.push({ op: 'restrict', what: m[1].toLowerCase(), duration: 'turn', ref: 'last' });
             if (m[2]) ops.push({ op: 'restrict', what: m[2].toLowerCase(), duration: 'turn', ref: 'last' });
