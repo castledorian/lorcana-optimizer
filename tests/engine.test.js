@@ -1453,3 +1453,15 @@ test('lot 55 : « Whenever you pay N or less to play a card »', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play' && s.p[0].hand[x.h].cost === 4));
     assert.equal(strengthOf(me), before);
 });
+
+test('lot 56 : déplacement gratuit vers un lieu, « si des dégâts ont été retirés »', () => {
+    const loc = C('Pizza Planet', { type: 'Location', moveCost: 2, fullText: 'Your Toy characters can move here for free.' });
+    assert.equal(loc.complete, true, JSON.stringify(loc.unparsed));
+    const s = game(); put(s, 0, loc);
+    const toy = put(s, 0, C('Jouet', { subtypes: ['Toy'] })), other = put(s, 0, C('Autre'));
+    const L = s.p[0].play.find(i => i.card === loc);
+    const acts = legalActions(s).filter(x => x.t === 'move' && x.loc === L.id);
+    assert.ok(acts.some(x => x.id === toy.id)); assert.ok(!acts.some(x => x.id === other.id));
+    const a = C('Soin', { type: 'Action', cost: 1, fullText: 'Remove up to 2 damage from chosen character. If you removed damage this way, you may draw a card.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+});

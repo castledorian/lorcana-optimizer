@@ -159,6 +159,7 @@ export function parseEffects(card) {
             if (cond) { keywords.discountIf = { cond, n: m[2] ? +m[2] : 99 }; continue; }
         }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
+        if ((m = s.match(/^Your (?:(exerted) |(\w+) )?characters can move here for free$/i))) { keywords.freeMove = { exerted: !!m[1], trait: m[2] ? m[2].toLowerCase() : null }; continue; }
         if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
         if ((m = s.match(/^This character can't (quest|challenge|quest or challenge) unless (.+)$/i))) {
             const c2 = parseCond(m[2]);
@@ -358,6 +359,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) or more other characters in play$/i))) return { otherCharsAtLeast: +m[1] };
     if (/^you have a location in play$/i.test(t)) return { hasLocation: true };
     if ((m = t.match(/^you have (\d+) or more other characters in play with (\d+) (¤|⛉) or more$/i))) return { othersStatAtLeast: { n: +m[1], min: +m[2], stat: m[3] === '⛉' ? 'willpower' : 'strength' } };
+    if (/^you removed damage this way$/i.test(t)) return { removedSome: true };
     if (/^you have a song card in your discard$/i.test(t)) return { songInDiscard: true };
     if (/^an opponent has a song card in their discard$/i.test(t)) return { oppSongInDiscard: true };
     if (/^you have more cards in your inkwell than each opposing player$/i.test(t)) return { moreInk: true };
@@ -779,6 +781,7 @@ export function toEngineCard(raw) {
         shiftTrait: keywords.shiftTrait || null,
         questNow: !!keywords.questNow,
         canChallengeReady: keywords.canChallengeReady || null,
+        freeMove: keywords.freeMove || null,
         discountPer: keywords.discountPer || null,
         discountIf: keywords.discountIf || null,
         strengthIfUndamaged: keywords.strengthIfUndamaged || 0,
