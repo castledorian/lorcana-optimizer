@@ -495,7 +495,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const t of op.take) {
                     if (t.grp && doneGrp.has(t.grp)) continue;
                     const ok = c => !picked.includes(c) && (!t.named || c.name === t.named) && (!t.kind || (t.kind === 'song' ? c.isSong : c.type.toLowerCase() === t.kind))
-                        && (!t.trait || (c.traits || []).includes(t.trait)) && (t.maxCost == null || c.cost <= t.maxCost);
+                        && (!t.trait || (c.traits || []).includes(t.trait)) && (!t.singer || c.singer != null) && (t.maxCost == null || c.cost <= t.maxCost);
                     const cands = top.filter(ok).sort((a, b) => worth(b) - worth(a)).slice(0, t.max);
                     picked.push(...cands);
                     if (t.grp && cands.length) doneGrp.add(t.grp);
@@ -536,6 +536,9 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     const pl = s.p[who]; const c = pl.deck.shift(); if (!c) break;
                     if (c.type === 'Character') { const placed = putIntoPlay(s, who, c, { exerted: true }); triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }
                     else pl.deck.push(c);
+                } else if (op.mode === 'namedToHand') {   // Charles Muntz : si le dessus est le personnage nommé → main + lore ; sinon il reste dessus
+                    const pl = s.p[who]; const c = pl.deck[0];
+                    if (c && c.type === 'Character' && c.name === op.named) { pl.hand.push(pl.deck.shift()); addLore(s, who, op.lore); }
                 } else if (op.mode === 'selfPlayTop') {   // Dash Parr : jouer la carte du dessus (coûts payés) ; sinon défausse (approximation : coût payé si possible)
                     const pl = s.p[who]; const c = pl.deck[0]; if (!c) break;
                     if (c.cost <= readyInk(pl)) {
