@@ -142,6 +142,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
 export function endTurn(s) {
     if (s.winner !== null) return;
     for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null, i);
+    for (const side of [s.active, opp(s.active)]) for (const i of s.p[side].play.slice()) triggerEffects(s, side, i.card, 'endTurnAny', null, i);   // Goliath - Clan Leader
     // Temporary Shift : en fin de tour, on retire tous les dégâts et seule la carte du dessus retourne en main
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     for (const i of s.p[s.active].play.slice()) if (i.banishEnd) banish(s, s.active, i);
@@ -496,6 +497,18 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const pl = s.p[who];
                 if (pl.discard.length >= op.n) { for (let k = 0; k < op.n; k++) pl.deck.push(pl.discard.shift()); }
                 else if (self) banish(s, who, self);
+                break;
+            }
+            case 'readyHere': {   // Darkwing Tower : redresse un personnage de ce lieu, qui ne pourra plus quêter
+                const t = self ? s.p[who].play.filter(i => isCharacter(i) && i.at === self.id && i.exerted).sort((a, b) => loreOf(b) - loreOf(a))[0] : null;
+                if (!t) { lastOk = false; break; }
+                t.exerted = false; const cur = t.tmp || (t.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true };
+                break;
+            }
+            case 'handTo': {   // Goliath - Clan Leader : le joueur dont c'est le tour ajuste sa main à N cartes
+                const pl = s.p[s.active]; const score = c => c.cost + c.lore + (c.inkable ? 0 : 3);
+                while (pl.hand.length > op.n) { const w = pl.hand.reduce((a, b) => (score(b) < score(a) ? b : a)); pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); }
+                if (pl.hand.length < op.n) draw(s, s.active, op.n - pl.hand.length);
                 break;
             }
             case 'banChallenges': s.noChal = who; break;

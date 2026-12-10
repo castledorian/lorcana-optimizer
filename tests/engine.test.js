@@ -3342,3 +3342,33 @@ test('lot 178 : Pocahontas - Peacekeeper interdit les défis', () => {
     applyAction(s, legalActions(s).find(a => a.t === 'shift'));
     assert.equal(legalActions(s).some(a => a.t === 'challenge'), false);
 });
+
+test('lot 179 : Darkwing Tower - Icy Headquarters', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const dt = toEngineCard(en.cards.find(x => x.fullName === 'Darkwing Tower - Icy Headquarters'));
+    assert.equal(dt.complete, true);
+    const s = game(); ink(s, 0, 5);
+    const loc = put(s, 0, dt);
+    const ami = put(s, 0, C('Ami')); ami.at = loc.id; ami.exerted = true;
+    const mechant = put(s, 1, C('Méchant')); mechant.card.traits = ['villain'];
+    s.p[0].hand = [toEngineCard({ fullName: 'Zap', name: 'Zap', type: 'Action', cost: 1, fullText: 'Banish chosen opposing character.' })];
+    applyAction(s, legalActions(s).find(a => a.t === 'play'));
+    assert.equal(s.p[1].play.length, 0);
+    assert.equal(ami.exerted, false);
+    assert.equal(cant(ami, 'quest'), true);
+});
+
+test('lot 179 : Goliath - Clan Leader ajuste la main à 2 cartes', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const g = toEngineCard(en.cards.find(x => x.fullName === 'Goliath - Clan Leader'));
+    assert.equal(g.complete, true);
+    const s = game(); put(s, 1, g);   // chez l'adversaire : s'applique aussi à mon tour
+    s.p[0].hand = [C('a'), C('b'), C('c'), C('d')];
+    endTurn(s);
+    assert.equal(s.p[0].hand.length, 2);
+    // main trop petite : on pioche jusqu'à 2
+    const s2 = game(); put(s2, 1, g);
+    s2.p[0].deck = [C('d1'), C('d2'), C('d3')]; s2.p[0].hand = [C('a')];
+    endTurn(s2);
+    assert.equal(s2.p[0].hand.length, 2);
+});
