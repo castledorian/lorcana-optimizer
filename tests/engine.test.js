@@ -1319,3 +1319,10 @@ test('lot 44 : paiement facultatif sur événement (payé si l\'encre est prête
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(s.p[0].deck.length, d0 - 1);
 });
+
+test('lot 45 : « While X, whenever … » et « she challenges »', () => {
+    const a = C('Mickey', { fullText: 'While this character is exerted, whenever one of your other characters quests, chosen opposing character gets -2 ¤ until the start of your next turn.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const b = C('Shenzi', { fullText: 'While this character is at a location, whenever she challenges another character, you may draw a card.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+});
