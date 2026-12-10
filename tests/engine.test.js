@@ -2503,3 +2503,17 @@ test('lot 127 : Merlin - Envisioning the Future', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.ok(s.p[0].deck.includes(merlin)); assert.ok(!s.p[0].discard.includes(merlin));
 });
+
+test('lot 128 : Belle - Always Reading, Merida - Wisp Conjurer', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Belle - Always Reading', 'Merida - Wisp Conjurer']) assert.equal(get(n).complete, true, n);
+    // Belle : le Shift sur elle coûte 1 de moins (3 → 2)
+    const s = game(); ink(s, 0, 2);
+    const belle = put(s, 0, get('Belle - Always Reading')); belle.dry = true;
+    s.p[0].hand = [C('Belle', { cost: 5, fullText: 'Shift 3 ⬡' })];
+    const sh = legalActions(s).find(x => x.t === 'shift' && x.on === belle.id);
+    assert.ok(sh, 'shift à 2 encre grâce à la réduction');
+    applyAction(s, sh);
+    assert.equal(readyInk(s.p[0]), 0);
+});
