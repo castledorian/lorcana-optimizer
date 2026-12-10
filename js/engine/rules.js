@@ -761,6 +761,7 @@ function fireEvent(s, who, name, subject = null, subjSide = who) {
             const f = e.filter || {};
             if (f.other && subject === src) continue;
             if (f.self && subject !== src) continue;
+            if (f.here && !(subject && subject.at === src.id)) continue;
             if (f.side === 'opp' && subjSide === who) continue;
             if (f.trait && !(subject?.card.traits || []).includes(f.trait)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;

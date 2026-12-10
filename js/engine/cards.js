@@ -293,7 +293,9 @@ function parseEvent(s) {
     if (/^an item is banished$/i.test(phrase)) return { trigger: 'itemBanished', filter: {}, once, myTurn, oppTurn, body };
     if (/^a card is put into your inkwell$/i.test(phrase)) return { trigger: 'inked', filter: {}, once, myTurn, oppTurn, body };
     if (/^you remove (?:1 or more )?damage from one of your characters$/i.test(phrase)) return { trigger: 'healed', filter: {}, once, myTurn, oppTurn, body };
-    if (/^a character moves here$/i.test(phrase)) return { trigger: 'moveHere', filter: {}, once, myTurn, oppTurn, body };
+    if (/^a character here challenges another character$/i.test(phrase)) return { trigger: 'allyChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
+    if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
+    if (/^a character moves here$|^you move a character here$/i.test(phrase)) return { trigger: 'moveHere', filter: {}, once, myTurn, oppTurn, body };
     if (/^this character moves to a location$/i.test(phrase)) return { trigger: 'selfMoved', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under this character$/i.test(phrase)) return { trigger: 'putUnder', filter: { self: true }, once, myTurn, oppTurn, body };
     if (/^you put a card under one of your characters or locations$/i.test(phrase)) return { trigger: 'putUnder', filter: {}, once, myTurn, oppTurn, body };
