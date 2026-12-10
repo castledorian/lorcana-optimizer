@@ -368,6 +368,7 @@ function parseEvent(s) {
     }
     if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
     let ev;
+    if ((ev = phrase.match(/^you play a character with cost (\d+) or less$/i))) return { trigger: 'cardPlayed', filter: { other: false, trait: null, kind: 'character', maxCost: +ev[1] }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^another (?:(\w+) )?character is banished( in a challenge)?$/i))) return { trigger: 'charBanished', filter: { side: 'any', other: true, trait: ev[1] ? ev[1].toLowerCase() : null, ...(ev[2] ? { inChallenge: true } : {}) }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an opposing (?:(\w+) )?character is banished$/i))) return { trigger: 'charBanished', filter: { side: 'opp', trait: ev[1] && !/^(a|an)$/i.test(ev[1]) ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
     if ((ev = phrase.match(/^an? (?:(\w+) )?character is banished$/i)) && !/^(opposing|another)$/i.test(ev[1] || '')) return { trigger: 'charBanished', filter: { side: 'any', trait: ev[1] ? ev[1].toLowerCase() : null }, once, myTurn, oppTurn, body };
@@ -800,6 +801,7 @@ function parseOps(body) {
         else if (/^the challenging player chooses and discards a card$/i.test(p)) ops.push({ op: 'oppDiscard', n: 1 });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore unless their player pays (\d+)(?: ⬡)?$/i))) ops.push({ op: 'loreUnlessPay', n: +m[1], cost: +m[2] });
         else if ((m = p.match(/^the other character gets? \+(\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffMoved', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
+        else if ((m = p.match(/^exert them to (.+)$/i)) && parseOps(m[1])) ops.push({ op: 'exertSubj' }, ...parseOps(m[1]));
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }

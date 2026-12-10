@@ -1942,3 +1942,16 @@ test('lot 90 : Tuk Tuk / Roxanne (le second personnage déplacé gagne un bonus)
     applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
     assert.equal(strengthOf(o), 3);
 });
+
+test('lot 91 : Stitch – Rock Star (épuiser le personnage joué pour piocher)', () => {
+    const st = C('Stitch', { fullText: 'Whenever you play a character with cost 2 or less, you may exert them to draw a card.' });
+    assert.equal(st.complete, true, JSON.stringify(st.unparsed));
+    const s = game(); ink(s, 0, 5); put(s, 0, st);
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    s.p[0].hand = [C('Petit', { cost: 1 }), C('Gros', { cost: 4 })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 1));
+    assert.equal(s.p[0].hand.length, 1);
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(s.p[0].hand.length, 1);
+    assert.ok(s.p[0].play.find(i => i.card.name === 'Petit').exerted);
+});
