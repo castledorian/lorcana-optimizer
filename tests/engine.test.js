@@ -3169,3 +3169,20 @@ test('lot 171 : Raksha - Fearless Mother', () => {
     r.at = null;
     assert.equal(legalActions(s).some(a => a.t === 'move' && a.id === r.id), false);
 });
+
+test('lot 172 : Hand-in-the-Box - Sid\'s Toy', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const hb = toEngineCard(en.cards.find(x => x.fullName === 'Hand-in-the-Box - Sid\'s Toy'));
+    assert.equal(hb.complete, true);
+    const s = game(); ink(s, 0, 0);
+    s.p[0].hand = [hb];
+    assert.equal(legalActions(s).some(a => a.t === 'play'), false);
+    const toy = C('Jouet'); toy.traits = ['toy'];
+    s.p[0].discard = [toy];
+    const alt = legalActions(s).find(a => a.t === 'play' && a.alt);
+    assert.ok(alt, 'jouable gratuitement en renvoyant un Toy sous le paquet');
+    applyAction(s, alt);
+    assert.equal(s.p[0].play.length, 1);
+    assert.equal(s.p[0].discard.length, 0);
+    assert.equal(s.p[0].deck[s.p[0].deck.length - 1], toy);
+});

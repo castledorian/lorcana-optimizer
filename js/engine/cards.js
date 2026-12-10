@@ -196,6 +196,7 @@ export function parseEffects(card) {
             const cond = parseCond(m[1]);
             if (cond) { (keywords.discountIfs ||= []).push({ cond, n: m[2] ? +m[2] : 99 }); continue; }
         }
+        if ((m = s.match(/^You may put (?:a|an) (\w+) character card from your discard on the bottom of your deck to play this character for free$/i))) { keywords.altPlay = { trait: m[1].toLowerCase(), n: 1 }; continue; }
         if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
         if ((m = s.match(/^Your (?:(exerted) |(\w+) )?characters can move here for free$/i))) { keywords.freeMove = { exerted: !!m[1], trait: m[2] ? m[2].toLowerCase() : null }; continue; }
         if ((m = s.match(/^While this character has no damage, (?:he|she|it|they) gets? \+(\d+) ¤$/i))) { keywords.strengthIfUndamaged = +m[1]; continue; }
@@ -1128,6 +1129,7 @@ export function toEngineCard(raw) {
         oppSingerDamaged: !!keywords.oppSingerDamaged,
         shiftDisc: keywords.shiftDisc || 0,
         moveDiscOnce: keywords.moveDiscOnce || 0,
+        altPlay: keywords.altPlay || null,
         noEvasiveGain: !!keywords.noEvasiveGain,
         anyShiftOnto: !!keywords.anyShiftOnto,
         altNames: keywords.altNames || null,
