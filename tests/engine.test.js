@@ -2347,3 +2347,20 @@ test('lot 118 : Right Behind You, Shed Your Weary Load, Colors of the Wind, One 
     applyAction(s3, legalActions(s3).find(x => x.t === 'play'));
     assert.equal(s3.p[0].hand.length, 2);
 });
+
+test('lot 119 : Maximus (défausse ce tour), Darkwing (« à la place »), Get to Safety!', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Maximus - Relentless Stallion', "Darkwing's Gas Device", "Darkwing's Chair Set", 'Get to Safety!']) assert.equal(get(n).complete, true, n);
+    // Maximus : Challenger +2 seulement si une carte a été défaussée ce tour
+    const s = game(); const mx = put(s, 0, get('Maximus - Relentless Stallion'));
+    refreshStatics(s); assert.equal(strengthOf(mx) + (mx.st?.challenger || 0), mx.card.strength);
+    s.p[0].discard.push(C('Dis')); refreshStatics(s);
+    assert.equal(mx.st.challenger, 2); assert.ok(mx.st.ccr);
+    // Get to Safety! : jouer un lieu depuis la défausse
+    const s2 = game(); ink(s2, 0, 10);
+    const loc = toEngineCard({ fullName: 'L', name: 'L', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1 });
+    s2.p[0].discard = [loc]; s2.p[0].hand = [get('Get to Safety!')];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[0].play.filter(i => i.card.type === 'Location').length, 1);
+});

@@ -919,7 +919,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (op.op === 'bottomTarget') { banish(s, side, t); const dd = s.p[side].discard; dd.splice(dd.length - t.stack.length, t.stack.length); s.p[side].deck.push(...t.stack); }
                 else if (op.op === 'exert') { if (op.needReady && t.exerted) { lastOk = false; lastTarget = null; break; } const was = t.exerted; t.exerted = true; if (!was) fireEvent(s, opp(side), 'oppExerted', t); }
                 else if (op.op === 'ready') t.exerted = false;
-                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - op.n); s.removed = had - t.damage; lastOk = had > t.damage; if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
+                else if (op.op === 'heal') { const had = t.damage; t.damage = Math.max(0, t.damage - (op.nIfNamed && t.card.name === op.nIfNamed.name ? op.nIfNamed.n : op.n)); s.removed = had - t.damage; lastOk = had > t.damage; if (had > t.damage) { s.p[who].healed = (s.p[who].healed || 0) + 1; if (s.p[who].play.includes(t)) fireEvent(s, who, 'healed', t); } }
                 else {
                     const slot = op.duration === 'next' ? 'ext' : 'tmp';
                     const cur = t[slot] || (slot === 'ext' ? { until: who } : {});
@@ -930,7 +930,8 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                         if (op.strengthFrom === 'selfWillpower' && self) cur.strength = (cur.strength || 0) + willpowerOf(self);
                         if (op.strengthFrom === 'willpower') cur.strength = (cur.strength || 0) + willpowerOf(t);
                         if (op.strengthPerSong) cur.strength = (cur.strength || 0) + op.strengthPerSong * s.p[who].discard.filter(c => c.isSong).length;
-                        if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
+                        if (op.strengthIfNamed && s.p[who].play.some(i => i.card.name === op.strengthIfNamed.name)) cur.strength = (cur.strength || 0) + op.strengthIfNamed.strength;
+                        else if (op.strength) cur.strength = (cur.strength || 0) + op.strength;
                         if (op.lore) cur.lore = (cur.lore || 0) + op.lore;
                         if (op.resist) cur.resist = (cur.resist || 0) + op.resist;
                         if (op.challenger) cur.challenger = (cur.challenger || 0) + op.challenger;
@@ -1083,6 +1084,7 @@ export function refreshStatics(s) {
                     if (st.cant) cur.cant = { ...(cur.cant || {}), ...st.cant };
                     if (st.singer) cur.singer = Math.max(cur.singer || 0, st.singer);
                     cur.challenger += st.challenger || 0;
+                    if (st.ccr) cur.ccr = st.ccr;
                     Object.assign(cur.kw, st.kw);
                 }
             }
