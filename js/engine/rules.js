@@ -95,6 +95,8 @@ function draw(s, who, n = 1) {
             return;
         }
         pl.hand.push(pl.deck.shift());
+        pl.drawnTurn = (pl.drawnTurn || 0) + 1;
+        if (pl.drawnTurn === 2 && s.active === who) fireEvent(s, opp(who), 'oppSecondDraw', null);   // Ink Amplifier
     }
 }
 
@@ -103,6 +105,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     const who = s.active;
     const pl = s.p[who];
     s.turn++;
+    pl.drawnTurn = 0;
     if (s.noChal === who) s.noChal = null;   // « jusqu'au début de votre prochain tour »
     pl.inked = false;
     pl.played = 0;
@@ -156,6 +159,9 @@ export function endTurn(s) {
 /* ------------------------------------------------------------------ */
 /* Aides                                                                */
 /* ------------------------------------------------------------------ */
+
+const pairName = pl => { const cnt = {}; for (const c of pl.hand) cnt[c.name] = (cnt[c.name] || 0) + 1; return Object.keys(cnt).filter(n => cnt[n] >= 2).sort((a, b) => cnt[b] - cnt[a])[0] || null; };
+const scost = (s, c) => (c.shiftZeroIfLeft && s.discLeft > 0 ? 0 : c.shift);   // Anna : Shift 0 si une carte a quitté une défausse ce tour
 
 function discountFor(pl, c) {
     const dc = pl.discount;
@@ -619,6 +625,42 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const sid of s.singers || []) { const g = findInst(s, who, sid); if (g && pl.play.includes(g)) { g.at = loc.id; } }
                 break;
             }
+            case 'moveTwoToLoc': {   // The Game's Afoot! : jusqu'à 2 personnages rejoignent le même lieu, qui gagne Resist +2
+                const pl = s.p[who];
+                const loc = pl.play.filter(isLocation).sort((a, b) => b.card.lore - a.card.lore)[0];
+                if (!loc) { lastOk = false; break; }
+                const chs = pl.play.filter(i => isCharacter(i) && i.at !== loc.id).sort((a, b) => strengthOf(b) - strengthOf(a)).slice(0, 2);
+                for (const ch of chs) { ch.at = loc.id; fireEvent(s, who, 'charMoved', ch); }
+                loc.ext = { ...(loc.ext || { until: who }), resist: ((loc.ext && loc.ext.resist) || 0) + 2 };
+                break;
+            }
+            case 'readyChosenNoQuest': {   // Jukebox
+                const t = s.p[who].play.filter(i => isCharacter(i) && i.exerted).sort((a, b) => loreOf(b) - loreOf(a))[0];
+                if (!t) { lastOk = false; break; }
+                t.exerted = false; const cur = t.tmp || (t.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true };
+                break;
+            }
+            case 'thisIsBusiness': {   // l'adversaire choisit : (a) défausse sa meilleure carte et gagne 2 gouttes, sinon (b) on pioche et on gagne 2 gouttes
+                const o = s.p[opp(who)];
+                const cheap = !o.hand.length || Math.max(...o.hand.map(c => c.cost)) <= 2;
+                if (cheap && o.hand.length) { const best = o.hand.reduce((a, b) => (b.cost + b.lore > a.cost + a.lore ? b : a)); o.hand.splice(o.hand.indexOf(best), 1); o.discard.push(best); }
+                if (cheap) { o.drops = (o.drops || 0) + 2; o.dropsGot = (o.dropsGot || 0) + 2; }
+                else { draw(s, who, 1); const pl = s.p[who]; pl.drops = (pl.drops || 0) + 2; pl.dropsGot = (pl.dropsGot || 0) + 2; }
+                break;
+            }
+            case 'questRecycle': {   // Anna : lore = ◊ du meilleur personnage de la défausse, qui part sous le paquet
+                const pl = s.p[who]; const c = pl.discard.filter(x => x.type === 'Character').sort((a, b) => b.lore - a.lore)[0];
+                if (!c || c.lore <= 0) { lastOk = false; break; }
+                pl.discard.splice(pl.discard.indexOf(c), 1); leftDiscard(s, who); pl.deck.push(c); addLore(s, who, c.lore);
+                break;
+            }
+            case 'minnieInk': {   // on récupère la carte la plus chère de l'encrier tant que l'encrier dépasse 7 cartes, puis tout est épuisé
+                const pl = s.p[who];
+                if (pl.inkwell.length > 7) { const best = pl.inkwell.reduce((a, b) => (b.card.cost + b.card.lore > a.card.cost + a.card.lore ? b : a)); pl.inkwell.splice(pl.inkwell.indexOf(best), 1); pl.hand.push(best.card); }
+                for (const i of pl.inkwell) i.ready = false;
+                break;
+            }
+            case 'discountPair': if (s.pairName) s.p[who].discount = { n: op.n, kind: null, kinds: null, traits: null, named: s.pairName }; break;
             case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
@@ -1411,6 +1453,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.noChallenge && pl.challenges > 0) return false;
     if (cond.oppLoreAtMost != null && s.p[opp(who)].lore > cond.oppLoreAtMost) return false;
     if (cond.oppReadyAtLeast != null && s.p[opp(who)].play.filter(i => isCharacter(i) && !i.exerted).length < cond.oppReadyAtLeast) return false;
+    if (cond.songNameInDiscard) { const last = (pl.songCards || []).slice(-1)[0]; if (!last || !pl.discard.some(c => c !== last && c.name === last.name)) return false; }
     if (cond.exertedHere && !(inst && s.p.some(q => q.play.some(i => isCharacter(i) && i.at === inst.id && i.exerted)))) return false;
     if (cond.charHere && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id))) return false;
     if (cond.oneHere && !(inst && pl.play.filter(i => isCharacter(i) && i.at === inst.id).length === 1)) return false;
@@ -1713,7 +1756,7 @@ export function legalActions(s) {
             for (const base of pl.play) if (isCharacter(base) && (base.card.name === n1 || base.card.name === n2)) actions.push({ t: 'shift', h, on: base.id, alt: true });   // Maleficent & Diablo
         }
         // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
-        if (c.type === 'Character' && c.shift != null && c.shift - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) - (pl.shiftNext || 0) <= ink) {
+        if (c.type === 'Character' && c.shift != null && scost(s, c) - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) - (pl.shiftNext || 0) <= ink) {
             const seenBase = new Set();
             const keyOf = base => `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`;
             if (c.shiftKind) {
@@ -1725,7 +1768,7 @@ export function legalActions(s) {
             } else {
                 for (const base of pl.play) {
                     if (!isCharacter(base) || (c.shiftTrait ? !hasTrI(base, c.shiftTrait) : base.card.name !== c.name && !base.card.anyShiftOnto && !(base.card.altNames || []).includes(c.name))) continue;
-                    if (c.shift - (base.card.shiftDisc || 0) - (pl.shiftNext || 0) > ink) continue;
+                    if (scost(s, c) - (base.card.shiftDisc || 0) - (pl.shiftNext || 0) > ink) continue;
                     const key = keyOf(base);
                     if (seenBase.has(key)) continue;
                     seenBase.add(key);
@@ -1774,6 +1817,7 @@ export function legalActions(s) {
             if (ab.discard && !pl.hand.length) return;
             if (ab.sacrifice && !pl.play.some(i => isCharacter(i) && i !== inst)) return;
             if (ab.sacItem && !pl.play.some(i => i.card.type === 'Item' && i !== inst)) return;
+            if (ab.revealPair && !pairName(pl)) return;
             const op = ab.ops.find(o => o.target && typeof o.target === 'object');
             if (!op) { actions.push({ t: 'activate', id: inst.id, k, target: null }); return; }
             const seenT = new Set();
@@ -1886,7 +1930,7 @@ export function applyAction(s, a) {
             pl.played++;
             const base = findInst(s, who, a.on);
             if (a.alt) { for (let k = 0; k < c.altShift.n; k++) { const j = pl.discard.findIndex(d => d.type === 'Character'); if (j >= 0) pl.deck.push(pl.discard.splice(j, 1)[0]); } }
-            else { payInk(pl, Math.max(0, c.shift - (base?.card.shiftDisc || 0) - (pl.shiftNext || 0))); pl.shiftNext = 0; }
+            else { payInk(pl, Math.max(0, scost(s, c) - (base?.card.shiftDisc || 0) - (pl.shiftNext || 0))); pl.shiftNext = 0; }
             if (base) {
                 const base2 = a.on2 != null ? findInst(s, who, a.on2) : null;
                 if (base2) { pl.play.splice(pl.play.indexOf(base2), 1); base.stack.unshift(...base2.stack); }   // Duo / Combo : les deux passent dessous
@@ -1955,6 +1999,7 @@ export function applyAction(s, a) {
             payInk(pl, ab.cost);
             if (ab.discard && pl.hand.length) { const w = pl.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); discardTrig(s, who, w); }
             if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) { s.sacCost = v.card.cost; banish(s, who, v); } }
+            if (ab.revealPair) s.pairName = pairName(pl);
             if (ab.sacItem) { const v = pl.play.filter(i => i.card.type === 'Item' && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
             if (ab.selfDamage) damage(s, who, inst, ab.selfDamage, true);
             if (ab.banishSelf) banish(s, who, inst);
