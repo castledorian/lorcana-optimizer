@@ -739,6 +739,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^move a character of yours to a location for free\.? then, draw cards equal to that location's ◊\.?$/i.test(body)) return [{ op: 'moveOwnToLoc', draw: true }];
     if (/^put this card from your discard on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'selfToBottom' }];
     if (/^(?:you may )?look at the top card of your deck\.? put that card on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'noop' }];   // choix top/bottom : la carte reste dessus (approximation)
     if (/^(?:you may )?draw a card from the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'drawBottom' }];
@@ -874,7 +875,7 @@ function parseOps(body) {
         else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
         else if ((m = p.match(/^gain lore equal to (?:her|his|its|this character's) ¤(?:, to a maximum of (\d+) lore)?$/i))) ops.push({ op: 'loreSelfStrength', max: m[1] ? +m[1] : 99 });
         else if ((m = p.match(/^put (\d+) damage counters? on (chosen .+)$/i)) && parseTarget(m[2])) ops.push({ op: 'damage', n: +m[1], target: parseTarget(m[2]) });
-        else if (/^move (?:him|her|it|this character) to (?:a|one of your) locations? for free$/i.test(p)) ops.push({ op: 'moveSelf' });
+        else if ((m = p.match(/^move (?:him|her|it|this character) to (?:a|one of your) (?:(Hyperia City) )?locations? for free$/i))) ops.push({ op: 'moveSelf', ...(m[1] ? { namePrefix: m[1] } : {}) });
         else if ((m = p.match(/^play (?:a|an) (character|item|location|card|action|song)(?: card)?(?: with cost (\d+)(?: or less)?)?(?: from your (hand|discard))? for free(, then put (?:it|that action card) on the bottom of your deck instead of into your discard)?$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand', thenBottom: !!m[4] });
         else if ((m = p.match(/^deal (\d+) damage to each opposing damaged character$/i))) ops.push({ op: 'damageAll', n: +m[1], damagedOnly: true });
         else if (/^discard your hand$/i.test(p)) ops.push({ op: 'discardHand' });
