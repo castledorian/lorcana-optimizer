@@ -422,6 +422,7 @@ function parseEvent(s) {
     if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
     if (/^one of your characters or locations with a card under them is challenged$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { hasUnder: true }, once, myTurn, oppTurn, body };
     if (/^another character of yours enters play exerted$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: true, trait: null, kind: 'character', exerted: true }, once, myTurn, oppTurn, body };
+    if (/^you put 1 or more cards into your discard from your deck$/i.test(phrase)) return { trigger: 'milled', filter: {}, once, myTurn, oppTurn, body };
     if (/^a card leaves your discard$/i.test(phrase)) return { trigger: 'discardLeft', filter: {}, once, myTurn, oppTurn, body };
     if (/^an opposing character becomes exerted$/i.test(phrase)) return { trigger: 'oppExerted', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is challenged while here$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { here: true }, once, myTurn, oppTurn, body };

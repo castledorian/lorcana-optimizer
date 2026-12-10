@@ -514,7 +514,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (c.type === 'Action') { if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); } fireEvent(s, who, 'actionPlayed', null); triggerEffects(s, who, c, 'play', null); pl.discard.push(c); }
                     else { const placed = putIntoPlay(s, who, c, {}); triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed); }
                 }
-                if (op.rest === 'discard') pl.discard.push(...top);
+                if (op.rest === 'discard') { pl.discard.push(...top); if (top.length) fireEvent(s, who, 'milled', null); }
                 else if (op.rest === 'inkwell') { for (const c of top) pl.inkwell.push({ card: c, ready: false }); }
                 else pl.deck.push(...top);
                 break;
@@ -670,6 +670,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'millDamageItems': {   // Quackerjack : met N cartes en défausse ; 1 dégât par objet milled sur le personnage adverse le plus fort
                 const pl = s.p[who]; let items = 0;
                 for (let k = 0; k < op.n && pl.deck.length; k++) { const c = pl.deck.shift(); if (c.type === 'Item') items++; pl.discard.push(c); }
+                if (pl.discard.length) fireEvent(s, who, 'milled', null);
                 const t = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
                 if (items && t) damage(s, opp(who), t, items * op.dmg);
                 break;
@@ -1021,7 +1022,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (self && locs.length) { self.at = locs[0].id; fireEvent(s, who, 'charMoved', self); } else lastOk = false;
                 break;
             }
-            case 'mill': { const pl = s.p[who]; for (let k = 0; k < op.n && pl.deck.length; k++) pl.discard.push(pl.deck.shift()); break; }
+            case 'mill': { const pl = s.p[who]; let n = 0; for (let k = 0; k < op.n && pl.deck.length; k++) { pl.discard.push(pl.deck.shift()); n++; } if (n) fireEvent(s, who, 'milled', null); break; }
             case 'banishChallenger': { const a = s.challengeAttacker; if (a) { const side = s.p[0].play.includes(a) ? 0 : s.p[1].play.includes(a) ? 1 : -1; if (side >= 0) banish(s, side, a); } break; }
             case 'oppDiscardBottom': {
                 // « chosen player » : on cible la défausse adverse (empêche ses récupérations), la meilleure carte d'abord

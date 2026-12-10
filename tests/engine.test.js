@@ -2994,3 +2994,17 @@ test('lot 160 : Kristoff - Icy Explorer, The Horned King - Triumphant Ghoul (car
     refreshStatics(s);
     assert.equal(loreOf(hk), base + 2);       // Horned King : +2 ◊ après qu'une carte a quitté la défausse
 });
+
+test('lot 161 : Mamá Coco - Visiting the Park (cartes mises en défausse depuis le deck)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const coco = toEngineCard(en.cards.find(x => x.fullName === 'Mamá Coco - Visiting the Park'));
+    assert.equal(coco.complete, true);
+    const s = game(); ink(s, 0, 10);
+    const c = put(s, 0, coco);
+    const base = loreOf(c);
+    s.p[0].deck = [C('a'), C('b'), C('c')];
+    s.p[0].hand = [toEngineCard({ fullName: 'Fouille', name: 'Fouille', type: 'Action', cost: 0, fullText: 'Look at the top 2 cards of your deck. You may reveal a character card and put it into your hand. Put the rest into your discard.' })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    refreshStatics(s);
+    assert.equal(loreOf(c), base + 1);
+});
