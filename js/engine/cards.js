@@ -832,6 +832,7 @@ function parseOps(body) {
             ops.push({ op: 'ifDone', ops: inner });
             continue;
         }
+        if ((m = p.match(/^(?:for the rest of this turn, )?whenever one of your characters challenges another character(?: this turn)?, (?:you may )?(.+)$/i)) && parseOps(m[1])) { ops.push({ op: 'plFx', trigger: 'allyChallenge', ops: parseOps(m[1]) }); continue; }
         if ((m = p.match(/^for the rest of this turn, whenever one of your characters quests, (?:you may )?(.+)$/i)) && parseOps(m[1])) { ops.push({ op: 'plFx', trigger: 'allyQuest', ops: parseOps(m[1]) }); continue; }
         if ((m = p.match(/^your (\w+) characters gain [“"]whenever this character challenges another character, (.+?)[”"] this turn$/i)) && parseOps(m[2])) { ops.push({ op: 'grantFxAll', trait: m[1].toLowerCase(), trigger: 'challenge', ops: parseOps(m[2]) }); continue; }
         if ((m = p.match(/^(chosen character) gets (\+\d+) ¤ and gains [“"]whenever this character challenges another character, (.+?)[”"] this turn$/i)) && parseOps(m[3])) { const pre = parseOps(`${m[1]} gets ${m[2]} ¤ this turn`); if (pre) { ops.push(...pre, { op: 'tmpFx', trigger: 'challenge', once: false, ops: parseOps(m[3]) }); continue; } }
