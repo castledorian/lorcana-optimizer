@@ -620,6 +620,19 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 pl.hand.splice(pl.hand.indexOf(c), 1); pl.inkwell.push({ card: c, ready: true }); draw(s, who, 1);
                 break;
             }
+            case 'banishTotal': {   // Leviathan : bannit des personnages adverses (les plus forts d'abord) dont la force totale ≤ max
+                let left = op.max;
+                for (const t of s.p[opp(who)].play.filter(i => isCharacter(i) && !kw(i, 'ward') && !kw(i, 'vanish')).sort((a, b) => strengthOf(b) - strengthOf(a))) {
+                    if (strengthOf(t) <= left) { left -= strengthOf(t); banish(s, opp(who), t); }
+                }
+                break;
+            }
+            case 'locBottomLore': {   // Goldie O'Gilt : un lieu de la défausse adverse va au fond de son deck → +1 lore
+                const o = s.p[opp(who)]; const k = o.discard.findIndex(c => c.type === 'Location');
+                if (k < 0) { lastOk = false; break; }
+                o.deck.push(o.discard.splice(k, 1)[0]); addLore(s, who, 1);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);
