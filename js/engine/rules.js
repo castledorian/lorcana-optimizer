@@ -661,6 +661,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
             case 'underToHand': if (self && self.under) { s.p[who].hand.push(...(self.underCards || [])); self.underCards = []; self.under = 0; } break;
+            case 'drawPerInk': { const cs = new Set(); for (const c of s.p[who].play) if (c.card.type === 'Character') for (const k of (c.card.color || '').split('-')) if (k) cs.add(k); if (cs.size) draw(s, who, cs.size); break; }
             case 'drawPerUnder': if (self && self.under) draw(s, who, self.under); break;
             case 'readySelf': if (self) { self.exerted = false; if (op.noQuest) { const cur = self.tmp || (self.tmp = {}); cur.cant = { ...(cur.cant || {}), quest: true }; } } break;
             case 'selfToInk': {

@@ -842,6 +842,7 @@ function parseOps(body) {
         else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && true) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
         else if (/^put all cards from under (?:her|him|it|this character) into your hand$/i.test(p)) ops.push({ op: 'underToHand' });
         else if (/^draw a card for each card under (?:him|her|them|it)$/i.test(p)) ops.push({ op: 'drawPerUnder' });
+        else if (/^(?:chosen player|you) draws? a card for each different ink type of characters you have in play$/i.test(p)) ops.push({ op: 'drawPerInk' });
         else if ((m = p.match(/^put the top card of your deck (?:facedown )?under (one of your characters or locations with Boost|him|her|it|this character|them)(?: facedown)?$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]), subj: /them/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });
         else if ((m = p.match(/^(?:each|all) opposing characters? gets? ([+-]\d+) ¤( this turn| until the start of your next turn)$/i)) || (m = p.match(/^all opposing characters get ([+-]\d+) ¤( this turn| until the start of your next turn)$/i))) ops.push({ op: 'buffAll', side: 'opp', strength: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });

@@ -2154,3 +2154,17 @@ test('lot 107 : « whenever this character exerts » (Maleficent & Diablo)', () 
     applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === i.id));
     assert.equal(s.p[0].hand.length, 1);
 });
+
+test('lot 108 : pioche selon les types d’encre différents (With a Few Good Friends)', () => {
+    const a = C('Fr', { type: 'Action', fullText: 'Chosen player draws a card for each different ink type of characters you have in play.' });
+    assert.equal(a.complete, true, JSON.stringify(a.unparsed));
+    const s = game();
+    put(s, 0, C('A', { color: 'Amber' })); put(s, 0, C('A2', { color: 'Amber' })); put(s, 0, C('R', { color: 'Ruby' }));
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    s.p[0].hand = [];
+    const before = s.p[0].deck.length;
+    s.p[0].hand.push(a); ink(s, 0, 10);
+    const act = legalActions(s).find(x => x.t === 'play');
+    assert.ok(act); applyAction(s, act);
+    assert.equal(before - s.p[0].deck.length, 2);
+});
