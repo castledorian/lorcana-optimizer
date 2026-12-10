@@ -2909,3 +2909,16 @@ test('lot 155 : Yama - Notorious Criminal', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === y.id));
     assert.equal(s.p[0].drops, 1);
 });
+
+test('lot 156 : Woody - Helping a Friend, Buzz Lightyear - Providing Cover (les deux options avec un autre Toy)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Woody - Helping a Friend', 'Buzz Lightyear - Providing Cover']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 10);
+    const toy = put(s, 0, C('Jouet')); toy.card.traits = ['toy'];
+    const recup = C('Récup', { cost: 1 }), libre = C('Libre', { cost: 1 });
+    s.p[0].discard = [recup]; s.p[0].hand = [get('Woody - Helping a Friend'), libre];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && s.p[0].hand[x.h].name.startsWith('Woody')));
+    assert.ok(s.p[0].hand.includes(recup));           // option 1 : récupération
+    assert.ok(s.p[0].play.some(i => i.card === libre) || s.p[0].play.some(i => i.card === recup)); // option 2 : un personnage joué gratuitement
+});

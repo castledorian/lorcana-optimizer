@@ -448,6 +448,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                     if (o.target && typeof o.target === 'object') return v + (autoTarget(s, who, o) ? (['damage', 'banish', 'bounce', 'inkTarget', 'exert'].includes(o.op) ? 4 : 1.5) : -5);
                     return v + 1;
                 }, 0);
+                if (op.bothIf && condOk(s, who, op.bothIf, self?.card, null, self)) { for (const o of op.options) { const r2 = runOps(s, who, o, targetId, self, lastIn); if (r2) lastOk = true; } break; }
                 const best = op.options.slice().sort((a, b) => score(b) - score(a))[0];
                 const r = runOps(s, who, best, targetId, self, lastIn);
                 if (r) lastOk = true;
