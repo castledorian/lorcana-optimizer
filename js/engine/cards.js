@@ -315,13 +315,13 @@ function parseStatic(s) {
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
     else if ((m = rest.match(/^Your characters not named (.+?) can't ready at the start of your turn$/i))) { return { cond, scope: 'allNotNamed', notNamed: m[1], kw: {}, cant: { ready: true } }; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
-    else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
+    else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged|can't be dealt damage unless they're being challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
     else if ((m = rest.match(/^Your (other )?(exerted )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[3])) { rest = `${m[5]} ${m[6]}`; subject = 'trait'; var staticTrait = m[3].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[4] ? +m[4] : null; var staticExerted = !!m[2]; }
     else if (typeof sameLoc !== 'undefined' && (m = rest.match(/^characters (.*)$/i))) { rest = m[1]; subject = 'sameLoc'; }
     else if (here && (m = rest.match(/^(?:your )?(?:(\w+) )?characters (.*)$/i))) { rest = m[2]; subject = 'here'; if (m[1] && !/^your$/i.test(m[1])) var hereTrait = m[1].toLowerCase(); }
     else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
     else return null;
-    if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
+    if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest) && !/^can't be dealt damage unless /i.test(rest)) return null;
     if (/^can't be dealt damage$/i.test(rest) && !cond) return null;
     const out = { cond, scope: subject, kw: {} };
     if (typeof staticName !== 'undefined') out.named = staticName;
@@ -354,6 +354,7 @@ function parseStatic(s) {
         else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
         else if ((k = piece.match(/^gains? the (\w+) classification$/i))) { out.grantTraits = [...(out.grantTraits || []), k[1].toLowerCase()]; any = true; }
         else if (/^can't be dealt damage$/i.test(piece)) { out.noDamage = true; any = true; }
+        else if (/^can't be dealt damage unless (?:he|she|it|they)(?:'s|'re) being challenged$/i.test(piece)) { out.noDmgUnlessCh = true; any = true; }
         else if (/^can't be challenged$/i.test(piece)) { out.cant = { ...(out.cant || {}), challenged: true }; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
         else if ((k = piece.match(/^(?:gains? )?Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }

@@ -253,6 +253,7 @@ function banish(s, who, inst) {
 function damage(s, who, inst, n, reduced = false) {
     if (!reduced) n -= numKw(inst, 'resist');   // Resist réduit aussi les dégâts d'effets (sauf « can't be reduced by Resist »)
     if (n <= 0 || inst.st?.noDamage) return;
+    if (inst.st?.noDmgUnlessCh && !(s.inChallenge && s.challengeDefender === inst)) return;
     if (inst.card.shieldOpp && s.active !== who && inst.shieldTurn !== s.turn) { inst.shieldTurn = s.turn; return; }   // Lilo - Bundled Up
     inst.damage += n;
     s.dmgTurn = (s.dmgTurn || [false, false]).map((v, k) => v || k === who);
@@ -1131,6 +1132,7 @@ export function refreshStatics(s) {
                     cur.lore += (st.lore || 0) + (st.lorePerUnder || 0) * (src.under || 0) + per(st.lorePer);
                     cur.willpower += (st.willpower || 0) + (st.willpowerPerUnder || 0) * (src.under || 0);
                     if (st.noDamage) cur.noDamage = true;
+                    if (st.noDmgUnlessCh) cur.noDmgUnlessCh = true;
                     if (st.grantEffects) cur.effects = (cur.effects || []).concat(st.grantEffects);
                     if (st.grantAbilities) cur.abilities = (cur.abilities || []).concat(st.grantAbilities);
                     if (st.singBonus) cur.singBonus = (cur.singBonus || 0) + st.singBonus;

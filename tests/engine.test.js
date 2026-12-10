@@ -2517,3 +2517,20 @@ test('lot 128 : Belle - Always Reading, Merida - Wisp Conjurer', () => {
     applyAction(s, sh);
     assert.equal(readyInk(s.p[0]), 0);
 });
+
+test('lot 129 : Hercules - Mighty Leader', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const herc = toEngineCard(en.cards.find(x => x.fullName === 'Hercules - Mighty Leader'));
+    assert.equal(herc.complete, true);
+    const s = game(); ink(s, 0, 5);
+    const h = put(s, 1, herc); refreshStatics(s);
+    s.p[0].hand = [toEngineCard({ fullName: 'Hit', name: 'Hit', type: 'Action', cost: 0, fullText: 'Deal 2 damage to chosen character.' })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(h.damage, 0);   // aucun dégât hors défi
+    // en défi : subit les dégâts
+    const att = put(s, 0, C('Att', { strength: 2 })); att.dry = true; h.exerted = true;
+    const ch = legalActions(s).find(x => x.t === 'challenge' && x.id === att.id && x.target === h.id);
+    assert.ok(ch);
+    applyAction(s, ch);
+    assert.equal(h.damage, 2);
+});
