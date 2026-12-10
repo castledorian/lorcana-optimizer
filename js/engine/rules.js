@@ -702,6 +702,31 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 banish(s, who, self);
                 break;
             }
+            case 'drawAtLocLore': { const loc = self && self.at != null ? s.p[who].play.find(i => i.id === self.at) : null; if (loc) draw(s, who, loc.card.lore); break; }
+            case 'moveOtherToSelfLoc': {   // Goofy - Set for Adventure
+                const pl = s.p[who];
+                const ch = pl.play.filter(i => isCharacter(i) && i !== self && self && i.at !== self.at).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!ch || !self || self.at == null) { lastOk = false; break; }
+                ch.at = self.at; fireEvent(s, who, 'charMoved', ch);
+                break;
+            }
+            case 'moveToPlayedLoc': {   // Carl Fredricksen - On the Move : déplace ce personnage (et 1 autre) vers le lieu qui vient d'être joué
+                const loc = s.evSubject; const pl = s.p[who];
+                if (!loc || !self || !isLocation(loc)) { lastOk = false; break; }
+                const moved = [self];
+                const other = pl.play.filter(i => isCharacter(i) && i !== self && i.at !== loc.id).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (other && op.others) moved.push(other);
+                for (const m of moved) { m.at = loc.id; fireEvent(s, who, 'charMoved', m); }
+                break;
+            }
+            case 'moveFromHere': {   // Carl's House : un personnage présent ici part vers un autre de vos lieux
+                const pl = s.p[who];
+                const dest = pl.play.filter(i => isLocation(i) && i !== self).sort((a, b) => b.card.lore - a.card.lore)[0];
+                const ch = self && dest ? pl.play.filter(i => isCharacter(i) && i.at === self.id).sort((a, b) => strengthOf(b) - strengthOf(a))[0] : null;
+                if (!ch) { lastOk = false; break; }
+                ch.at = dest.id; fireEvent(s, who, 'charMoved', ch);
+                break;
+            }
             case 'search': {
                 const pl = s.p[who];
                 const top = pl.deck.splice(0, op.n);

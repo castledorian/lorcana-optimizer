@@ -2866,3 +2866,17 @@ test('lot 152 : Graveyard of Christmas Future, Bitterwood, Vine Entrance (évén
     applyAction(s, mv);
     assert.equal(loc.under, 1);
 });
+
+test('lot 153 : Goofy - Set for Adventure, Carl Fredricksen, Carl\'s House', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Goofy - Set for Adventure', 'Carl Fredricksen - On the Move', "Carl's House - Flying High"]) assert.equal(get(n).complete, true, n);
+    // Carl Fredricksen : jouer un lieu y déplace Carl et un autre personnage
+    const s = game(); ink(s, 0, 10);
+    const carl = put(s, 0, get('Carl Fredricksen - On the Move'));
+    const autre = put(s, 0, C('Autre'));
+    s.p[0].hand = [toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, willpower: 5, lore: 1, moveCost: 1 })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    const loc = s.p[0].play.find(i => i.card.type === 'Location');
+    assert.equal(carl.at, loc.id); assert.equal(autre.at, loc.id);
+});
