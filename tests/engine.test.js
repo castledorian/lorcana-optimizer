@@ -2570,3 +2570,17 @@ test('lot 132 : Powerline - Megastar (+1 ◊ par Singer) et « she gets » aprè
     refreshStatics(s);
     assert.equal(loreOf(p), base + 1);
 });
+
+test('lot 133 : Touch the Sky, Chief Bogo', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Touch the Sky', 'Chief Bogo - Police Commissioner']) assert.equal(get(n).complete, true, n);
+    const s = game(); ink(s, 0, 5);
+    const loc = put(s, 0, toEngineCard({ fullName: 'Lieu', name: 'Lieu', type: 'Location', cost: 2, willpower: 5, lore: 2, moveCost: 1 }));
+    const ch = put(s, 0, C('Perso'));
+    s.p[0].deck = Array.from({ length: 5 }, (_, k) => C('d' + k));
+    s.p[0].hand = [get('Touch the Sky')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(ch.at, loc.id);
+    assert.equal(s.p[0].hand.length, 2);   // pioche = ◊ du lieu
+});

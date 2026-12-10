@@ -834,8 +834,17 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'loreSelfStrength': if (self) addLore(s, who, Math.min(op.max, strengthOf(self))); break;
+            case 'moveOwnToLoc': {   // Touch the Sky : un personnage (le plus fort sans lieu) rejoint le meilleur lieu, pioche = ◊ du lieu
+                const pl = s.p[who];
+                const locs = pl.play.filter(isLocation).sort((a, b) => b.card.lore - a.card.lore);
+                const ch = pl.play.filter(i => isCharacter(i) && !i.at).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!locs.length || !ch) { lastOk = false; break; }
+                ch.at = locs[0].id;
+                if (op.draw) draw(s, who, locs[0].card.lore);
+                break;
+            }
             case 'moveSelf': {
-                const locs = s.p[who].play.filter(i => isLocation(i) && i.id !== self?.at).sort((a, b) => b.card.lore - a.card.lore);
+                const locs = s.p[who].play.filter(i => isLocation(i) && i.id !== self?.at && (!op.namePrefix || i.card.name.startsWith(op.namePrefix))).sort((a, b) => b.card.lore - a.card.lore);
                 if (self && locs.length) self.at = locs[0].id; else lastOk = false;
                 break;
             }
