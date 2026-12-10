@@ -2488,3 +2488,18 @@ test('lot 126 : Meilin Lee - Popular Red Panda, Pocahontas & Meeko', () => {
     assert.ok(!s.p[0].play.includes(cheap));   // renvoyé en main
     assert.ok(s.p[0].play.length >= 2);          // un personnage de coût 1 rejoué gratuitement
 });
+
+test('lot 127 : Merlin - Envisioning the Future', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const merlin = toEngineCard(en.cards.find(x => x.fullName === 'Merlin - Envisioning the Future'));
+    assert.equal(merlin.complete, true);
+    // arrivée : pioche la carte du dessous du deck
+    const s = game(); ink(s, 0, 10);
+    s.p[0].deck = [C('Haut'), C('Bas')]; s.p[0].hand = [merlin];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].hand[0].name, 'Bas');
+    // bannie : retourne au fond du deck
+    s.p[0].hand = [toEngineCard({ fullName: 'Zap', name: 'Zap', type: 'Action', cost: 0, fullText: 'Banish chosen character of yours.' })];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.ok(s.p[0].deck.includes(merlin)); assert.ok(!s.p[0].discard.includes(merlin));
+});

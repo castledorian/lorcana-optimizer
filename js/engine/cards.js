@@ -733,6 +733,9 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if (/^put this card from your discard on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'selfToBottom' }];
+    if (/^(?:you may )?look at the top card of your deck\.? put that card on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'noop' }];   // choix top/bottom : la carte reste dessus (approximation)
+    if (/^(?:you may )?draw a card from the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'drawBottom' }];
     if (/^(?:you may )?return chosen character of yours with cost 1 to your hand\.? if you do, you may play a character with cost 1 for free\.?$/i.test(body)) return [{ op: 'bounce', target: parseTarget('chosen character of yours with cost 1 or less') }, { op: 'ifDone', ops: [{ op: 'playFree', kind: 'character', maxCost: 1, from: 'hand', thenBottom: false }] }];
     if (/^(?:you may )?look at the top 3 cards of your deck\.? put one into your inkwell facedown and exerted, one on the top of your deck, and one on the bottom of your deck\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'top3ink' }];
     if (/^(?:you may )?look at the top 2 cards of your deck\.? put one on either the top or the bottom of your deck and the other into your inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'revealBoth', mode: 'top2ink' }];
