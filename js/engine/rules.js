@@ -150,7 +150,7 @@ export function endTurn(s) {
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     for (const i of s.p[s.active].play.slice()) if (i.banishEnd) banish(s, s.active, i);
     if (s.winner !== null) return;
-    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false; s.p[s.active].moveDiscUsed = null; s.p[s.active].discPlay = null;
+    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0; s.p[s.active].nextChar = false; s.p[s.active].moveDiscUsed = null; s.p[s.active].discPlay = null; s.p[s.active].underPlay = null;
     for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
     s.active = opp(s.active);
     startTurn(s, false);
@@ -278,6 +278,7 @@ function damage(s, who, inst, n, reduced = false) {
     if (!reduced) n -= numKw(inst, 'resist');   // Resist réduit aussi les dégâts d'effets (sauf « can't be reduced by Resist »)
     if (n <= 0 || inst.st?.noDamage) return;
     if (inst.st?.noDmgUnlessCh && !(s.inChallenge && s.challengeDefender === inst)) return;
+    if (inst.ext?.shieldOnce) { inst.ext = { ...inst.ext, shieldOnce: false }; return; }   // Rapunzel - Ready for Adventure
     if (inst.card.shieldOpp && s.active !== who && inst.shieldTurn !== s.turn) { inst.shieldTurn = s.turn; return; }   // Lilo - Bundled Up
     inst.damage += n;
     s.dmgTurn = (s.dmgTurn || [false, false]).map((v, k) => v || k === who);
@@ -661,6 +662,32 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'discountPair': if (s.pairName) s.p[who].discount = { n: op.n, kind: null, kinds: null, traits: null, named: s.pairName }; break;
+            case 'returnUnder': { if (self && self.underCards?.length) { s.p[who].hand.push(...self.underCards); self.underCards = []; self.under = 0; } else lastOk = false; break; }
+            case 'shieldOnceSubj': { const sub = s.evSubject; if (sub) sub.ext = { ...(sub.ext || { until: who }), shieldOnce: true }; break; }
+            case 'fairyGodmother': {
+                const t = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0];
+                if (!t) { lastOk = false; break; }
+                banish(s, opp(who), t);
+                const o = s.p[opp(who)]; const top = o.deck[0];
+                if (top) { if (top.type === 'Character' || top.type === 'Item') { o.deck.shift(); const placed = putIntoPlay(s, opp(who), top, {}); triggerEffects(s, opp(who), top, 'play', null, placed); fireEvent(s, opp(who), 'cardPlayed', placed); } else o.deck.push(o.deck.shift()); }
+                break;
+            }
+            case 'jackJack': {
+                const pl = s.p[who]; const c = pl.deck.shift(); if (!c) break;
+                pl.discard.push(c);
+                if (c.type === 'Character' && self) self.tmp = { ...(self.tmp || {}), strength: (self.tmp?.strength || 0) + 2 };
+                else if ((c.type === 'Action' || c.type === 'Item') && self) self.tmp = { ...(self.tmp || {}), lore: (self.tmp?.lore || 0) + 2 };
+                else if (c.type === 'Location') { const t = effectTargets(s, who).sort((a, b) => strengthOf(b) - strengthOf(a))[0]; if (t) banish(s, opp(who), t); }
+                break;
+            }
+            case 'putDiscardUnder': {   // The Black Cauldron
+                const pl = s.p[who]; const c = pl.discard.filter(x => x.type === 'Character').sort((a, b) => b.cost - a.cost)[0];
+                if (!c || !self) { lastOk = false; break; }
+                pl.discard.splice(pl.discard.indexOf(c), 1); leftDiscard(s, who);
+                self.underCards = (self.underCards || []).concat([c]); self.under = (self.under || 0) + 1;
+                break;
+            }
+            case 'playUnderTurn': if (self) s.p[who].underPlay = self.id; break;
             case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
@@ -1700,6 +1727,10 @@ export function legalActions(s) {
             actions.push({ t: 'playDisc', d });
         });
     }
+    if (pl.underPlay != null) {   // The Black Cauldron : personnages sous l'objet jouables ce tour
+        const holder = pl.play.find(i => i.id === pl.underPlay);
+        if (holder) (holder.underCards || []).forEach((c, k) => { if (c.type === 'Character' && costOf(s, who, c) <= ink) actions.push({ t: 'playUnder', id: holder.id, k }); });
+    }
     // Encrier : une carte encrable par tour
     if (!pl.inked) {
         const seen = new Set();
@@ -1913,6 +1944,15 @@ export function applyAction(s, a) {
             s.payNow = false;
             break;
         }
+        case 'playUnder': {
+            const holder = findInst(s, who, a.id); if (!holder) break;
+            const [c] = holder.underCards.splice(a.k, 1); holder.under = Math.max(0, (holder.under || 1) - 1);
+            pl.played++; payInk(pl, costOf(s, who, c));
+            const placed = putIntoPlay(s, who, c, {});
+            pl.maxCharCost = Math.max(pl.maxCharCost || 0, c.cost); pl.charsPlayed = (pl.charsPlayed || 0) + 1;
+            triggerEffects(s, who, c, 'play', null, placed); fireEvent(s, who, 'cardPlayed', placed);
+            break;
+        }
         case 'playDisc': {
             const [c] = pl.discard.splice(a.d, 1);
             leftDiscard(s, who);
@@ -1948,6 +1988,7 @@ export function applyAction(s, a) {
             addLore(s, who, loreOf(inst));
             if (kw(inst, 'support')) {
                 const mate = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => y.card.strength - x.card.strength)[0];
+                if (mate) fireEvent(s, who, 'chosenSupport', mate);
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
             pl.quests = (pl.quests || 0) + 1;
