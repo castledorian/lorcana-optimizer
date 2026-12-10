@@ -258,6 +258,8 @@ function parseStatic(s) {
     if ((m = s.match(/^((?:your )?(?:\w+ )?characters .+?) while here$/i))) { s = m[1]; here = true; }
     rest = s;
     if ((m = s.match(/^During your turn, if (.+?), ((?:this character|he|she|it) (?:gets?|gains?) .*)$/i)) && parseCond(m[1])) { cond = { myTurn: true, ...parseCond(m[1]) }; rest = m[2]; }
+    else if (/^This character can't ⟳ to sing songs$/i.test(s)) { return { cond: null, scope: 'self', kw: {}, cant: { sing: true } }; }
+    else if (/^Each turn, only one character can challenge$/i.test(s)) { return { cond: null, scope: 'anyTrait', traits: null, whenChallenged: true, kw: {}, cant: { challenge: true } }; }
     else if ((m = s.match(/^If you've played a song this turn, (this character gains \w+) this turn$/i))) { cond = { playedSong: true }; rest = m[1]; }
     else if ((m = s.match(/^(\w+)(?: and (\w+))? characters can't (quest)$/i)) && /^[A-Z]/.test(s)) { return { cond: null, scope: 'anyTrait', traits: [m[1].toLowerCase(), m[2] && m[2].toLowerCase()].filter(Boolean), kw: {}, cant: { quest: true } }; }
     else if ((m = s.match(/^During your turn, (.*)$/i))) { cond = { myTurn: true }; rest = m[1]; }

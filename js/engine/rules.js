@@ -893,11 +893,12 @@ export function refreshStatics(s) {
             if (!statics || !statics.length) continue;
             for (const st of statics) {
                 if (st.cond && !condOk(s, who, st.cond, src.card, null, src)) continue;
+                if (st.whenChallenged && !(s.p[s.active].challenges > 0)) continue;
                 const targets = st.scope === 'self' ? [src]
                     : st.scope === 'here' ? pl.play.filter(i => isCharacter(i) && i.at === src.id && (!st.trait || (i.card.traits || []).includes(st.trait)))
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'oppDamaged' ? s.p[opp(who)].play.filter(i => isCharacter(i) && i.damage > 0)
-                    : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && st.traits.some(tr => hasTr(i.card, tr)))
+                    : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTr(i.card, tr))))
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
@@ -993,7 +994,7 @@ function targetChoices(s, who, card, trigger) {
 /* ------------------------------------------------------------------ */
 
 function canSing(inst, song) {
-    return isCharacter(inst) && inst.dry && !inst.exerted && singVal(inst) >= song.cost;
+    return isCharacter(inst) && inst.dry && !inst.exerted && !cant(inst, 'sing') && singVal(inst) >= song.cost;
 }
 
 /** Cibles légales d'un défi pour `attacker` (règles Evasive, Bodyguard, personnages épuisés, lieux). */
