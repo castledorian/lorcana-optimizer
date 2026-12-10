@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toEngineCard, parseEffects } from '../js/engine/cards.js';
-import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf } from '../js/engine/rules.js';
+import { createGame, createRng, legalActions, applyAction, cloneState, strengthOf, loreOf, kw, refreshStatics } from '../js/engine/rules.js';
 import { planTurn, evaluate } from '../js/engine/ai.js';
 import { playMatch } from '../js/engine/match.js';
 
@@ -424,4 +424,51 @@ test('effets ciblés génériques : bonus de force, mot-clé, bannir un objet, r
     assert.equal(strengthOf(foe), 2);
     applyAction(s, { t: 'end' }); // mon prochain tour : il expire
     assert.equal(strengthOf(foe), 4);
+});
+
+test('statique conditionnel : « tant que vous avez N cartes en main, gagne Evasive / +N lore »', () => {
+    const tb = C('Clochette', { fullText: 'While you have 4 or more cards in your hand, this character gains Evasive.\nWhile you have 7 or more cards in your hand, this character gets +3 ◊.' });
+    assert.equal(tb.complete, true, JSON.stringify(tb.unparsed));
+    const s = game();
+    const inst = put(s, 0, tb);
+    s.p[0].hand = [C('a'), C('b'), C('c')];
+    refreshStatics(s);
+    assert.equal(kw(inst, 'evasive'), false);
+    s.p[0].hand.push(C('d'));
+    refreshStatics(s);
+    assert.equal(kw(inst, 'evasive'), true);
+    assert.equal(loreOf(inst), 1);
+    s.p[0].hand.push(C('e'), C('f'), C('g'));
+    refreshStatics(s);
+    assert.equal(loreOf(inst), 4);
+});
+
+test('Boost : une carte glissée sous le personnage active « tant qu\'il y a une carte dessous »', () => {
+    const b = C('Booste', { fullText: 'Boost 1 ⬡ (Once during your turn, you may pay 1 ⬡ to put the top card of your deck facedown under this character.)\nWhile there\'s a card under this character, he gets +2 ¤.' });
+    assert.equal(b.complete, true, JSON.stringify(b.unparsed));
+    assert.equal(b.boost, 1);
+    const s = game();
+    ink(s, 0, 2);
+    const inst = put(s, 0, b);
+    s.p[0].deck = [C('x'), C('y')];
+    const boost = legalActions(s).find(a => a.t === 'boost');
+    assert.ok(boost);
+    const before = strengthOf(inst);
+    applyAction(s, boost);
+    assert.equal(strengthOf(inst), before + 2);
+    assert.equal(legalActions(s).some(a => a.t === 'boost'), false, 'une seule fois par tour');
+});
+
+test('« vos autres personnages gagnent +N force tant que celui-ci est épuisé »', () => {
+    const g = C('Genie', { fullText: 'While this character is exerted, your other characters get +2 ¤.' });
+    assert.equal(g.complete, true, JSON.stringify(g.unparsed));
+    const s = game();
+    const a = put(s, 0, g);
+    const b = put(s, 0, C('B', { strength: 1 }));
+    refreshStatics(s);
+    assert.equal(strengthOf(b), 1);
+    a.exerted = true;
+    refreshStatics(s);
+    assert.equal(strengthOf(b), 3);
+    assert.equal(strengthOf(a), 2);
 });

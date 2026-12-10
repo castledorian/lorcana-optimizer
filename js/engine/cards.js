@@ -70,6 +70,7 @@ const KEYWORD_ONLY = /^(alert|evasive|rush|bodyguard|ward|reckless|vanish|suppor
 export function parseEffects(card) {
     const effects = [];
     const unparsed = [];
+    const statics = [];
     const keywords = { resist: 0, challenger: 0, singer: null, shift: null, universalShift: false };
 
     for (const raw of sentences(card.fullText)) {
@@ -84,7 +85,10 @@ export function parseEffects(card) {
         if ((m = s.match(/^Singer (\d+)$/i))) { keywords.singer = +m[1]; continue; }
         if ((m = s.match(/^Shift (\d+)$/i))) { keywords.shift = +m[1]; continue; }
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
-        if (/^Boost \d+/i.test(s)) { unparsed.push(raw); continue; }
+
+        if ((m = s.match(/^Boost (\d+)$/i))) { keywords.boost = +m[1]; continue; }
+        const st = parseStatic(s);
+        if (st) { statics.push(st); if (st.cond?.underAtLeast) keywords.usesUnder = true; continue; }
 
         // Capacités statiques simples
         if ((m = s.match(/^This (?:character|item|location) (?:may )?enters? play exerted$/i)) && /enters play exerted/i.test(s)) { keywords.entersExerted = true; continue; }
@@ -115,10 +119,40 @@ export function parseEffects(card) {
         body = body.replace(/^you may\s+/i, '');
 
         const ops = parseOps(body);
+        if (cond?.underAtLeast) keywords.usesUnder = true;
         if (ops) for (const trigger of triggers) effects.push(cond ? { trigger, cond, ops } : { trigger, ops });
         else unparsed.push(raw);
     }
-    return { effects, unparsed, keywords };
+    return { effects, unparsed, keywords, statics };
+}
+
+/** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
+function parseStatic(s) {
+    let m, cond = null, rest = s, scope = 'self';
+    if ((m = s.match(/^While (.+?), (.*)$/i))) {
+        cond = parseCond(m[1]);
+        if (!cond) return null;
+        rest = m[2];
+    }
+    let subject = 'self';
+    if ((m = rest.match(/^(?:This character|he|she|it|they) (.*)$/i))) rest = m[1];
+    else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
+    else if ((m = rest.match(/^Your characters (.*)$/i))) { rest = m[1]; subject = 'all'; }
+    else return null;
+    if (subject !== 'self' && !cond) return null;
+    if (!cond && subject === 'self' && !/^(?:gets?|gains?) /i.test(rest)) return null;
+    const out = { cond, scope: subject, kw: {} };
+    let any = false;
+    for (const piece of rest.split(/\s+and\s+/i)) {
+        let k;
+        if ((k = piece.match(/^(?:gets?|gains?)?\s*\+?(-?\d+) ¤$/i)) || (k = piece.match(/^gets? ([+-]\d+) ¤$/i))) { out.strength = (out.strength || 0) + +k[1]; any = true; }
+        else if ((k = piece.match(/^(?:gets?|gains?)?\s*([+-]\d+) ◊$/i))) { out.lore = (out.lore || 0) + +k[1]; any = true; }
+        else if ((k = piece.match(/^gains? (rush|evasive|bodyguard|ward|reckless|support|vanish|alert)$/i))) { out.kw[k[1].toLowerCase()] = true; any = true; }
+        else if ((k = piece.match(/^gains? Resist \+?(\d+)$/i))) { out.resist = +k[1]; any = true; }
+        else if ((k = piece.match(/^gains? Challenger \+?(\d+)$/i))) { out.challenger = +k[1]; any = true; }
+        else return null;
+    }
+    return any ? out : null;
 }
 
 /** Condition d'un effet → objet évalué par le moteur, ou null si elle n'est pas comprise. */
@@ -132,6 +166,10 @@ function parseCond(text) {
     if (/^you played another character this turn$/i.test(t)) return { playedAnother: true };
     if (/^an opponent has more cards in their hand than you$/i.test(t)) return { oppMoreCards: true };
     if ((m = t.match(/^you have (\d+) or more characters in play$/i))) return { charsAtLeast: +m[1] };
+    if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };
+    if (/^this character is exerted$/i.test(t)) return { selfExerted: true };
+    if ((m = t.match(/^you have (\d+) or more cards in your discard$/i))) return { discardAtLeast: +m[1] };
+    if ((m = t.match(/^you have a character with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert|singer) in play$/i))) return { charWithKw: m[1].toLowerCase() };
     return null;
 }
 
@@ -217,7 +255,7 @@ export function toEngineCard(raw) {
         moveCost: Number(raw.moveCost) || 0,
         isSong: type === 'Action' && (raw.subtypes || []).some(s => /^(song|chanson|lied|canzone)$/i.test(s))
     };
-    const { effects, unparsed, keywords } = parseEffects({ ...raw, type });
+    const { effects, unparsed, keywords, statics } = parseEffects({ ...raw, type });
     return {
         ...base,
         effects,
@@ -228,6 +266,9 @@ export function toEngineCard(raw) {
         reckless: !!keywords.reckless,
         vanish: !!keywords.vanish,
         alert: !!keywords.alert,
+        statics,
+        boost: keywords.boost || 0,
+        usesUnder: !!keywords.usesUnder,
         cantReadyHand: keywords.cantReadyHand || 0,
         firstTurnDiscount: keywords.firstTurnDiscount || 0,
         support: !!keywords.support,

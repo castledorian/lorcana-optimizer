@@ -103,7 +103,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     pl.turns++;
     pl.inkwell.forEach(i => { i.ready = true; });
     pl.play.forEach(i => {
-        i.dry = true; i.tmp = null;
+        i.dry = true; i.tmp = null; i.boosted = false;
         if (!(i.card.cantReadyHand && pl.hand.length >= i.card.cantReadyHand)) i.exerted = false;
     });
     // Lore des lieux
@@ -111,12 +111,13 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     // Pioche (le premier joueur saute celle de son premier tour)
     const skipDraw = isFirstTurnOfGame && who === s.first;
     if (!skipDraw) draw(s, who, 1);
-    for (const i of pl.play.slice()) triggerEffects(s, who, i.card, 'startTurn', null);
+    refreshStatics(s);
+    for (const i of pl.play.slice()) triggerEffects(s, who, i.card, 'startTurn', null, i);
 }
 
 export function endTurn(s) {
     if (s.winner !== null) return;
-    for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null);
+    for (const i of s.p[s.active].play.slice()) triggerEffects(s, s.active, i.card, 'endTurn', null, i);
     if (s.winner !== null) return;
     for (const side of s.p) side.play.forEach(i => { i.tmp = null; });
     s.active = opp(s.active);
@@ -145,7 +146,7 @@ function payInk(pl, n) {
 
 /** Mot-clé effectif : imprimé sur la carte ou donné par un effet (ce tour / jusqu'au prochain tour). */
 export function kw(inst, name) {
-    return inst.card[name] || inst.tmp?.kw?.[name] || inst.ext?.kw?.[name] || false;
+    return inst.card[name] || inst.tmp?.kw?.[name] || inst.ext?.kw?.[name] || inst.st?.kw?.[name] || false;
 }
 
 export const isCharacter = i => i.card.type === 'Character';
@@ -153,10 +154,10 @@ export const isLocation = i => i.card.type === 'Location';
 
 export function strengthOf(inst) {
     const bonus = inst.card.strengthIfUndamaged && inst.damage === 0 ? inst.card.strengthIfUndamaged : 0;
-    return Math.max(0, inst.card.strength + bonus + (inst.tmp?.strength || 0) + (inst.ext?.strength || 0));
+    return Math.max(0, inst.card.strength + bonus + (inst.tmp?.strength || 0) + (inst.ext?.strength || 0) + (inst.st?.strength || 0));
 }
 export function loreOf(inst) {
-    return Math.max(0, inst.card.lore + (inst.tmp?.lore || 0) + (inst.ext?.lore || 0));
+    return Math.max(0, inst.card.lore + (inst.tmp?.lore || 0) + (inst.ext?.lore || 0) + (inst.st?.lore || 0));
 }
 
 function findInst(s, who, id) {
@@ -319,21 +320,52 @@ function runOps(s, who, ops, targetId) {
     }
 }
 
-function condOk(s, who, cond, card, trigger) {
+function condOk(s, who, cond, card, trigger, inst = null) {
     const pl = s.p[who];
     if (cond.handAtLeast != null && pl.hand.length < cond.handAtLeast) return false;
     if (cond.handAtMost != null && pl.hand.length > cond.handAtMost) return false;
     if (cond.named && !pl.play.some(i => isCharacter(i) && i.card.name === cond.named && i.card !== card)) return false;
     if (cond.playedAnother && pl.played < (trigger === 'play' ? 2 : 1)) return false;
     if (cond.oppMoreCards && s.p[opp(who)].hand.length <= pl.hand.length) return false;
+    if (cond.underAtLeast) {
+        const self = inst || pl.play.find(i => i.card === card);
+        if (!self || !(self.under >= cond.underAtLeast)) return false;
+    }
+    if (cond.selfExerted && !(inst && inst.exerted)) return false;
+    if (cond.discardAtLeast != null && pl.discard.length < cond.discardAtLeast) return false;
+    if (cond.charWithKw && !pl.play.some(i => isCharacter(i) && (cond.charWithKw === 'singer' ? i.card.singer != null : kw(i, cond.charWithKw)))) return false;
     if (cond.charsAtLeast != null && pl.play.filter(isCharacter).length < cond.charsAtLeast) return false;
     return true;
 }
 
-function triggerEffects(s, who, card, trigger, targetId) {
+/** Recalcule les bonus des capacités statiques (« tant que… ») de tous les personnages en jeu. */
+export function refreshStatics(s) {
+    for (const side of s.p) for (const i of side.play) i.st = null;
+    for (let who = 0; who < 2; who++) {
+        const pl = s.p[who];
+        for (const src of pl.play) {
+            const statics = src.card.statics;
+            if (!statics || !statics.length) continue;
+            for (const st of statics) {
+                if (st.cond && !condOk(s, who, st.cond, src.card, null, src)) continue;
+                const targets = st.scope === 'self' ? [src] : pl.play.filter(i => isCharacter(i) && (st.scope === 'all' || i !== src));
+                for (const t of targets) {
+                    const cur = t.st || (t.st = { strength: 0, lore: 0, resist: 0, challenger: 0, kw: {} });
+                    cur.strength += st.strength || 0;
+                    cur.lore += st.lore || 0;
+                    cur.resist += st.resist || 0;
+                    cur.challenger += st.challenger || 0;
+                    Object.assign(cur.kw, st.kw);
+                }
+            }
+        }
+    }
+}
+
+function triggerEffects(s, who, card, trigger, targetId, inst = null) {
     for (const e of card.effects) {
         if (e.trigger !== trigger) continue;
-        if (e.cond && !condOk(s, who, e.cond, card, trigger)) continue;
+        if (e.cond && !condOk(s, who, e.cond, card, trigger, inst)) continue;
         runOps(s, who, e.ops, targetId);
     }
 }
@@ -451,6 +483,16 @@ export function legalActions(s) {
         }
     }
 
+    // Boost : payer N d'encre pour glisser la carte du dessus du deck sous le personnage (une fois par tour)
+    const seenBoost = new Set();
+    for (const inst of pl.play) {
+        if (!isCharacter(inst) || !inst.card.boost || !inst.card.usesUnder || inst.boosted || inst.card.boost > ink || !pl.deck.length) continue;
+        const key = `${inst.card.id}|${inst.under || 0}`;
+        if (seenBoost.has(key)) continue;
+        seenBoost.add(key);
+        actions.push({ t: 'boost', id: inst.id });
+    }
+
     // Fin de tour : interdite tant qu'un personnage Reckless prêt peut encore défier
     const mustChallenge = pl.play.some(i => isCharacter(i) && kw(i, 'reckless') && !i.exerted && (i.dry || kw(i, 'rush')) && challengeTargets(s, who, i).length > 0);
     if (!mustChallenge) actions.push({ t: 'end' });
@@ -520,7 +562,7 @@ export function applyAction(s, a) {
                 const mate = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => y.card.strength - x.card.strength)[0];
                 if (mate) mate.tmp = { ...(mate.tmp || {}), strength: (mate.tmp?.strength || 0) + strengthOf(inst) };
             }
-            triggerEffects(s, who, inst.card, 'quest', null);
+            triggerEffects(s, who, inst.card, 'quest', null, inst);
             break;
         }
         case 'challenge': {
@@ -528,14 +570,23 @@ export function applyAction(s, a) {
             const def = findInst(s, opp(who), a.target);
             if (!att || !def) break;
             att.exerted = true;
-            const attStr = strengthOf(att) + att.card.challenger;
+            const attStr = strengthOf(att) + att.card.challenger + (att.st?.challenger || 0);
             const defStr = isLocation(def) ? 0 : strengthOf(def);
             // Dégâts simultanés (Resist réduit les dégâts subis)
-            const toDef = Math.max(0, attStr - (def.card.resist || 0));
-            const toAtt = Math.max(0, defStr - (att.card.resist || 0));
+            const toDef = Math.max(0, attStr - ((def.card.resist || 0) + (def.st?.resist || 0)));
+            const toAtt = Math.max(0, defStr - ((att.card.resist || 0) + (att.st?.resist || 0)));
             damage(s, opp(who), def, toDef);
             damage(s, who, att, toAtt);
-            if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) triggerEffects(s, who, att.card, 'challengeBanish', null);
+            if (!s.p[opp(who)].play.includes(def) && pl.play.includes(att)) triggerEffects(s, who, att.card, 'challengeBanish', null, att);
+            break;
+        }
+        case 'boost': {
+            const inst = findInst(s, who, a.id);
+            if (!inst || !pl.deck.length) break;
+            payInk(pl, inst.card.boost);
+            pl.deck.shift();
+            inst.under = (inst.under || 0) + 1;
+            inst.boosted = true;
             break;
         }
         case 'move': {
@@ -552,5 +603,6 @@ export function applyAction(s, a) {
         default:
             throw new Error(`Action inconnue : ${a.t}`);
     }
+    refreshStatics(s);
     return s;
 }
