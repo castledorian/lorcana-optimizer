@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|if a character sang this song|if 2 or more characters sang this song|they can't quest for the rest of this turn|if there's a card under that character, they gain resist|if that character is named tod, you may play him for free|if that character had a card under them, draw 3 cards instead|that player puts the top card of their deck into their inkwell facedown|if you returned a hero character this way, draw 2 cards|if that character has damage, deal (\d+) damage instead|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -275,6 +275,7 @@ export function parseEffects(card) {
 /** Capacité statique : « While <cond>, this character gets +N ¤ and +M ◊ / gains Evasive », « Your other characters get +N ¤ ». */
 function parseStatic(s) {
     let m, cond = null, rest = s, scope = 'self';
+    if ((m = s.match(/^While this (?:item|location|character) is in play, that (character|location) gains (Evasive|Ward|Bodyguard)$/i))) return { cond: null, scope: 'bound', kw: { [m[2].toLowerCase()]: true } };
     if ((m = s.match(/^Your (\w+(?: \w+)?) locations get \+(\d+) ⛉$/i)) && /^[A-Z]/.test(m[1])) return { cond: null, scope: 'locationsTrait', trait: m[1].toLowerCase(), kw: {}, willpower: +m[2] };
     if ((m = s.match(/^While (you have \d+ items named .+?), your items gain (Ward)$/i)) && parseCond(m[1])) return { cond: parseCond(m[1]), scope: 'items', kw: { ward: true } };
     if ((m = s.match(/^While (there's a character with (?:rush|evasive|bodyguard|ward|reckless|support|vanish|alert) here), this location gains (Evasive)$/i)) && parseCond(m[1])) return { cond: parseCond(m[1]), scope: 'self', kw: { evasive: true } };
@@ -711,6 +712,13 @@ function parseOps(body) {
     if ((rv = body.match(/^remove up to (\d+) damage from (chosen character)\.? if there's a card under that character, they gain resist \+(\d+) until the start of your next turn\.?$/i)) && parseTarget(rv[2])) return [{ op: 'heal', n: +rv[1], target: parseTarget(rv[2]) }, { op: 'buffLastIfUnder', resist: +rv[3], duration: 'next' }];
     if ((rv = body.match(/^return a character card from your discard to your hand\.? if that character is named (\w+), you may play (?:him|her|them) for free\.?$/i))) return [{ op: 'recur', kind: 'character' }, { op: 'playRecurredIfNamed', named: rv[1] }];
     if ((rv = body.match(/^banish (chosen character of yours) to draw (\d+) cards?\.? if that character had a card under them, draw (\d+) cards? instead\.?$/i)) && parseTarget(rv[1])) return [{ op: 'banish', target: parseTarget(rv[1]) }, { op: 'drawBanishedUnder', n: +rv[2], nUnder: +rv[3] }];
+    if ((rv = body.match(/^look at the top (two|three|\d+) cards of your deck\.?\s*put one into your hand and the other into your inkwell facedown and exerted\.?\s*(.*)$/i))) {
+        const rest = rv[2] ? parseOps(rv[2]) : [];
+        if (rest) return [{ op: 'dig', n: num(rv[1].toLowerCase()), take: [{ kind: null, trait: null, max: 1, maxCost: null, named: null, grp: null }], rest: 'inkwell' }, ...rest];
+    }
+    if ((rv = body.match(/^choose a (character|location) of yours\.?$/i))) return [{ op: 'chooseBound', kind: rv[1].toLowerCase() }];
+    if ((rv = body.match(/^if a character sang this song, your characters gain (ward|evasive|bodyguard) until the start of your next turn\.?$/i))) return [{ op: 'ifSang', ops: [{ op: 'buffAll', other: false, duration: 'next', kw: { [rv[1].toLowerCase()]: true } }] }];
+    if ((rv = body.match(/^if 2 or more characters sang this song, ready them\.? they can't quest for the rest of this turn\.?$/i))) return [{ op: 'readySingers', min: 2 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck\.?\s*put (?:one|1) on the top of your deck and the (?:other|rest) on the bottom(?: of your deck)?(?: in any order)?\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: 1 }];
     if ((rv = body.match(/^look at the top (two|three|four|five|\d+) cards of your deck and put them back in any order\.?$/i))) return [{ op: 'scry', n: num(rv[1].toLowerCase()), top: num(rv[1].toLowerCase()) }];
     if ((rv = body.match(/^draw cards equal to the damage on (chosen .+?), then banish (?:them|him|her|it)\.?$/i)) && parseTarget(rv[1])) return [{ op: 'byDamage', kind: 'drawBanish', target: parseTarget(rv[1]) }];
@@ -734,7 +742,7 @@ function parseOps(body) {
         if ((m = p.match(/^your (\w+) characters gain [“"]whenever this character challenges another character, (.+?)[”"] this turn$/i)) && parseOps(m[2])) { ops.push({ op: 'grantFxAll', trait: m[1].toLowerCase(), trigger: 'challenge', ops: parseOps(m[2]) }); continue; }
         if ((m = p.match(/^(chosen character) gets (\+\d+) ¤ and gains [“"]whenever this character challenges another character, (.+?)[”"] this turn$/i)) && parseOps(m[3])) { const pre = parseOps(`${m[1]} gets ${m[2]} ¤ this turn`); if (pre) { ops.push(...pre, { op: 'tmpFx', trigger: 'challenge', once: false, ops: parseOps(m[3]) }); continue; } }
         if ((m = p.match(/^(whenever|the next time) (?:they|he|she) challenges? another character this turn, (?:you may )?(.+)$/i)) && ops.length && parseOps(m[2])) { ops.push({ op: 'tmpFx', trigger: 'challenge', once: /next time/i.test(m[1]), ops: parseOps(m[2]) }); continue; }
-        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way|unless their player pays/i.test(p)) return null;
+        if (/\byou may\b/i.test(p) || /\bif\b|\bfor each\b|\bunless\b|\bchoose\b/i.test(p) && !/chosen|^choose and discard|^draw a card for each card under|damage removed(?: this way)?|lost this way|unless their player pays|sang this song|^choose a (?:character|location) of yours$/i.test(p)) return null;
         if ((m = p.match(/^(?:you may )?draw (a|an|one|two|three|\d+) cards?,? then choose and discard (?:a|one|\d+) cards?$/i))) ops.push({ op: 'loot', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^draw (a|an|one|two|three|\d+) cards?$/i))) ops.push({ op: 'draw', n: num(m[1].toLowerCase()) });
         else if ((m = p.match(/^(?:you )?gain (\d+) lore$/i))) ops.push({ op: 'lore', n: +m[1] });
@@ -865,6 +873,9 @@ function parseOps(body) {
         else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && true) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
         else if (/^put all cards from under (?:her|him|it|this character) into your hand$/i.test(p)) ops.push({ op: 'underToHand' });
         else if (/^draw a card for each card under (?:him|her|them|it)$/i.test(p)) ops.push({ op: 'drawPerUnder' });
+        else if ((m = p.match(/^if a character sang this song, your characters gain (ward|evasive|bodyguard) until the start of your next turn$/i))) ops.push({ op: 'ifSang', ops: [{ op: 'buffAll', other: false, duration: 'next', kw: { [m[1].toLowerCase()]: true } }] });
+        else if (/^if 2 or more characters sang this song, ready them$/i.test(p)) ops.push({ op: 'readySingers', min: 2 });
+        else if (/^choose a (?:character|location) of yours$/i.test(p)) ops.push({ op: 'chooseBound', kind: /location/i.test(p) ? 'location' : 'character' });
         else if (/^play a character with the same name as that character for free$/i.test(p)) ops.push({ op: 'playFree', kind: 'character', maxCost: 99, from: 'hand', sameAsLast: true });
         else if ((m = p.match(/^remove up to (\d+) damage total from any number of your characters$/i))) ops.push({ op: 'healSpread', n: +m[1] });
         else if (/^each opponent plays with the top card of their deck faceup$/i.test(p)) ops.push({ op: 'noop' });
