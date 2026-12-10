@@ -144,7 +144,7 @@ export function endTurn(s) {
     // Temporary Shift : en fin de tour, on retire tous les dégâts et seule la carte du dessus retourne en main
     for (const i of s.p[s.active].play.slice()) if (i.tempShift && i.stack.length > 1) { const top = i.stack.pop(); i.card = i.stack[i.stack.length - 1]; i.damage = 0; i.tempShift = false; s.p[s.active].hand.push(top); }
     if (s.winner !== null) return;
-    s.p[s.active].discount = null;
+    s.p[s.active].discount = null; s.p[s.active].shiftNext = 0;
     for (const side of s.p) { side.fx = null; side.play.forEach(i => { i.tmp = null; i.fx = null; }); }
     s.active = opp(s.active);
     startTurn(s, false);
@@ -400,6 +400,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             }
             case 'drawPerRemoved': draw(s, who, (s.removed || 0) * (op.n || 1)); break;
             case 'discountPerRemoved': if (s.removed > 0) s.p[who].discount = { n: s.removed * op.n, kind: op.kind }; break;
+            case 'discountShift': s.p[who].shiftNext = op.n; break;
             case 'discountNext': s.p[who].discount = { n: op.n, kind: op.kind, traits: op.traits || null, named: op.named || null }; break;
             case 'payAuto': {
                 // Paiement facultatif hors « quand vous jouez » : approximation = on paie dès qu'on a l'encre prête
@@ -1518,7 +1519,7 @@ export function legalActions(s) {
             if (c.type === 'Character' && c.bodyguard) actions.push({ t: 'play', h, target: null, exerted: true });
         }
         // Shift : sur un de vos personnages portant le même nom (ou la même classification) ; Duo / Combo : sur deux personnages nommés
-        if (c.type === 'Character' && c.shift != null && c.shift - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) <= ink) {
+        if (c.type === 'Character' && c.shift != null && c.shift - Math.max(0, ...pl.play.map(i => i.card.shiftDisc || 0)) - (pl.shiftNext || 0) <= ink) {
             const seenBase = new Set();
             const keyOf = base => `${base.card.id}|${base.damage}|${base.exerted}|${base.dry}`;
             if (c.shiftKind) {
@@ -1530,7 +1531,7 @@ export function legalActions(s) {
             } else {
                 for (const base of pl.play) {
                     if (!isCharacter(base) || (c.shiftTrait ? !hasTrI(base, c.shiftTrait) : base.card.name !== c.name && !base.card.anyShiftOnto && !(base.card.altNames || []).includes(c.name))) continue;
-                    if (c.shift - (base.card.shiftDisc || 0) > ink) continue;
+                    if (c.shift - (base.card.shiftDisc || 0) - (pl.shiftNext || 0) > ink) continue;
                     const key = keyOf(base);
                     if (seenBase.has(key)) continue;
                     seenBase.add(key);
@@ -1675,7 +1676,7 @@ export function applyAction(s, a) {
             const [c] = pl.hand.splice(a.h, 1);
             pl.played++;
             const base = findInst(s, who, a.on);
-            payInk(pl, Math.max(0, c.shift - (base?.card.shiftDisc || 0)));
+            payInk(pl, Math.max(0, c.shift - (base?.card.shiftDisc || 0) - (pl.shiftNext || 0))); pl.shiftNext = 0;
             if (base) {
                 const base2 = a.on2 != null ? findInst(s, who, a.on2) : null;
                 if (base2) { pl.play.splice(pl.play.indexOf(base2), 1); base.stack.unshift(...base2.stack); }   // Duo / Combo : les deux passent dessous

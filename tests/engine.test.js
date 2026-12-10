@@ -3089,3 +3089,19 @@ test('lot 166 : Magical Hunny Staff', () => {
     applyAction(s, act);
     assert.equal(ch.tmp?.traits?.includes('hunny') || ch.ext?.traits?.includes('hunny') || ch.st?.traits?.includes('hunny'), true);
 });
+
+test('lot 167 : Mrs. Incredible - Created by the Vine', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const mi = toEngineCard(en.cards.find(x => x.fullName === 'Mrs. Incredible - Created by the Vine'));
+    assert.equal(mi.complete, true);
+    const s = game(); ink(s, 0, 3);
+    put(s, 0, mi);
+    const flood = put(s, 0, C('Elsa', { cost: 2, subtypes: ['Floodborn'] }));
+    s.p[0].hand = [toEngineCard({ fullName: 'Elsa - Queen', name: 'Elsa', type: 'Character', cost: 8, strength: 4, willpower: 6, lore: 3, fullText: 'Shift 4 ⬡' })];
+    assert.equal(legalActions(s).some(a => a.t === 'shift'), false);   // 4 > 3 d'encre
+    applyAction(s, legalActions(s).find(a => a.t === 'quest' && a.on === flood.id) || legalActions(s).find(a => a.t === 'quest'));
+    const sh = legalActions(s).find(a => a.t === 'shift');
+    assert.ok(sh, 'shift à 3 après la remise');
+    applyAction(s, sh);
+    assert.equal(s.p[0].inkwell.filter(i => i.ready).length, 0);
+});
