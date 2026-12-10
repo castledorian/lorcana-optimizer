@@ -2789,3 +2789,18 @@ test('lot 147 : Simba, Pete, Morty (cartes sous un personnage)', () => {
     assert.equal(s.p[0].hand.length, 1);
     assert.equal(s.p[0].deck.length, 3);
 });
+
+test('lot 147b : Simba et Morty réagissent à une carte mise sous un personnage', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    const s = game(); ink(s, 0, 5);
+    const simba = put(s, 0, get('Simba - King in the Making'));
+    const morty = put(s, 0, get('Morty Fieldmouse - Tiny Tim'));
+    const boosty = put(s, 0, C('Boosty')); boosty.card.boost = 1; boosty.card.usesUnder = true;
+    s.p[0].deck = [C('Dessous'), C('Perso'), C('Autre'), C('Fond')];
+    const act = legalActions(s).find(x => x.t === 'boost' && x.id === boosty.id);
+    assert.ok(act, 'action boost disponible');
+    applyAction(s, act);
+    assert.equal(boosty.under, 1);
+    assert.equal(morty.under, 1);      // Morty : une carte du dessus mise sous lui aussi
+});
