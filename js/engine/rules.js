@@ -517,6 +517,27 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 if (s.p[who].hand.some(c => c.type === 'Character' && names.has(c.name))) draw(s, who, 1);
                 break;
             }
+            case 'shiftFromDiscard': {   // Metamorphosis : Shift gratuit depuis la défausse (Shift de base uniquement : même nom ou classification)
+                const pl = s.p[who]; let best = null;
+                for (const c of pl.discard) {
+                    if (c.type !== 'Character' || c.shift == null || c.shiftKind) continue;
+                    const base = pl.play.filter(i => isCharacter(i) && (c.shiftTrait ? hasTrI(i, c.shiftTrait) : i.card.name === c.name || i.card.anyShiftOnto || (i.card.altNames || []).includes(c.name))).sort((a, b) => b.card.cost - a.card.cost)[0];
+                    if (base && (!best || c.cost > best.c.cost)) best = { c, base };
+                }
+                lastOk = !!best;
+                if (!best) break;
+                pl.discard.splice(pl.discard.indexOf(best.c), 1); leftDiscard(s, who);
+                const prevTop = best.base.card;
+                putIntoPlay(s, who, best.c, { shiftOn: best.base }); best.base.shiftedNow = true;
+                triggerEffects(s, who, best.c, 'play', null, best.base); best.base.shiftedNow = false;
+                fireEvent(s, who, 'cardPlayed', best.base);
+                break;
+            }
+            case 'inkSelf': {   // Closet Door Portal : cette carte va dans l'encrier, face cachée et épuisée
+                const pl = s.p[who];
+                if (self && pl.play.includes(self)) { pl.play.splice(pl.play.indexOf(self), 1); pl.discard.push(...self.stack.slice(0, -1)); pl.inkwell.push({ card: self.card, ready: false }); }
+                break;
+            }
             case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
@@ -825,7 +846,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const pl = s.p[who];
                 const zone = op.from === 'discard' ? pl.discard : pl.hand;
                 const ok = c => (op.kind === 'card' ? c.type !== 'Action' : op.kind === 'song' ? c.isSong : c.type.toLowerCase() === op.kind) && c.cost <= op.maxCost && (!op.trait || (c.traits || []).includes(op.trait)) && (!op.sameAsLast || (lastTarget && lastTarget.inst.card.name === c.name));
-                const maxC = op.maxCostFromLast ? (lastTarget ? lastTarget.inst.card.cost : -1) : op.maxCost;
+                const maxC = op.maxCostSac != null ? (s.sacCost || 0) + op.maxCostSac : op.maxCostFromLast ? (lastTarget ? lastTarget.inst.card.cost : -1) : op.maxCost;
                 const cand = zone.filter(c => ok(c) && c.cost <= maxC).sort((a, b) => b.cost - a.cost)[0];
                 lastOk = !!cand;
                 if (cand) {
@@ -1654,6 +1675,7 @@ export function legalActions(s) {
             if (ab.oncePerTurn && inst.usedAb && inst.usedAb[k]) return;
             if (ab.discard && !pl.hand.length) return;
             if (ab.sacrifice && !pl.play.some(i => isCharacter(i) && i !== inst)) return;
+            if (ab.sacItem && !pl.play.some(i => i.card.type === 'Item' && i !== inst)) return;
             const op = ab.ops.find(o => o.target && typeof o.target === 'object');
             if (!op) { actions.push({ t: 'activate', id: inst.id, k, target: null }); return; }
             const seenT = new Set();
@@ -1821,7 +1843,8 @@ export function applyAction(s, a) {
             if (ab.oncePerTurn) inst.usedAb = { ...(inst.usedAb || {}), [a.k]: true };
             payInk(pl, ab.cost);
             if (ab.discard && pl.hand.length) { const w = pl.hand.slice().sort((x, y) => (x.cost + x.lore + (x.inkable ? 0 : 3)) - (y.cost + y.lore + (y.inkable ? 0 : 3)))[0]; pl.hand.splice(pl.hand.indexOf(w), 1); pl.discard.push(w); discardTrig(s, who, w); }
-            if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
+            if (ab.sacrifice) { const v = pl.play.filter(i => isCharacter(i) && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) { s.sacCost = v.card.cost; banish(s, who, v); } }
+            if (ab.sacItem) { const v = pl.play.filter(i => i.card.type === 'Item' && i !== inst).sort((x, y) => targetWorth(x) - targetWorth(y))[0]; if (v) banish(s, who, v); }
             if (ab.selfDamage) damage(s, who, inst, ab.selfDamage, true);
             if (ab.banishSelf) banish(s, who, inst);
             if (ab.exert !== false) triggerEffects(s, who, inst.card, 'selfExert', null, inst);
