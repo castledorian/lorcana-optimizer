@@ -1,9 +1,11 @@
 // js/views/lab.js
 // Laboratoire de théorie : matrice de matchups et test A/B d'une carte contre les decks méta réels.
+import { showToast } from '../ui/toast.js';
 import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
 import { listVersions, saveVersion, deleteVersion, diffCards } from '../lab/versions.js';
+import { shareUrl } from '../lab/share.js';
 import Deck from '../core/deck.js';
 import { replayMatch, keyMoments } from '../lab/replay.js';
 import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
@@ -168,9 +170,15 @@ export function createLabView() {
                 <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">Enregistrez des versions nommées de votre deck, chargez-les, et comparez deux versions : différences de cartes et test de taux de victoire contre les decks méta. Les versions restent dans ce navigateur (30 maximum).</p>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
                     <input id="ver-name" placeholder="Nom de la version" style="width:220px;"><button id="ver-save" type="button" ${BTN}>💾 Enregistrer le deck actuel</button></div>
+                <div style="margin-bottom:16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><input id="ver-link" readonly style="width:min(420px,100%);" value="${esc(shareUrl(location.href, deck.cards.map(c => ({ print: db.getCardById(c.fullName)?.id, quantity: c.quantity }))))}"><button id="ver-copy" type="button" ${BTN}>🔗 Copier le lien de partage</button></div>
                 ${versions.length ? `<table style="width:100%; border-collapse:collapse; font-size:14px;"><tbody>${versions.map(v => `<tr><td style="width:24px;"><input type="checkbox" data-ver-pick="${esc(v.id)}"></td><td><strong>${esc(v.name)}</strong> <span style="color:var(--text-muted); font-size:12px;">${new Date(v.date).toLocaleDateString('fr-FR')} · ${v.cards.reduce((s, c) => s + c.quantity, 0)} cartes</span></td><td style="text-align:right;"><button type="button" data-ver-load="${esc(v.id)}" class="clear-filters-btn" style="font-size:12px; padding:3px 10px;">Charger</button> <button type="button" data-ver-del="${esc(v.id)}" class="clear-filters-btn" style="font-size:12px; padding:3px 10px;">Supprimer</button></td></tr>`).join('')}</tbody></table>
                     <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${controlsHtml()}<button id="ver-cmp" type="button" ${BTN}>⚖️ Comparer les 2 cochées</button><span id="lab-progress" style="color:var(--text-muted); font-size:13px;"></span></div>` : '<p style="color:var(--text-muted);">Aucune version enregistrée.</p>'}
                 <div id="lab-out" style="margin-top:16px;"></div>`;
+            body.querySelector('#ver-copy').addEventListener('click', async () => {
+                const inp = body.querySelector('#ver-link');
+                try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand?.('copy'); }
+                showToast('Lien copié');
+            });
             body.querySelector('#ver-save').addEventListener('click', () => {
                 saveVersion(body.querySelector('#ver-name').value, toEn(deck.cards));
                 draw();

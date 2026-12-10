@@ -5,6 +5,7 @@ import Deck from './core/deck.js';
 import { createCardBrowserView } from './views/card-browser.js';
 import { createDeckBuilderView } from './views/deck-builder.js';
 import { createDeckAnalyzerView } from './views/deck-analyzer.js';
+import { decodeDeck } from './lab/share.js';
 import { createLabView } from './views/lab.js';
 import metaStore from './core/meta-store.js';
 import { initShell } from './ui/shell.js';
@@ -24,6 +25,16 @@ cardDB.load(store.language).then(() => {
     // Restaure le deck enregistré (avant d'afficher, pour que toutes les vues le voient).
     const saved = loadDeck(cardDB);
     if (saved) store.currentDeck = saved;
+    // Lien de partage « ?d=… » : le deck partagé remplace le deck en cours, puis le paramètre est retiré de l'adresse.
+    try {
+        const shared = decodeDeck(new URLSearchParams(location.search).get('d'));
+        if (shared) {
+            const d = new Deck();
+            for (const { print, quantity } of shared) { const c = cardDB.getCardByPrint(print); if (c) d.addCard(c.fullName, quantity); }
+            if (d.getTotalCards() > 0) store.currentDeck = d;
+            history.replaceState(null, '', location.pathname + location.hash);
+        }
+    } catch (_) { /* lien invalide : on l'ignore */ }
     store.on('deck-changed', deck => saveDeck(deck || store.currentDeck, cardDB));
     store.emit('data-loaded');
     store.emit('deck-changed', store.currentDeck);
