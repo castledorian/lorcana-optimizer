@@ -368,6 +368,7 @@ function parseEvent(s) {
     }
     if (/^a character quests while here$/i.test(phrase)) return { trigger: 'allyQuest', filter: { here: true }, once, myTurn, oppTurn, body };
     let ev;
+    if (/^you remove an ink drop$/i.test(phrase)) return { trigger: 'dropRemoved', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is challenged while here$/i.test(phrase)) return { trigger: 'allyChallenged', filter: { here: true }, once, myTurn, oppTurn, body };
     if (/^you use the Boost ability of a character$/i.test(phrase)) return { trigger: 'boostUsed', filter: {}, once, myTurn, oppTurn, body };
     if (/^you play a character or location with Boost$/i.test(phrase)) return { trigger: 'cardPlayed', filter: { other: false, trait: null, kind: null, kinds: ['character', 'location'], hasBoost: true }, once, myTurn, oppTurn, body };
@@ -418,7 +419,7 @@ function parseCond(text) {
     if (/^any of the cards that were under them are character cards$/i.test(t)) return { hadCharUnder: true };
     if (/^you have an ink drop$/i.test(t)) return { hasDrop: true };
     if (/^you got an ink drop this turn$/i.test(t)) return { gotDropTurn: true };
-    if (/^you removed an ink drop to play this action$/i.test(t)) return { removedDrop: true };
+    if (/^you removed an ink drop to play (?:this action|this character|her|him|it)$/i.test(t)) return { removedDrop: true };
     if ((m = t.match(/^an? (?:\w+ )?character named (.+?) is chosen$/i))) return { targetNamed: m[1] };
     if (/^you have a song card in your discard$/i.test(t)) return { songInDiscard: true };
     if (/^an opponent has a song card in their discard$/i.test(t)) return { oppSongInDiscard: true };
@@ -459,6 +460,7 @@ function parseCond(text) {
     if (/^all cards in your inkwell are exerted$/i.test(t)) return { inkAllExerted: true };
     if (/^you have a song card in your discard$/i.test(t)) return { songDiscardAtLeast: 1 };
     if ((m = t.match(/^you have (\d+) or more song cards in your discard$/i))) return { songDiscardAtLeast: +m[1] };
+    if (/^(?:he|she|it) had a card under (?:him|her|it)$/i.test(t)) return { underAtLeast: 1 };
     if (/^this character has a card under (?:him|her|it)$/i.test(t)) return { underAtLeast: 1 };
     if (/^an opponent has more lore than you$/i.test(t)) return { oppMoreLore: true };
     if (/^an opponent has more characters in play than you$/i.test(t)) return { oppMoreChars: true };
