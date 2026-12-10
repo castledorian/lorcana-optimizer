@@ -2145,3 +2145,12 @@ test('lot 106 : Boo – Energetic Child (bannit le défendeur faible sans dégâ
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === i.id));
     assert.ok(!s.p[1].play.includes(e)); assert.equal(i.damage, 0);
 });
+
+test('lot 107 : « whenever this character exerts » (Maleficent & Diablo)', () => {
+    const m = C('Mal', { fullText: 'During your turn, whenever this character exerts, draw a card.' });
+    assert.equal(m.complete, true, JSON.stringify(m.unparsed));
+    const s = game(); const i = put(s, 0, m); i.dry = true;
+    s.p[0].deck = Array.from({ length: 10 }, (_, k) => C('d' + k));
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === i.id));
+    assert.equal(s.p[0].hand.length, 1);
+});

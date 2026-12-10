@@ -227,6 +227,7 @@ export function parseEffects(card) {
         else if ((m = s.match(/^Whenever (?:this character|he|she|it) challenges(?: another character)?[,:]\s*(.*)$/i))) { triggers.length = 0; triggers.push('challenge'); body = m[1]; }
         else if ((ev = parseEvent(s))) { triggers.length = 0; triggers.push(ev.trigger); body = ev.body; eventMeta = ev; }
         else if ((m = s.match(/^When you shift a character on top of (?:this character|her|him|it)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('shiftedOn'); body = m[1]; }
+        else if ((m = s.match(/^Whenever this character (?:exerts|becomes exerted)[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('selfExert'); body = m[1]; }
         else if ((m = s.match(/^When this character is challenged and banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('challengedBanished'); body = m[1]; }
         else if ((m = s.match(/^When this character is banished in a challenge[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banishedChallenge'); body = m[1]; }
         else if ((m = s.match(/^When this (?:character|item|location) is banished[,:]?\s*(.*)$/i))) { triggers.length = 0; triggers.push('banished'); body = m[1]; }
