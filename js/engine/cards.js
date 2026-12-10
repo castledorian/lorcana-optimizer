@@ -551,6 +551,8 @@ function parseTargetedOpInner(p, ops) {
         // « doit quêter » non modélisé : l'adversaire quêterait de toute façon avec un personnage qui ne peut pas défier
         ops.push({ op: 'restrict', target: spec, what: 'challenge', duration: 'next' });
     }
+    else if ((m = p.match(/^add (?:his|her|its) ⛉ to ((?:another )?chosen character)'s ¤ this turn$/i)) && (spec = parseTarget(m[1].replace(/^another /, '')))) ops.push({ op: 'buff', target: { ...spec, exclSelf: true }, strengthFrom: 'selfWillpower', duration: 'turn' });
+    else if ((m = p.match(/^shuffle this (?:card|character) into your deck to (.+)$/i)) && parseOps(m[1])) ops.push({ op: 'shuffleSelfIn' }, ...parseOps(m[1]));
     else if ((m = p.match(new RegExp(`^${T} gets? \\+¤ equal to (?:their|his|her|its) ⛉(?: this turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthFrom: 'willpower', duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} gets? \\+(\\d+) ¤ this turn for each song card in your discard$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, strengthPerSong: +m[2], duration: 'turn' });
     else if ((m = p.match(new RegExp(`^${T} can challenge ready characters this turn$`, 'i'))) && (spec = parseTarget(m[1]))) ops.push({ op: 'buff', target: spec, ccr: true, duration: 'turn' });

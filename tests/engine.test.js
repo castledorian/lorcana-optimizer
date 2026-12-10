@@ -1741,3 +1741,16 @@ test('lot 76 : Mor\'du, Max Goof (défausse puis pioche), Hiro (payer pour donne
     refreshStatics(s);
     assert.ok(a.st && a.st.cant && a.st.cant.ready);
 });
+
+test('lot 77 : Zipper (⛉ ajouté à ¤), Genie (se remélange pour piocher)', () => {
+    const z = C('Zipper', { willpower: 4, fullText: "Whenever this character quests, you may add his ⛉ to another chosen character's ¤ this turn." });
+    assert.equal(z.complete, true, JSON.stringify(z.unparsed));
+    const g = C('Genie', { fullText: 'Whenever this character quests, you may shuffle this card into your deck to draw 3 cards.' });
+    assert.equal(g.complete, true, JSON.stringify(g.unparsed));
+    const s = game(); const i = put(s, 0, g); i.dry = true;
+    s.p[0].deck = Array.from({ length: 30 }, (_, k) => C('d' + k));
+    applyAction(s, legalActions(s).find(x => x.t === 'quest' && x.id === i.id));
+    assert.ok(!s.p[0].play.includes(i));
+    assert.equal(s.p[0].hand.length, 3);
+    assert.ok(s.p[0].deck.includes(g) || s.p[0].hand.includes(g));
+});
