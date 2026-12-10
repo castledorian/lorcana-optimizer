@@ -59,7 +59,7 @@ function sentences(text) {
     flush();
     const cleaned = out.map(piece => stripReminders(piece).replace(/\s+/g, ' ').trim()).filter(Boolean);
     // Les suites d'un même effet (« Put the rest… », « Otherwise… », « If you do… ») sont rattachées à la phrase précédente.
-    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|they |he |she |then,? |return |those |the rest|and )/i;
+    const CONTINUATION = /^(its player draws a card|whenever (?:they|he|she) challenges? another character this turn|the next time (?:they|he|she) challenges? another character this turn|the other character gets|this damage can't be reduced|move all damage counters from all other characters to that character|put |otherwise|if you do|you may reveal|you gain 1 lore for each 1 damage removed this way|chosen opponent may put the top card of their deck|you may play a character with the same name as that character for free|they |he |she |then,? |return |those |the rest|and )/i;
     const merged = [];
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
@@ -181,6 +181,7 @@ export function parseEffects(card) {
         if ((m = s.match(/^You pay (\d+)(?: ⬡)? less to play (\w+) characters$/i)) && !/^other$/i.test(m[2])) { (keywords.staticDiscounts ||= []).push({ n: +m[1], trait: m[2].toLowerCase() }); continue; }
         if (/^During challenges, your characters deal damage with their ⛉ instead of their ¤$/i.test(s)) { keywords.dmgWillpower = true; continue; }
         if ((m = s.match(/^While (.+?), opponents can't play actions with cost (\d+) or more$/i)) && parseCond(m[1])) { keywords.oppActionLock = { cond: parseCond(m[1]), minCost: +m[2] }; continue; }
+        if (/^Each opponent plays with the top card of their deck faceup$/i.test(s)) continue; // information seule : sans effet sur les règles
         if (/^All cards in your hand count as having ◉$/i.test(s)) { keywords.allInkable = true; continue; }
         if (/^This character can't sing songs without Sing Together$/i.test(s)) { keywords.singTogetherOnly = true; continue; }
         if ((m = s.match(/^You can't play this (?:character|item|action|location) unless (.+)$/i)) && parseCond(m[1])) { keywords.playUnless = parseCond(m[1]); continue; }
@@ -786,7 +787,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each player draws (a|one|two|three|\d+) cards?(?: and gains (\d+) lore)?$/i))) { ops.push({ op: 'drawAll', n: num(m[1].toLowerCase()) }); if (m[2]) ops.push({ op: 'loreAll', n: +m[2] }); }
         else if ((m = p.match(/^chosen opponent reveals their hand(?: and discards an? (song|location|action|item|non-character) card of (your|their) choice)?$/i))) { if (m[1]) ops.push({ op: 'oppDiscardKind', kind: m[1].toLowerCase(), mine: m[2].toLowerCase() === 'your' }); }
         else if ((m = p.match(/^remove up to (\d+) damage from (?:this character|this location)$/i))) ops.push({ op: 'healSelf', n: +m[1] });
-        else if (/^gain 1 lore for each 1 damage removed(?: this way)?$/i.test(p)) ops.push({ op: 'lorePerRemoved' });
+        else if (/^(?:you )?gain 1 lore for each 1 damage removed(?: this way)?$/i.test(p)) ops.push({ op: 'lorePerRemoved' });
         else if (/^draw a card for each 1 damage removed this way$/i.test(p)) ops.push({ op: 'drawPerRemoved' });
         else if ((m = p.match(/^for each 1 damage removed this way, you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location) you play this turn$/i))) ops.push({ op: 'discountPerRemoved', n: +m[1], kind: m[2].toLowerCase() });
         else if ((m = p.match(/^you pay (\d+) (?:⬡ )?less for the next (character|item|action|song|location)? ?you play this turn$/i))) ops.push({ op: 'discountNext', n: +m[1], kind: m[2] ? m[2].toLowerCase() : null });
@@ -847,6 +848,9 @@ function parseOps(body) {
         else if ((m = p.match(/^banish chosen character of yours to (.+)$/i)) && true) { const inner = parseOps(m[1]); if (!inner) return null; ops.push({ op: 'sacrificeThen', ops: inner }); }
         else if (/^put all cards from under (?:her|him|it|this character) into your hand$/i.test(p)) ops.push({ op: 'underToHand' });
         else if (/^draw a card for each card under (?:him|her|them|it)$/i.test(p)) ops.push({ op: 'drawPerUnder' });
+        else if (/^play a character with the same name as that character for free$/i.test(p)) ops.push({ op: 'playFree', kind: 'character', maxCost: 99, from: 'hand', sameAsLast: true });
+        else if ((m = p.match(/^remove up to (\d+) damage total from any number of your characters$/i))) ops.push({ op: 'healSpread', n: +m[1] });
+        else if (/^each opponent plays with the top card of their deck faceup$/i.test(p)) ops.push({ op: 'noop' });
         else if (/^(?:chosen player|you) draws? a card for each different ink type of characters you have in play$/i.test(p)) ops.push({ op: 'drawPerInk' });
         else if ((m = p.match(/^put the top card of your deck (?:facedown )?under (one of your characters or locations with Boost|him|her|it|this character|them)(?: facedown)?$/i))) ops.push({ op: 'putUnder', boost: /boost/i.test(m[1]), subj: /them/i.test(m[1]) });
         else if ((m = p.match(/^put the top (?:(two|three|four|five|\d+) cards|card) of your deck into your discard$/i))) ops.push({ op: 'mill', n: m[1] ? num(m[1].toLowerCase()) : 1 });

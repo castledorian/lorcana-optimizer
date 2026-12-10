@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toEngineCard, parseEffects } from '../js/engine/cards.js';
@@ -2195,4 +2196,19 @@ test('lot 110 : « ne subit aucun dégât en défiant » et Flippant Taunt (part
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     applyAction(s, legalActions(s).find(x => x.t === 'challenge' && x.id === att.id));
     assert.equal(att.damage, 0); assert.equal(def.damage, 3);
+});
+
+test('lot 111 : soin réparti avec gain de lore (I’m Never Not by Your Side), Vine Pod, Laugh Canister, Roz', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    for (const n of ['Laugh Canister', 'Vine Pod', 'Roz - Always Watching', "I'm Never Not by Your Side"]) {
+        const c = toEngineCard(en.cards.find(x => x.fullName === n));
+        assert.equal(c.complete, true, n + ' ' + JSON.stringify(c.unparsed));
+    }
+    const song = toEngineCard(en.cards.find(x => x.fullName === "I'm Never Not by Your Side"));
+    const s = game(); ink(s, 0, 10);
+    const a = put(s, 0, C('A', { willpower: 9 })); a.damage = 3;
+    const b = put(s, 0, C('B', { willpower: 9 })); b.damage = 2;
+    s.p[0].hand = [song];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(a.damage + b.damage, 1); assert.equal(s.p[0].lore, 4);
 });
