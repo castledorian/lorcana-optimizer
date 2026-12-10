@@ -63,6 +63,8 @@ function sentences(text) {
     const merged = [];
     for (const piece of cleaned) {
         const prev = merged[merged.length - 1];
+        const dm = prev && piece.match(/^if you do, (.+)$/i);
+        if (dm && /choose and discard (?:a|an) (?:\w+ )?card\.?$/i.test(prev)) { merged[merged.length - 1] = `${prev.replace(/\.$/, '')} to ${dm[1]}`; continue; }
         if (prev && (CONTINUATION.test(piece) || (/^if (?:it's|that card)/i.test(piece) && /(?:reveal|look at) the top card of your deck\.?$/i.test(prev))) && !KEYWORD_LINE.test(prev)) merged[merged.length - 1] = `${prev.replace(/\.$/, '')}. ${piece}`;
         else merged.push(piece);
     }
@@ -240,7 +242,7 @@ export function parseEffects(card) {
         body = body.replace(/^you may\s+/i, '');
         let payCost = null, payAuto = false;
         body = body.replace(/^pay (\d+)(?: ⬡)? and banish this (item|location|character) to /i, 'pay $1 to banish this $2 to ');
-        const pm = body.match(/^pay (\d+) to (.*)$/i);
+        const pm = body.match(/^pay (\d+)(?: ⬡)? to (.*)$/i);
         if (pm) {
             payCost = +pm[1];
             body = pm[2];
@@ -285,6 +287,7 @@ function parseStatic(s) {
     else if ((m = rest.match(/^(?:Each|All) opposing (damaged )?characters? (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = m[1] ? 'oppDamaged' : 'oppAll'; }
     else if ((m = rest.match(/^Your locations (gains?|gets?) (.*)$/i))) { rest = `${m[1]} ${m[2]}`; subject = 'locations'; }
     else if ((m = rest.match(/^Your other characters (.*)$/i))) { rest = m[1]; subject = 'others'; }
+    else if ((m = rest.match(/^Your characters not named (.+?) can't ready at the start of your turn$/i))) { return { cond, scope: 'allNotNamed', notNamed: m[1], kw: {}, cant: { ready: true } }; }
     else if ((m = rest.match(/^Your characters named (.+?) (gets?|gains?) (.*)$/i))) { rest = `${m[2]} ${m[3]}`; subject = 'named'; var staticName = m[1]; }
     else if ((m = rest.match(/^Your (other )?(\w+) characters (can't be challenged)$/i)) && !/^other$/i.test(m[2])) { rest = m[3]; subject = 'trait'; var staticTrait = m[2].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = null; }
     else if ((m = rest.match(/^Your (other )?(exerted )?(\w+) characters(?: with (\d+) ¤ or more)? (gets?|gains?) (.*)$/i)) && !/^other$/i.test(m[3])) { rest = `${m[5]} ${m[6]}`; subject = 'trait'; var staticTrait = m[3].toLowerCase(); var staticOther = !!m[1]; var staticMinStr = m[4] ? +m[4] : null; var staticExerted = !!m[2]; }
@@ -539,6 +542,8 @@ function parseTargetedOpInner(p, ops) {
         ops.push({ op: 'buff', target: spec, [m[3] === '¤' ? 'strength' : 'lore']: +m[2], duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^${T} gains? (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn| during their next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
+    } else if ((m = p.match(new RegExp(`^give ${T} (${KEYWORDS.join('|')})(?: this turn| until the start of your next turn)?$`, 'i'))) && (spec = parseTarget(m[1]))) {
+        ops.push({ op: 'grant', target: spec, kw: m[2].toLowerCase(), duration: duration(p) });
     } else if ((m = p.match(new RegExp(`^${T} can't (quest|challenge|ready)(?: during their next turn| at the start of their next turn| until the start of your next turn)$`, 'i'))) && (spec = parseTarget(m[1]))) {
         ops.push({ op: 'restrict', target: spec, what: m[2].toLowerCase(), duration: 'next' });
     }
@@ -788,6 +793,7 @@ function parseOps(body) {
         else if (/^banish all opposing damaged characters$/i.test(p)) ops.push({ op: 'banishAll', side: 'opp', damaged: true });
         else if (/^banish all characters with ¤ equal to or less than the ¤ (?:he|she|it) had in play$/i.test(p)) ops.push({ op: 'banishAll', side: 'both', kind: 'character', maxStr: 'self' });
         else if ((m = p.match(/^banish all (characters|items|locations)(?: with (\d+) ¤ or less)?$/i))) ops.push({ op: 'banishAll', side: 'both', kind: m[1].toLowerCase().replace(/s$/, ''), maxStr: m[2] ? +m[2] : null });
+        else if ((m = p.match(/^exert all your characters not named (.+)$/i))) ops.push({ op: 'exertAll', side: 'own', notNamed: m[1], maxStr: null });
         else if ((m = p.match(/^exert all opposing characters(?: with (\d+) ¤ or less)?$/i))) ops.push({ op: 'exertAll', side: 'opp', maxStr: m[1] ? +m[1] : null });
         else if ((m = p.match(/^deal (\d+) damage to each of your other characters$/i))) ops.push({ op: 'damageOwn', n: +m[1] });
         else if ((m = p.match(/^put (chosen .+?) into your inkwell facedown(?: and exerted)?$/i)) && parseTarget(m[1])) ops.push({ op: 'inkTarget', target: parseTarget(m[1]) });

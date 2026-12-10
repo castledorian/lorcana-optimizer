@@ -610,7 +610,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'exertSelf': if (self) self.exerted = true; break;
-            case 'exertAll': for (const t of s.p[opp(who)].play.filter(isCharacter)) if (op.maxStr == null || strengthOf(t) <= op.maxStr) t.exerted = true; break;
+            case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {
                 // L'adversaire choisit : il minimise sa perte (un personnage qui survit, le moins cher)
                 const cs = s.p[opp(who)].play.filter(isCharacter);
@@ -924,6 +924,7 @@ export function refreshStatics(s) {
                     : st.scope === 'named' ? pl.play.filter(i => isCharacter(i) && i.card.name === st.named)
                     : st.scope === 'oppDamaged' ? s.p[opp(who)].play.filter(i => isCharacter(i) && i.damage > 0)
                     : st.scope === 'anyTrait' ? s.p.flatMap(x => x.play).filter(i => isCharacter(i) && (!st.traits || st.traits.some(tr => hasTr(i.card, tr))))
+                    : st.scope === 'allNotNamed' ? pl.play.filter(i => isCharacter(i) && i.card.name !== st.notNamed)
                     : st.scope === 'oppAll' ? s.p[opp(who)].play.filter(isCharacter)
                     : st.scope === 'locations' ? pl.play.filter(isLocation)
                     : st.scope === 'filter' ? pl.play.filter(i => isCharacter(i) && !(st.other && i === src) && (st.filter === 'atLoc' ? !!i.at : (st.filter === 'singer' ? i.card.singer != null : kw(i, st.filter))))
