@@ -500,6 +500,29 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 break;
             }
             case 'ifDone': if (lastOk) runOps(s, who, op.ops, targetId, self, lastTarget); break;
+            case 'revealTop': {
+                const enter = (side, c) => { const placed = putIntoPlay(s, side, c, {}); triggerEffects(s, side, c, 'play', null, placed); fireEvent(s, side, 'cardPlayed', placed); };
+                if (op.mode === 'charToHand') {
+                    for (const side of [who, opp(who)]) { const pl = s.p[side]; const c = pl.deck.shift(); if (!c) continue; if (c.type === 'Character') pl.hand.push(c); else pl.deck.push(c); }
+                } else if (op.mode === 'highest') {
+                    const rev = [who, opp(who)].map(side => ({ side, c: s.p[side].deck.shift() })).filter(r => r.c);
+                    const top = Math.max(...rev.map(r => r.c.cost));
+                    for (const r of rev) { if (r.c.cost === top) s.p[r.side].hand.push(r.c); else s.p[r.side].deck.push(r.c); }
+                } else if (op.mode === 'playChar') {
+                    for (const side of [who, opp(who)]) shuffle(s.p[side].deck, s.rng);
+                    for (const side of [who, opp(who)]) { const c = s.p[side].deck.shift(); if (!c) continue; if (c.type === 'Character') enter(side, c); else s.p[side].deck.push(c); }
+                } else if (op.mode === 'prophetic') {
+                    const pl = s.p[who]; shuffle(pl.deck, s.rng);
+                    const c = pl.deck.shift(); if (!c) break;
+                    if (c.type === 'Action') {
+                        if (c.isSong) { pl.songs++; fireEvent(s, who, 'songPlayed', null); fireEvent(s, opp(who), 'oppSongPlayed', null); }
+                        fireEvent(s, who, 'actionPlayed', null);
+                        triggerEffects(s, who, c, 'play', null);
+                        pl.discard.push(c);
+                    } else { pl.deck.push(c); const o = s.p[opp(who)]; o.lore = Math.max(0, o.lore - 1); addLore(s, who, 1); }
+                }
+                break;
+            }
             case 'mostDiscard': {   // Search for Clues : le(s) joueur(s) avec le plus de cartes en main défaussent
                 const a = s.p[who].hand.length, b = s.p[opp(who)].hand.length;
                 if (a >= b) runOps(s, who, [{ op: 'discardOwn', n: op.n }], null, null);

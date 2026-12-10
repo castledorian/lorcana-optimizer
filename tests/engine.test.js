@@ -2430,3 +2430,20 @@ test('lot 122 : Attack of the Vine!, Windstorm, Discarded Armor', () => {
     applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
     assert.equal(f.tmp.resist, 2); assert.ok(f.tmp.ccr);
 });
+
+test('lot 123 : Mike Wazowski, Thomas O\'Malley, Let\'s Get Dangerous, Prophetic Vision', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const get = n => toEngineCard(en.cards.find(x => x.fullName === n));
+    for (const n of ['Mike Wazowski - Heroic Climber', "Thomas O'Malley - Savvy Vagabond", "Let's Get Dangerous", 'Prophetic Vision']) assert.equal(get(n).complete, true, n);
+    // Prophetic Vision : dessus = non-action → fond du deck, +1 lore pour moi, -1 pour l'adversaire
+    const s = game(); ink(s, 0, 10);
+    s.p[0].deck = [C('Perso', { cost: 1 })]; s.p[1].lore = 3; s.p[0].hand = [get('Prophetic Vision')];
+    applyAction(s, legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].lore, 1); assert.equal(s.p[1].lore, 2);
+    // Let's Get Dangerous : les personnages révélés entrent en jeu
+    const s2 = game(); ink(s2, 0, 10);
+    s2.p[0].deck = [C('Ami', { cost: 2 })]; s2.p[1].deck = [C('Ennemi', { cost: 2 })];
+    s2.p[0].hand = [get("Let's Get Dangerous")];
+    applyAction(s2, legalActions(s2).find(x => x.t === 'play'));
+    assert.equal(s2.p[0].play.length, 1); assert.equal(s2.p[1].play.length, 1);
+});
