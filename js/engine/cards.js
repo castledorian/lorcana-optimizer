@@ -527,6 +527,7 @@ function parseCond(text) {
     if ((m = t.match(/^(\d+) or more (?:other )?cards were put into your discard this turn$/i))) return { discardedAtLeast: +m[1] };
     if (/^you discarded a card this turn$/i.test(t)) return { discardedAtLeast: 1 };
     if (/^1 or more cards have left a player's discard this turn$/i.test(t)) return { discardLeftAny: true };
+    if (/^there was an exerted character here$/i.test(t)) return { exertedHere: true };
     { const bn = t.match(/^a character named (.+?) was banished this turn$/i); if (bn) return { bannedNamed: bn[1] }; }
     if (/^the item you played has a different name than each other item you have in play$/i.test(t)) return { newItemName: true };
     if (/^you have a character in play with the highest cost, or tied for highest cost$/i.test(t)) return { highestCost: true };
@@ -559,6 +560,7 @@ function parseCond(text) {
     if ((m = t.match(/^you have (\d+) items named (.+?) in play$/i))) return { namedItems: { n: +m[1], name: m[2] } };
     if ((m = t.match(/^there's a character with (rush|evasive|bodyguard|ward|reckless|support|vanish|alert) here$/i))) return { charHereKw: m[1].toLowerCase() };
     if (/^(?:a|one of your) characters? (?:of yours )?challenged this turn$/i.test(t)) return { challengedThisTurn: true };
+    if (/^none of your characters challenged this turn$/i.test(t)) return { noChallengedThisTurn: true };
     if (/^you used Shift to play (?:this character|her|him|it)$/i.test(t)) return { usedShift: true };
     if (/^there's a card under (?:this character|him|her|it|them)$/i.test(t)) return { underAtLeast: 1 };
     if (/^this character is exerted$/i.test(t)) return { selfExerted: true };
@@ -799,6 +801,7 @@ function parseOps(body) {
     if ((rv = body.match(/^play a character with cost (\d+) or less for free\.? they gain rush\.? at the end of your turn, banish them\.?$/i))) return [{ op: 'playFree', kind: 'character', maxCost: +rv[1], from: 'hand', thenBottom: false, rush: true, banishEnd: true }];
     if ((rv = body.match(/^move up to (\d+) damage from chosen character of yours to this character\.? then, if this character has 3 or more damage, move all damage from this character to chosen opposing character\.?$/i))) return [{ op: 'moveDamageSelf', n: +rv[1] }, { op: 'moveDamageToOpp', n: 99, min: 3 }];
     if (/^(?:you may )?choose an opposing character and move 1 damage from each other character to them\.?$/i.test(body)) return [{ op: 'moveEachDamageToOpp' }];
+    if (/^characters can't challenge until the start of your next turn\.?$/i.test(body)) return [{ op: 'banChallenges' }];
     if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
@@ -937,7 +940,7 @@ function parseOps(body) {
         else if ((m = p.match(/^each opponent chooses one of their characters and deals (\d+) damage to them$/i))) ops.push({ op: 'oppDamageOne', n: +m[1] });
         else if (/^chosen opponent may put the top card of their deck into their inkwell facedown and exerted$/i.test(p)) ops.push({ op: 'oppRamp', n: 1 });
         else if ((m = p.match(/^deal (\d+) damage to each opposing character$/i))) ops.push({ op: 'damageAll', n: +m[1] });
-        else if (/^return this (?:card|character|item) to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
+        else if (/^return this (?:card|character|item)(?: from your discard)? to your hand$/i.test(p)) ops.push({ op: 'returnSelf' });
         else if ((m = p.match(/^(?:each of )?your characters (?:gets?|gain) ([+-]\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffAll', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if ((m = p.match(/^your characters gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', resist: +m[1], duration: /next/.test(m[2]) ? 'next' : 'turn' });
         else if ((m = p.match(/^your characters and locations gain Resist \+(\d+)( until the start of your next turn| this turn)$/i))) ops.push({ op: 'buffAll', resist: +m[1], locs: true, duration: /next/.test(m[2]) ? 'next' : 'turn' });

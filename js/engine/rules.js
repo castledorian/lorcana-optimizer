@@ -103,6 +103,7 @@ export function startTurn(s, isFirstTurnOfGame = false) {
     const who = s.active;
     const pl = s.p[who];
     s.turn++;
+    if (s.noChal === who) s.noChal = null;   // « jusqu'au début de votre prochain tour »
     pl.inked = false;
     pl.played = 0;
     pl.songs = 0;
@@ -250,7 +251,7 @@ function banish(s, who, inst) {
     }
     pl.play.splice(idx, 1);
     pl.discard.push(...inst.stack);
-    (s.bannedNames ||= []).push(inst.card.name);
+    s.bannedNames = (s.bannedNames || []).concat([inst.card.name]);   // copie : cloneState est superficiel
     if (inst.card.type === 'Item') { fireEvent(s, 0, 'itemBanished', inst, who); fireEvent(s, 1, 'itemBanished', inst, who); }
     if (!isCharacter(inst) && !inst.leaving) { inst.leaving = true; triggerEffects(s, who, inst.card, 'banished', null, inst); }
     if (isCharacter(inst) && !inst.leaving) {
@@ -497,6 +498,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 else if (self) banish(s, who, self);
                 break;
             }
+            case 'banChallenges': s.noChal = who; break;
             case 'drawLoreLost': draw(s, who, s.loreLost || 0); break;
             case 'oppDiscard': {
                 const o = s.p[opp(who)];
@@ -1284,6 +1286,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
     if (cond.noChallenge && pl.challenges > 0) return false;
     if (cond.oppLoreAtMost != null && s.p[opp(who)].lore > cond.oppLoreAtMost) return false;
     if (cond.oppReadyAtLeast != null && s.p[opp(who)].play.filter(i => isCharacter(i) && !i.exerted).length < cond.oppReadyAtLeast) return false;
+    if (cond.exertedHere && !(inst && s.p.some(q => q.play.some(i => isCharacter(i) && i.at === inst.id && i.exerted)))) return false;
     if (cond.charHere && !(inst && pl.play.some(i => isCharacter(i) && i.at === inst.id))) return false;
     if (cond.oneHere && !(inst && pl.play.filter(i => isCharacter(i) && i.at === inst.id).length === 1)) return false;
     if (cond.atLocation && !(inst && inst.at != null)) return false;
@@ -1301,6 +1304,7 @@ function condOk(s, who, cond, card, trigger, inst = null) {
         if (!self || !(self.under >= cond.underAtLeast)) return false;
     }
     if (cond.playedSong && !(pl.songs > 0)) return false;
+    if (cond.noChallengedThisTurn && pl.challenges > 0) return false;
     if (cond.challengedThisTurn && !(pl.challenges > 0)) return false;
     if (cond.usedShift && !(inst && inst.shiftedNow)) return false;
     if (cond.selfExerted && !(inst && inst.exerted)) return false;
@@ -1605,7 +1609,7 @@ export function legalActions(s) {
             seenQuest.add(sig);
             actions.push({ t: 'quest', id: inst.id });
         }
-        if (payOk && ready && !cant(inst, 'challenge') && !seenChallenge.has(sig)) {
+        if (payOk && ready && !cant(inst, 'challenge') && s.noChal == null && !seenChallenge.has(sig)) {
             seenChallenge.add(sig);
             const seenT = new Set();
             for (const tg of challengeTargets(s, who, inst)) {

@@ -3308,3 +3308,37 @@ test('lot 177 : Luisa Madrigal - Confident Climber déplace ses dégâts', () =>
     assert.equal(l.damage, 0);        // 3 dégâts atteints : tout part vers l'adversaire
     assert.equal(cible.damage, 3);
 });
+
+test('lot 178 : The Frozen Vine - Monstrous Plant', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const fv = toEngineCard(en.cards.find(x => x.fullName === 'The Frozen Vine - Monstrous Plant'));
+    assert.equal(fv.complete, true);
+    const mk = exerted => {
+        const s = game(); ink(s, 0, 5);
+        const loc = put(s, 1, fv);
+        const ch = put(s, 1, C('Occupant')); ch.at = loc.id; ch.exerted = exerted;
+        s.p[0].hand = [toEngineCard({ fullName: 'Bannir', name: 'Bannir', type: 'Action', cost: 1, fullText: 'Banish chosen location.' })];
+        applyAction(s, legalActions(s).find(a => a.t === 'play'));
+        return s;
+    };
+    const s = mk(true);
+    assert.equal(s.p[1].play.some(i => i.card === fv), false);
+    assert.equal(s.p[1].hand.includes(fv), true, 'revient en main');
+    const s2 = mk(false);
+    assert.equal(s2.p[1].hand.includes(fv), false);
+    assert.equal(s2.p[1].discard.includes(fv), true);
+});
+
+test('lot 178 : Pocahontas - Peacekeeper interdit les défis', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const pk = toEngineCard(en.cards.find(x => x.fullName === 'Pocahontas - Peacekeeper'));
+    assert.equal(pk.complete, true);
+    const s = game(); ink(s, 0, 5);
+    put(s, 0, C('Pocahontas', { cost: 2 }));
+    const att = put(s, 0, C('Attaquant', { strength: 2 })); att.dry = true;
+    put(s, 1, C('Victime'), { exerted: true });
+    assert.ok(legalActions(s).some(a => a.t === 'challenge'), 'défi possible avant');
+    s.p[0].hand = [pk];
+    applyAction(s, legalActions(s).find(a => a.t === 'shift'));
+    assert.equal(legalActions(s).some(a => a.t === 'challenge'), false);
+});
