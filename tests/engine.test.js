@@ -1832,3 +1832,15 @@ test('lot 82 : Can\'t Hold It Back Anymore, Sabotage', () => {
     applyAction(s2, legalActions(s2).find(x => x.t === 'play' && x.h === 0));
     assert.equal(s2.p[1].play.length, 0);
 });
+
+test('lot 83 : Narrow Escape (jusqu\'à 2 cibles variées), Scream Canister', () => {
+    const n = C('Narrow', { type: 'Action', cost: 2, fullText: "Return up to 2 chosen characters, items, or locations with cost 2 or less each to their player's hand." });
+    assert.equal(n.complete, true, JSON.stringify(n.unparsed));
+    const s = game(); ink(s, 0, 3);
+    put(s, 1, C('P1', { cost: 1 })); put(s, 1, C('P2', { cost: 2 })); put(s, 1, C('Gros', { cost: 6 }));
+    s.p[0].hand = [n];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.h === 0));
+    assert.equal(s.p[1].play.length, 1); assert.equal(s.p[1].hand.length, 2);
+    const sc = toEngineCard({ fullName: 'Canister', name: 'Canister', type: 'Item', cost: 2, fullText: 'ERRATIC SCREAMS ⟳, 2 ⬡ — Exert all cards in your inkwell. Exert chosen opposing character with 2 ¤ or less.' });
+    assert.equal(sc.complete, true, JSON.stringify(sc.unparsed));
+});

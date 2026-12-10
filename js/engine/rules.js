@@ -625,6 +625,7 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 for (const sd of [0, 1]) for (const i of s.p[sd].play.slice()) if (i.card.name === nm && (i.card.type === 'Item' || i.card.type === 'Location') && i !== lastTarget.inst) banish(s, sd, i);
                 break;
             }
+            case 'exertInk': for (const c of s.p[who].inkwell) c.ready = false; break;
             case 'exertSelf': if (self) self.exerted = true; break;
             case 'exertAll': for (const t of s.p[op.side === 'own' ? who : opp(who)].play.filter(isCharacter)) if ((op.maxStr == null || strengthOf(t) <= op.maxStr) && !(op.notNamed && t.card.name === op.notNamed)) t.exerted = true; break;
             case 'oppDamageOne': {

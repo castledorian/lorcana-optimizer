@@ -64,6 +64,7 @@ function sentences(text) {
     for (let piece of cleaned) {
         piece = piece.replace(/^If you removed damage this way, /i, 'If you do, ');
         const prev = merged[merged.length - 1];
+        if (prev && /exert all cards in your inkwell\.?$/i.test(prev)) { merged[merged.length - 1] = `${prev.replace(/\.$/, '')}. ${piece}`; continue; }
         const dm = prev && piece.match(/^if you do, (.+)$/i);
         if (dm && /choose and discard (?:a|an) (?:\w+ )?card\.?$/i.test(prev)) { merged[merged.length - 1] = `${prev.replace(/\.$/, '')} to ${dm[1]}`; continue; }
         if (prev && (CONTINUATION.test(piece) || (/^if (?:it's|that card)/i.test(piece) && /(?:reveal|look at) the top card of your deck\.?$/i.test(prev))) && !KEYWORD_LINE.test(prev)) merged[merged.length - 1] = `${prev.replace(/\.$/, '')}. ${piece}`;
@@ -508,8 +509,11 @@ function parseTargetedOp(p, ops) {
     p = p.replace(/\b(?:one|up to \d+) of your (?:other )?characters\b/i, 'chosen character of yours');
     let times = 1;
     p = p.replace(/\bchosen characters and\/or locations\b/i, 'chosen characters or locations');
-    const multi = p.match(/\bup to (\d+) chosen (opposing |exerted |damaged )?characters( or locations)?\b/i);
-    if (multi) { times = +multi[1]; p = p.replace(multi[0], `chosen ${multi[2] || ''}character${multi[3] ? ' or location' : ''}`).replace(/\bget\b/i, 'gets').replace(/\bgain\b/i, 'gains').replace(/\bcan't\b/i, "can't"); }
+    const multi3 = p.match(/\bup to (\d+) chosen characters, items, or locations\b/i);
+    if (multi3) { p = p.replace(multi3[0], 'chosen character, item, or location').replace(/ each\b/, ''); }
+    const multi = p.match(/\bup to (\d+) chosen (opposing |exerted |damaged )?characters( or locations)?\b/i) || (multi3 ? [multi3[0], multi3[1]] : null);
+    if (multi && multi3) times = +multi3[1];
+    else if (multi) { times = +multi[1]; p = p.replace(multi[0], `chosen ${multi[2] || ''}character${multi[3] ? ' or location' : ''}`).replace(/\bget\b/i, 'gets').replace(/\bgain\b/i, 'gains').replace(/\bcan't\b/i, "can't"); }
     const before = ops.length;
     const another = /\banother chosen\b/i.test(p);
     if (another) p = p.replace(/\banother chosen\b/i, 'chosen');
@@ -775,6 +779,7 @@ function parseOps(body) {
         else if (/^banish the challenging character$/i.test(p)) ops.push({ op: 'banishChallenger' });
         else if (/^(?:this character|he|she|it) takes no damage from the challenge$/i.test(p)) ops.push({ op: 'noChDamage' });
         else if (/^move all damage counters from all other characters to that character$/i.test(p)) ops.push({ op: 'gatherDamage' });
+        else if (/^exert all cards in your inkwell$/i.test(p)) ops.push({ op: 'exertInk' });
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
