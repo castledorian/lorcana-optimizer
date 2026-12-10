@@ -268,6 +268,15 @@ function parseCond(text) {
     if ((m = t.match(/^an opponent has (\d+) or more ready characters in play$/i))) return { oppReadyAtLeast: +m[1] };
     if (/^you have a character here$/i.test(t)) return { charHere: true };
     if (/^this character is at a location$/i.test(t)) return { atLocation: true };
+    if ((m = t.match(/^(?:you have (another|a) |(a) )((?:\w+)(?: or \w+)*) character (?:in play|is in play)$/i)) && !/^(?:named|with)$/i.test(m[3])) {
+        const anySide = /is in play$/i.test(t);
+        return { anyTraits: m[3].toLowerCase().split(/ or /), other: /another/i.test(m[1] || ''), anySide };
+    }
+    if (/^an opponent has an exerted character in play$/i.test(t)) return { oppExerted: true };
+    if ((m = t.match(/^there's a song card in your discard$/i))) return { songDiscardAtLeast: 1 };
+    if ((m = t.match(/^you have (\d+) or more items in play$/i))) return { itemsAtLeast: +m[1] };
+    if (/^a character of yours quested this turn$/i.test(t)) return { questedThisTurn: true };
+    if (/^an opponent has more cards in their inkwell than you$/i.test(t)) return { oppMoreInk: true };
     if ((m = t.match(/^you have (\d+) or more cards in your inkwell$/i))) return { inkAtLeast: +m[1] };
     if (/^this character has no damage$/i.test(t)) return { noDamage: true };
     if (/^this character has damage$/i.test(t)) return { hasDamage: true };
@@ -465,6 +474,20 @@ function parseOps(body) {
         }
         else if (/^(?:they|them|he|she|that character) can't ready at the start of their next turn$/i.test(p)) ops.push({ op: 'restrict', what: 'ready', duration: 'next', ref: 'last' });
         else if ((m = p.match(/^play (?:a|an) (character|item|location)(?: card)?(?: with cost (\d+) or less)?(?: from your (hand|discard))? for free$/i))) ops.push({ op: 'playFree', kind: m[1].toLowerCase(), maxCost: m[2] ? +m[2] : 99, from: m[3] ? m[3].toLowerCase() : 'hand' });
+        else if ((m = p.match(/^move up to (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i)) || (m = p.match(/^move (\d+) damage(?: counters?)? from chosen character(?: of yours)? to chosen opposing character$/i))) ops.push({ op: 'moveDamage', n: +m[1] });
+        else if (/^banish all opposing damaged characters$/i.test(p)) ops.push({ op: 'banishAll', side: 'opp', damaged: true });
+        else if ((m = p.match(/^banish all (characters|items|locations)$/i))) ops.push({ op: 'banishAll', side: 'both', kind: m[1].toLowerCase().replace(/s$/, '') });
+        else if (/^exert all opposing characters$/i.test(p)) ops.push({ op: 'exertAll', side: 'opp' });
+        else if ((m = p.match(/^deal (\d+) damage to each of your other characters$/i))) ops.push({ op: 'damageOwn', n: +m[1] });
+        else if ((m = p.match(/^put (chosen .+?) into your inkwell facedown(?: and exerted)?$/i)) && parseTarget(m[1])) ops.push({ op: 'inkTarget', target: parseTarget(m[1]) });
+        else if ((m = p.match(/^put (chosen .+?) on the bottom of (?:their player's|its player's) deck$/i)) && parseTarget(m[1])) ops.push({ op: 'bottomTarget', target: parseTarget(m[1]) });
+        else if ((m = p.match(/^choose and discard (?:a|an) (song|character|action|item|location)? ?card to (.+)$/i)) || (m = p.match(/^choose and discard (a) card to (.+)$/i))) {
+            const inner = parseOps(m[2]);
+            if (!inner) return null;
+            ops.push({ op: 'discardThen', kind: /^(song|character|action|item|location)$/i.test(m[1] || '') ? m[1].toLowerCase() : null, ops: inner });
+        }
+        else if ((m = p.match(/^you and another chosen player each get (\d+) ink drops?$/i))) { ops.push({ op: 'ramp', n: +m[1] }); ops.push({ op: 'oppRamp', n: +m[1] }); }
+        else if (/^(?:look at chosen opponent's hand|chosen player reveals their hand)$/i.test(p)) ops.push({ op: 'noop' });
         else if ((m = p.match(/^remove up to (\d+) damage from each of your characters$/i))) ops.push({ op: 'healAll', n: +m[1] });
         else if (/^each opponent chooses and banishes one of their characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'banish' });
         else if (/^each opponent chooses and exerts one of their ready characters$/i.test(p)) ops.push({ op: 'oppForce', what: 'exert' });
