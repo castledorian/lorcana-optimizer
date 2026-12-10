@@ -4,6 +4,7 @@ import { showToast } from '../ui/toast.js';
 import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { analyzeSynergies } from '../lab/synergies.js';
 import { loadCollection, saveCollection, mergeCollection, missingFor, rankDecks } from '../lab/collection.js';
 import { importDeckFromText } from '../core/deck-io.js';
 import { listVersions, saveVersion, deleteVersion, diffCards } from '../lab/versions.js';
@@ -38,6 +39,7 @@ export function createLabView() {
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
+        { id: 'synergies', label: 'Synergies', render: renderSynergies },
         { id: 'collection', label: 'Ma collection', render: renderCollection },
         { id: 'versions', label: 'Versions du deck', render: renderVersions },
         { id: 'replay', label: 'Rejouer une partie', render: renderReplay },
@@ -160,6 +162,26 @@ export function createLabView() {
             } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
         });
+    }
+
+    // ---------- Synergies ----------
+    async function renderSynergies(deck) {
+        const db = store.cardDB;
+        body.innerHTML = '<p style="color:var(--text-muted);">Analyse…</p>';
+        await db.ensureEnglish();
+        if (destroyed || current !== 'synergies') return;
+        const entries = deck.cards.map(({ fullName, quantity }) => ({ card: db.englishCard(db.getCardById(fullName)), quantity })).filter(e => e.card);
+        const r = analyzeSynergies(entries);
+        const nm = n => esc(db.translateFullName(n, 'en', db.language));
+        const ul = (arr, f, empty) => arr.length ? `<ul style="margin:4px 0 0 18px; font-size:14px;">${arr.map(f).join('')}</ul>` : `<p style="color:var(--text-muted); font-size:14px; margin:4px 0;">${empty}</p>`;
+        const h = s => `<h4 style="color:var(--accent-gold); margin:16px 0 4px;">${s}</h4>`;
+        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Synergies du deck</h3>
+            <p style="color:var(--text-muted); font-size:14px;">Détection sur le texte des cartes : classifications partagées, chaînes de Shift, chansons et chanteurs, objets, lieux et personnages nommés. Ce sont des pistes, pas des verdicts.</p>
+            ${h('Classifications fortes')}${ul(r.groups, g => `<li><strong>${esc(g.trait)}</strong> : ${g.count} cartes</li>`, 'Aucune classification partagée par 6 cartes ou plus.')}
+            ${h('Chaînes de Shift')}${ul(r.chains, c => `<li>${c.ok ? '✅' : '⚠️'} ${nm(c.name)} : ${c.bases} carte(s) de base disponible(s)${c.ok ? '' : ' (trop peu pour la poser régulièrement)'}</li>`, 'Aucune carte avec Shift.')}
+            ${h('Cartes qui récompensent une classification')}${ul(r.payoffs, p => `<li>${nm(p.card)} → ${esc(p.need)} (${p.supply} partenaire${p.supply > 1 ? 's' : ''})</li>`, 'Aucune.')}
+            ${r.songs ? `${h('Chansons et chanteurs')}<p style="font-size:14px;">${r.songs.songs} chanson(s) · ${r.songs.singers} carte(s) avec Singer</p>` : ''}
+            ${h('⚠️ Cartes ou groupes orphelins')}${ul(r.orphans, o => `<li><strong>${nm(o.card)}</strong> : ${esc(o.reason)}</li>`, 'Aucun problème détecté.')}`;
     }
 
     // ---------- Ma collection ----------
