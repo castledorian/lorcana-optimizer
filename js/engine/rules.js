@@ -396,11 +396,14 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
                 const top = pl.deck.splice(0, op.n);
                 const worth = c => (c.type === 'Character' ? c.lore * 3 + c.strength + c.willpower * 0.5 : 4) - c.cost * 0.2 + (c.inkable ? 0 : 1);
                 const picked = [];
+                const doneGrp = new Set();
                 for (const t of op.take) {
-                    const ok = c => !picked.includes(c) && (!t.kind || (t.kind === 'song' ? c.isSong : c.type.toLowerCase() === t.kind))
+                    if (t.grp && doneGrp.has(t.grp)) continue;
+                    const ok = c => !picked.includes(c) && (!t.named || c.name === t.named) && (!t.kind || (t.kind === 'song' ? c.isSong : c.type.toLowerCase() === t.kind))
                         && (!t.trait || (c.traits || []).includes(t.trait)) && (t.maxCost == null || c.cost <= t.maxCost);
                     const cands = top.filter(ok).sort((a, b) => worth(b) - worth(a)).slice(0, t.max);
                     picked.push(...cands);
+                    if (t.grp && cands.length) doneGrp.add(t.grp);
                 }
                 lastOk = picked.length > 0;
                 for (const c of picked) { top.splice(top.indexOf(c), 1); pl.hand.push(c); }
@@ -495,6 +498,16 @@ function runOps(s, who, ops, targetId, self = null, lastIn = null) {
             case 'damageOwn': for (const t of s.p[who].play.filter(i => isCharacter(i) && i !== self)) damage(s, who, t, op.n); break;
             case 'oppRamp': { const o = s.p[opp(who)]; for (let k = 0; k < op.n && o.deck.length; k++) o.inkwell.push({ card: o.deck.shift(), ready: false }); break; }
             case 'noop': break;
+            case 'putUnder': {
+                const pl = s.p[who];
+                const targets = op.boost ? pl.play.filter(i => i.card.boost && (isCharacter(i) || isLocation(i))) : (self ? [self] : []);
+                if (!targets.length || !pl.deck.length) { lastOk = false; break; }
+                const t = targets.slice().sort((a, b) => (b.under || 0) - (a.under || 0))[0];
+                pl.deck.shift();
+                t.under = (t.under || 0) + 1;
+                fireEvent(s, who, 'putUnder', t);
+                break;
+            }
             case 'loreSelfStrength': if (self) addLore(s, who, Math.min(op.max, strengthOf(self))); break;
             case 'moveSelf': {
                 const locs = s.p[who].play.filter(i => isLocation(i) && i.id !== self?.at).sort((a, b) => b.card.lore - a.card.lore);
@@ -674,6 +687,7 @@ function fireEvent(s, who, name, subject = null) {
             if (e.once && src.usedOnce) continue;
             const f = e.filter || {};
             if (f.other && subject === src) continue;
+            if (f.self && subject !== src) continue;
             if (f.trait && !(subject?.card.traits || []).includes(f.trait)) continue;
             if (f.kind && subject && subject.card.type.toLowerCase() !== f.kind) continue;
             if (e.cond && !condOk(s, who, e.cond, src.card, name, src)) continue;
@@ -975,6 +989,7 @@ export function applyAction(s, a) {
             pl.deck.shift();
             inst.under = (inst.under || 0) + 1;
             inst.boosted = true;
+            fireEvent(s, who, 'putUnder', inst);
             break;
         }
         case 'move': {
