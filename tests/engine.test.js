@@ -3674,3 +3674,29 @@ test('lot 188 : Fergus - Outpost Builder', () => {
     assert.ok(!s2.p[0].play.includes(locB));
     assert.equal(foe.damage + target.damage, 4);
 });
+
+test('lot 189 : Baymax - Amped Up (Shift en ink drops, Supercharge)', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const bay = toEngineCard(en.cards.find(x => x.fullName === 'Baymax - Amped Up'));
+    assert.equal(bay.complete, true);
+    // Shift : retirer 2 ink drops (pas d'encre normale)
+    const s = game();
+    put(s, 0, C(bay.name, { cost: 1 }));
+    s.p[0].hand = [bay]; s.p[0].drops = 1;
+    assert.ok(!legalActions(s).some(a => a.t === 'shift'));
+    s.p[0].drops = 2;
+    const sh = legalActions(s).find(a => a.t === 'shift');
+    assert.ok(sh);
+    applyAction(s, sh);
+    assert.equal(s.p[0].drops, 0);
+    assert.ok(s.p[0].play.some(i => i.card === bay));
+    // Supercharge : un ink drop devient une carte du paquet dans la réserve, épuisée
+    const s2 = game(); put(s2, 0, bay);
+    s2.p[0].deck = [C('Dessus'), C('Dessous')];
+    s2.p[0].hand = [toEngineCard({ fullName: 'Drop', name: 'Drop', type: 'Action', cost: 0, fullText: 'Get 1 ink drop.' })];
+    const w0 = s2.p[0].inkwell.length;
+    applyAction(s2, legalActions(s2).find(a => a.t === 'play'));
+    assert.equal(s2.p[0].inkwell.length, w0 + 1);
+    assert.equal(s2.p[0].inkwell[w0].ready, false);
+    assert.equal(s2.p[0].drops || 0, 0);
+});

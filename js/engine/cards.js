@@ -143,6 +143,9 @@ export function parseEffects(card) {
         if ((m = s.match(/^Resist \+?(\d+)$/i))) { keywords.resist += +m[1]; continue; }
         if ((m = s.match(/^Challenger \+?(\d+)$/i))) { keywords.challenger += +m[1]; continue; }
         if ((m = s.match(/^Singer (\d+)$/i))) { keywords.singer = +m[1]; continue; }
+        if ((m = s.match(/^Shift Remove (\d+) ink drops (?:SUPERCHARGE )?(If you would get an ink drop, you may put the top card of your deck into your inkwell facedown and exerted instead)$/i))) { keywords.shift = 99; keywords.shiftDrops = +m[1]; keywords.supercharge = true; continue; }
+        if ((m = s.match(/^Shift Remove (\d+) ink drops$/i))) { keywords.shift = 99; keywords.shiftDrops = +m[1]; continue; }   // Baymax : le Shift se paie en ink drops
+        if (/^If you would get an ink drop, you may put the top card of your deck into your inkwell facedown and exerted instead$/i.test(s)) { keywords.supercharge = true; continue; }
         if ((m = s.match(/^Shift (\d+)$/i))) { keywords.shift = +m[1]; continue; }
         if (/^Universal Shift/i.test(s)) { keywords.universalShift = true; unparsed.push(raw); continue; }
 
@@ -1195,6 +1198,8 @@ export function toEngineCard(raw) {
         mustBeChosen: !!keywords.mustBeChosen,
         oppSingerDamaged: !!keywords.oppSingerDamaged,
         shiftDisc: keywords.shiftDisc || 0,
+        shiftDrops: keywords.shiftDrops || 0,
+        supercharge: !!keywords.supercharge,
         moveDiscOnce: keywords.moveDiscOnce || 0,
         altPlay: keywords.altPlay || null,
         altShift: keywords.altShift || null,
