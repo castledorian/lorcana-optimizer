@@ -804,6 +804,7 @@ function parseOps(body) {
         else if ((m = p.match(/^(?:you )?gain (\d+) lore unless their player pays (\d+)(?: ⬡)?$/i))) ops.push({ op: 'loreUnlessPay', n: +m[1], cost: +m[2] });
         else if ((m = p.match(/^the other character gets? \+(\d+) (¤|◊) this turn$/i))) ops.push({ op: 'buffMoved', [m[2] === '¤' ? 'strength' : 'lore']: +m[1] });
         else if ((m = p.match(/^exert them to (.+)$/i)) && parseOps(m[1])) ops.push({ op: 'exertSubj' }, ...parseOps(m[1]));
+        else if ((m = p.match(/^each player gets (a|an|one|two|three|\d+) ink drops? and gains (\d+) lore$/i))) ops.push({ op: 'drops', n: num(m[1].toLowerCase()), both: true }, { op: 'loreBoth', n: +m[2] });
         else if (/^this damage can't be reduced by resist$/i.test(p) && ops.length && ['damage', 'damageAll'].includes(ops[ops.length - 1].op)) ops[ops.length - 1].pierce = true;
         else if (/^(?:he|she|it) can't quest for the rest of this turn$/i.test(p) && ops.length && ops[ops.length - 1].op === 'readySelf') ops[ops.length - 1].noQuest = true;
         else if ((m = body.match(/^reveal the top (two|three|four|five|\d+) cards of your deck\.?\s*put revealed (character|item|action|location|song) cards into your hand\.?\s*put the rest on the bottom of your deck in any order\.?$/i)) && !ops.length) { return [{ op: 'dig', n: num(m[1].toLowerCase()), take: [{ kind: m[2].toLowerCase(), trait: null, max: 99, maxCost: null }], rest: 'bottom' }]; }
