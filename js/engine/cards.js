@@ -781,6 +781,7 @@ function parseOps(body) {
     if (/^(?:sing together \d+ )?choose 2 characters of yours\.? if one of them is cost 3 or less, return both to your hand\.?$/i.test(body)) return [{ op: 'pocoLoco' }];
     if (/^choose a character\.? banish all other characters with the same name as that character\.?$/i.test(body)) return [{ op: 'oneAndOnly' }];
     if (/^each player chooses 2 of their characters and puts them into their inkwell facedown and exerted\.?$/i.test(body)) return [{ op: 'eachInkTwo' }];
+    if ((rv = body.match(/^(?:you may )?choose and discard an? (\w+) character card or an? (location|item|action) card from your hand\.? if you do, deal (\d+) damage to chosen character\.?$/i))) return [{ op: 'discardMatch', trait: rv[1], kind: rv[2].toLowerCase() }, { op: 'ifDone', ops: [{ op: 'damage', n: +rv[3], target: parseTarget('chosen character') }] }];
     if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];

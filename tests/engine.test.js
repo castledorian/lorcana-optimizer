@@ -3064,3 +3064,16 @@ test('lot 164 : Lady Tremaine - Scornful Snob', () => {
     applyAction(s, legalActions(s).find(x => x.t === 'play'));
     assert.equal(s.p[1].play[0].damage, 1);
 });
+
+test('lot 165 : Sprout - Experiment 509', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const sp = toEngineCard(en.cards.find(x => x.fullName === 'Sprout - Experiment 509'));
+    assert.equal(sp.complete, true);
+    const s = game(); ink(s, 0, 10); ink(s, 1, 10);
+    const v = put(s, 1, C('Victime')); v.card.willpower = 5;
+    const loc = C('Lieu', { type: 'Location', cost: 1 });
+    s.p[0].hand = [sp, loc];
+    applyAction(s, legalActions(s).find(x => x.t === 'play' && x.card?.name === sp.name) || legalActions(s).find(x => x.t === 'play'));
+    assert.equal(s.p[0].discard.some(c => c.type === 'Location'), true);
+    assert.equal(v.damage, 2);
+});
