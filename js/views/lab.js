@@ -3,6 +3,7 @@
 import { store } from '../store.js';
 import metaStore from '../core/meta-store.js';
 import { toEngineDeck, deckFidelity } from '../engine/cards.js';
+import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
 import { matchupMatrix, overall, compareVersions, swapCard } from '../lab/stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,7 +30,8 @@ export function createLabView() {
 
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
-        { id: 'ab', label: 'Test A/B d’une carte', render: renderAB }
+        { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
+        { id: 'hands', label: 'Main de départ & pioche', render: renderHands }
     ];
     let current = TABS[0].id;
 
@@ -146,6 +148,37 @@ export function createLabView() {
                     <span style="color:var(--text-muted); font-size:13px;">(${(r.lo * 100).toFixed(1)} à ${(r.hi * 100).toFixed(1)}, ${r.a.games} parties par version)</span></p><p>${verdict}</p>`;
             } catch (e) { console.error(e); out.innerHTML = '<p style="color:var(--text-muted);">Erreur pendant la simulation.</p>'; }
             busy = false; btn.disabled = false;
+        });
+    }
+
+    // ---------- Main de départ ----------
+    function renderHands(deck) {
+        const db = store.cardDB;
+        const cards = deck.cards.flatMap(({ fullName, quantity }) => {
+            const c = db.getCardById(fullName);
+            return c ? Array(quantity).fill({ fullName, cost: c.cost, inkwell: !!c.inkwell }) : [];
+        });
+        const first = simulateHands(cards, { trials: 5000, useMulligan: true });
+        const table = drawTable(deck.cards.slice().sort((a, b) => b.quantity - a.quantity || a.fullName.localeCompare(b.fullName)), { maxTurn: 6, onPlay: true });
+        const tableD = drawTable(deck.cards, { maxTurn: 6, onPlay: false });
+        const cell = p => `<td style="text-align:right; padding:2px 8px; ${p >= 0.9 ? 'color:#4caf50;' : p < 0.5 ? 'color:var(--text-muted);' : ''}">${Math.round(p * 100)} %</td>`;
+        const head = Array.from({ length: 6 }, (_, i) => `<th style="text-align:right; padding:2px 8px;">T${i + 1}</th>`).join('');
+        body.innerHTML = `<h3 style="color:var(--accent-gold); margin-bottom:8px;">Main de départ</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">5 000 mains simulées. Une main est « bonne » avec au moins 2 cartes encrables et 2 cartes de coût ≤ 3. Mulligan simulé : on remet les cartes de coût ≥ 5 et les encrables au-delà de 3.</p>
+            <p><strong>Bonne main d’emblée : ${pct(first.goodBefore)}</strong> · après mulligan : <strong>${pct(first.good)}</strong> (mulligan dans ${pct(first.mulliganRate)} des cas)</p>
+            <p style="color:var(--text-muted); font-size:13px;">En moyenne, main finale : ${first.avgInkable.toFixed(1)} cartes encrables et ${first.avgCheap.toFixed(1)} cartes de coût ≤ 3.</p>
+            <div style="margin:12px 0;"><button id="hand-draw" type="button" ${BTN}>🃏 Tirer une main</button></div>
+            <div id="hand-out" style="margin-bottom:24px;"></div>
+            <h3 style="color:var(--accent-gold); margin-bottom:8px;">Probabilité d’avoir vu chaque carte</h3>
+            <p style="color:var(--text-muted); font-size:14px; margin-bottom:8px;">Au moins un exemplaire parmi les cartes vues au tour N, en jouant en premier (pas de pioche au tour 1). <label><input type="checkbox" id="hand-draw-first"> en jouant en second</label></p>
+            <table id="hand-table" style="font-size:13px; border-collapse:collapse;"></table>`;
+        const tbl = body.querySelector('#hand-table');
+        const fill = rows => { tbl.innerHTML = `<thead><tr style="color:var(--text-muted);"><th style="text-align:left; padding:2px 8px;">Carte (exemplaires)</th>${head}</tr></thead><tbody>${rows.map(r => `<tr><td style="padding:2px 8px;">${esc(r.fullName)} <span style="color:var(--text-muted);">×${r.quantity}</span></td>${r.byTurn.map(cell).join('')}</tr>`).join('')}</tbody>`; };
+        fill(table);
+        body.querySelector('#hand-draw-first').addEventListener('change', e => fill(e.target.checked ? tableD : table));
+        body.querySelector('#hand-draw').addEventListener('click', () => {
+            const shuffled = cards.slice().sort(() => Math.random() - 0.5), hand = shuffled.slice(0, 7);
+            body.querySelector('#hand-out').innerHTML = `<p style="font-size:14px;">${isGoodHand(hand) ? '✅ Bonne main' : '⚠️ Main à mulligan'}</p><ul style="list-style:none; padding:0; font-size:14px;">${hand.sort((a, b) => a.cost - b.cost).map(c => `<li>${c.cost} ⬡ — ${esc(c.fullName)}${c.inkwell ? ' <span style="color:var(--text-muted);">(encrable)</span>' : ''}</li>`).join('')}</ul>`;
         });
     }
 
