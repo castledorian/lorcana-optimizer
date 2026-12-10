@@ -3649,3 +3649,28 @@ test('lot 187 : Bobby Zimuruski donne une capacité aux objets nommés', () => {
     applyAction(s, acts[0]);
     assert.equal((s.p[0].drops || 0), before + 1);
 });
+
+test('lot 188 : Fergus - Outpost Builder', () => {
+    const en = JSON.parse(fs.readFileSync(new URL('../data/en.json', import.meta.url), 'utf8'));
+    const fer = toEngineCard(en.cards.find(x => x.fullName === 'Fergus - Outpost Builder'));
+    assert.equal(fer.complete, true);
+    // Épuisé pendant mon tour : un lieu de coût ≤ 4 de la main entre en jeu gratuitement
+    const s = game(); const f = put(s, 0, fer); f.dry = true;
+    s.p[0].hand = [C('Petit lieu', { type: 'Location', cost: 3, willpower: 5, lore: 1 }), C('Gros lieu', { type: 'Location', cost: 6, willpower: 5, lore: 1 })];
+    applyAction(s, legalActions(s).find(a => a.t === 'quest'));
+    assert.ok(s.p[0].play.some(i => i.card.name === 'Petit lieu'));
+    assert.ok(!s.p[0].play.some(i => i.card.name === 'Gros lieu'));
+    // Un lieu attaqué et banni : 4 dégâts sur un personnage
+    const s2 = game(1); const f2 = put(s2, 0, fer);
+    const locA = put(s2, 0, C('Lieu A', { type: 'Location', cost: 1, willpower: 5, lore: 1 }));
+    const locB = put(s2, 0, C('Lieu B', { type: 'Location', cost: 1, willpower: 1, lore: 1 }));
+    f2.at = locA.id;
+    const foe = put(s2, 1, C('Brute', { strength: 4, willpower: 9 })); foe.dry = true;
+    const target = put(s2, 1, C('Cible', { strength: 1, willpower: 9 })); target.exerted = true;
+    refreshStatics(s2);
+    const ch = legalActions(s2).find(a => a.t === 'challenge' && a.id === foe.id && a.target === locB.id);
+    assert.ok(ch);
+    applyAction(s2, ch);
+    assert.ok(!s2.p[0].play.includes(locB));
+    assert.equal(foe.damage + target.damage, 4);
+});

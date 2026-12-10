@@ -438,6 +438,7 @@ function parseEvent(s) {
     if (hq && !/^a$/i.test(hq[1])) return { trigger: 'allyQuest', filter: { here: true, trait: hq[1].toLowerCase() }, once, myTurn, oppTurn, body };
     if (/^one of your actions deals damage to an opposing character$/i.test(phrase)) return { trigger: 'actionDamagedOpp', filter: {}, once, myTurn, oppTurn, body };
     if (/^one of your characters is chosen for support$/i.test(phrase)) return { trigger: 'chosenSupport', filter: {}, once, myTurn, oppTurn, body };
+    if (/^a location is challenged and banished$/i.test(phrase)) return { trigger: 'locChBanished', filter: {}, once, myTurn, oppTurn, body };
     if (/^a card is put into your inkwell$/i.test(phrase)) return { trigger: 'inkAdded', filter: {}, once, myTurn, oppTurn, body };
     if (/^a character is banished while here$/i.test(phrase)) return { trigger: 'charBanished', filter: { here: true, side: 'any' }, once, myTurn, oppTurn, body };
     if (/^a character banishes another character in a challenge while here$/i.test(phrase)) return { trigger: 'allyBanishChallenge', filter: { here: true }, once, myTurn, oppTurn, body };
@@ -850,6 +851,7 @@ function parseOps(body) {
     if (/^put a character card from your discard under this item faceup\.?$/i.test(body)) return [{ op: 'putDiscardUnder' }];
     if (/^this turn, you may play characters from under this item\.?$/i.test(body)) return [{ op: 'playUnderTurn' }];
     if (/^look at the top card of your deck\.? you may put it on either the top or the bottom of your deck\.?$/i.test(body)) return [{ op: 'tuiLook' }];
+    if (/^(?:you may )?play a location from your hand or discard with cost (\d+) or less for free\.?$/i.test(body)) return [{ op: 'playLocFree', maxCost: +body.match(/cost (\d+)/i)[1] }];
     if ((rv = body.match(/^(?:you may )?deal (\d+) damage to this character\.? if you do, draw a card\.?$/i))) return [{ op: 'damageSelf', n: +rv[1] }, { op: 'ifDone', ops: [{ op: 'draw', n: 1 }] }];
     if (/^they choose and discard a card\.?$/i.test(body)) return [{ op: 'chooserDiscard' }];
     if (/^deal damage equal to this character's ¤ to another chosen character\.?$/i.test(body)) return [{ op: 'chDmgSplash', mode: 'strength', count: 1 }];
