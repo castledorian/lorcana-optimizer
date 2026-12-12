@@ -14,50 +14,33 @@ import { runTournament } from '../engine/simulate.js';
 export function createDeckBuilderView() {
     const container = document.createElement('div');
 
-    // Header
+    // Barre d'outils (le titre de page est dans la coquille)
     const header = document.createElement('header');
     header.className = 'header';
-    header.innerHTML = `
-        <div class="header-container">
-            <div class="header-top">
-                <div class="brand">
-                    <div class="title">Lorcana Deck Builder</div>
-                </div>
-                <div class="nav-links">
-                    <a href="#cards" class="nav-link">Cartes</a>
-                    <a href="#deck" class="nav-link active">Deck Builder</a>
-                    <a href="#analyze" class="nav-link">Analyse</a>
-                </div>
-            </div>
-        </div>
-    `;
+    header.innerHTML = '<div class="header-container"></div>';
     container.appendChild(header);
 
     const topRow = document.createElement('div');
-    topRow.style.display = 'flex';
-    topRow.style.gap = '12px';
-    topRow.style.alignItems = 'center';
-    topRow.style.marginBottom = '12px';
-    topRow.style.flexWrap = 'wrap';
+    topRow.className = 'toolbar toolbar--center';
     topRow.appendChild(createLanguageSelector());
 
     // Boutons Importer / Exporter
     const importBtn = document.createElement('button');
-    importBtn.className = 'clear-filters-btn';
-    importBtn.textContent = '📥 Importer';
-    importBtn.style.cssText = 'font-size:12px; padding:6px 12px;';
+    importBtn.className = 'btn';
+    importBtn.type = 'button';
+    importBtn.textContent = 'Importer';
     topRow.appendChild(importBtn);
 
     const exportBtn = document.createElement('button');
-    exportBtn.className = 'clear-filters-btn';
-    exportBtn.textContent = '📤 Exporter';
-    exportBtn.style.cssText = 'font-size:12px; padding:6px 12px;';
+    exportBtn.className = 'btn';
+    exportBtn.type = 'button';
+    exportBtn.textContent = 'Exporter';
     topRow.appendChild(exportBtn);
 
     const metaBtn = document.createElement('button');
-    metaBtn.className = 'clear-filters-btn';
-    metaBtn.textContent = '🏆 Deck méta auto';
-    metaBtn.style.cssText = 'font-size:12px; padding:6px 12px;';
+    metaBtn.className = 'btn';
+    metaBtn.type = 'button';
+    metaBtn.textContent = 'Deck méta auto';
     topRow.appendChild(metaBtn);
 
     header.querySelector('.header-container').appendChild(topRow);
@@ -90,15 +73,16 @@ export function createDeckBuilderView() {
 
     // --- Zone d'import (modale) ---
     const importArea = document.createElement('div');
-    importArea.style.cssText = 'display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:200; justify-content:center; align-items:center;';
+    importArea.className = 'dialog-backdrop';
     importArea.innerHTML = `
-        <div style="background:var(--surface-color); padding:24px; border-radius:12px; max-width:600px; width:90%;">
-            <h3 style="color:var(--accent-gold); margin-bottom:12px;">Importer un deck</h3>
-            <textarea id="import-textarea" rows="10" style="width:100%; background:var(--bg-color); color:var(--text-main); border:1px solid var(--border-color); border-radius:8px; padding:12px; font-family:monospace; resize:vertical;"></textarea>
-            <div id="import-message" style="margin-top:8px; font-size:13px; color:var(--text-muted);"></div>
-            <div style="display:flex; gap:12px; margin-top:16px; justify-content:flex-end;">
-                <button id="import-cancel-btn" class="clear-filters-btn">Annuler</button>
-                <button id="import-load-btn" class="clear-filters-btn" style="background:var(--accent-gold); color:#000; border:none;">Importer</button>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="import-title">
+            <h2 class="panel-title" id="import-title">Importer un deck</h2>
+            <p class="lead">Collez une liste au format « 4 Nom de la carte », une carte par ligne (export de duels.ink ou Dreamborn).</p>
+            <label class="field field--wide">Liste de cartes<textarea id="import-textarea" rows="10"></textarea></label>
+            <div id="import-message" class="hint" role="status"></div>
+            <div class="toolbar toolbar--end">
+                <button id="import-cancel-btn" type="button" class="btn">Annuler</button>
+                <button id="import-load-btn" type="button" class="btn btn--primary">Importer</button>
             </div>
         </div>
     `;
@@ -112,7 +96,7 @@ export function createDeckBuilderView() {
 
     // Gestion de l'import
     importBtn.addEventListener('click', () => {
-        importArea.querySelector('h3').textContent = 'Importer un deck';
+        importArea.querySelector('#import-title').textContent = 'Importer un deck';
         importArea.style.display = 'flex';
         importTextarea.value = '';
         importMessage.textContent = '';
@@ -253,7 +237,7 @@ export function createDeckBuilderView() {
         const fallback = () => {
             // Copie automatique impossible : on affiche la liste pour la copier à la main.
             importArea.style.display = 'flex';
-            importArea.querySelector('h3').textContent = 'Exporter le deck (copiez le texte)';
+            importArea.querySelector('#import-title').textContent = 'Exporter le deck (copiez le texte)';
             const area = importArea.querySelector('#import-textarea');
             area.value = text;
             area.select();

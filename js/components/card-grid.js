@@ -5,7 +5,7 @@ export function createCardGrid({ cards, onCardClick, onHover, onLeave }) {
     grid.className = 'cards-grid';
 
     if (!cards.length) {
-        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted)">Aucune carte trouvée</div>';
+        grid.innerHTML = '<div class="notice notice--wide">Aucune carte trouvée</div>';
         return grid;
     }
 

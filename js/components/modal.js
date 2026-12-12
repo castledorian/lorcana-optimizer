@@ -46,7 +46,7 @@ export function createModal() {
         modal.querySelector('#modalBody').innerHTML = `
             <div class="modal-image-wrap"><img ${cardImgAttrs(card, 'full')} alt="${card.fullName}" class="modal-image"></div>
             <div class="modal-details">
-                <h3>${card.name || ''} ${card.version ? `<span style="font-size:14px;font-weight:normal;color:var(--text-muted)">— ${card.version}</span>` : ''}</h3>
+                <h3>${card.name || ''} ${card.version ? `<span class="modal-version">— ${card.version}</span>` : ''}</h3>
                 ${unplayable ? `<div class="modal-unplayable">${unplayable}</div>` : ''}
                 <div class="modal-detail-grid">
                     <div class="modal-detail"><span class="modal-detail-label">Type</span><span class="modal-detail-value">${type}</span></div>

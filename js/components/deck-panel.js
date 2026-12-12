@@ -6,7 +6,7 @@ import { cardImgAttrs } from '../ui/card-image.js';
 export function createDeckPanel() {
     const panel = document.createElement('div');
     panel.className = 'deck-panel';
-    panel.innerHTML = '<h2>Mon Deck</h2><div id="deckCards"></div><div class="deck-stats" id="deckStats"></div><button id="clearDeck" style="width:100%; margin-top:12px; padding:8px; border:1px solid var(--border-color); background:var(--surface-card); color:var(--text-main); border-radius:6px; cursor:pointer;">Vider le deck</button>';
+    panel.innerHTML = '<h2>Mon Deck</h2><div id="deckCards"></div><div class="deck-stats" id="deckStats"></div><button id="clearDeck" type="button" class="btn btn--block">Vider le deck</button>';
 
     const deckCardsEl = panel.querySelector('#deckCards');
     const deckStatsEl = panel.querySelector('#deckStats');
