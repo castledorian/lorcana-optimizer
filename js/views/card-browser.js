@@ -12,32 +12,15 @@ import { translations, colorHexMap } from '../i18n.js';
 export function createCardBrowserView() {
     const container = document.createElement('div');
 
-    // Header (titre seul, sans logo)
+    // Barre d'outils : recherche, langue et filtres (le titre de page est dans la coquille)
     const header = document.createElement('header');
     header.className = 'header';
-    header.innerHTML = `
-        <div class="header-container">
-            <div class="header-top">
-                <div class="brand">
-                    <div class="title">Lorcana Card Viewer</div>
-                </div>
-                <div class="nav-links">
-                    <a href="#cards" class="nav-link active">Cartes</a>
-                    <a href="#deck" class="nav-link">Deck Builder</a>
-                    <a href="#analyze" class="nav-link">Analyse</a>
-                </div>
-            </div>
-        </div>
-    `;
+    header.innerHTML = '<div class="header-container"></div>';
     container.appendChild(header);
 
     // Barre de recherche + langue
     const searchLangRow = document.createElement('div');
-    searchLangRow.style.display = 'flex';
-    searchLangRow.style.gap = '12px';
-    searchLangRow.style.alignItems = 'center';
-    searchLangRow.style.marginBottom = '12px';
-    searchLangRow.style.flexWrap = 'wrap';
+    searchLangRow.className = 'toolbar toolbar--center';
 
     let searchQuery = '';
     const onSearch = (q) => { searchQuery = q; applyFiltersAndRender(); };
