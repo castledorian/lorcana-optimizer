@@ -14,61 +14,18 @@ import { simulateMatches } from '../engine/simulate.js';
 export function createDeckAnalyzerView() {
     const container = document.createElement('div');
 
-    // ---------- Header ----------
-    const header = document.createElement('header');
-    header.className = 'header';
-    header.innerHTML = `
-        <div class="header-container">
-            <div class="header-top">
-                <div class="brand">
-                    <div class="title">Lorcana Optimizer</div>
-                </div>
-                <div class="nav-links">
-                    <a href="#cards" class="nav-link">Cartes</a>
-                    <a href="#deck" class="nav-link">Deck Builder</a>
-                    <a href="#analyze" class="nav-link active">Analyse</a>
-                </div>
-            </div>
-        </div>
-    `;
-    container.appendChild(header);
-
-    // ---------- Contenu principal ----------
+    // ---------- Contenu principal : une section (panneau) par outil, titres h2 ----------
     const main = document.createElement('div');
-    main.style.padding = '20px';
-    main.style.maxWidth = '1200px';
-    main.style.margin = '0 auto';
+    main.className = 'analyzer';
     container.appendChild(main);
 
-    const title = document.createElement('h2');
-    title.textContent = 'Analyse du deck';
-    title.style.color = 'var(--accent-gold)';
-    title.style.marginBottom = '20px';
-    main.appendChild(title);
-
-    const content = document.createElement('div');
-    content.id = 'analyzer-content';
-    main.appendChild(content);
-
-    const simSection = document.createElement('div');
-    simSection.id = 'simulation-section';
-    simSection.style.marginTop = '40px';
-    main.appendChild(simSection);
-
-    const gameSection = document.createElement('div');
-    gameSection.id = 'game-section';
-    gameSection.style.marginTop = '40px';
-    main.appendChild(gameSection);
-
-    const optSection = document.createElement('div');
-    optSection.id = 'optimization-section';
-    optSection.style.marginTop = '40px';
-    main.appendChild(optSection);
-
-    const metaSection = document.createElement('div');
-    metaSection.id = 'meta-section';
-    metaSection.style.marginTop = '40px';
-    main.appendChild(metaSection);
+    const makeSection = id => { const el = document.createElement('section'); el.id = id; el.className = 'panel'; main.appendChild(el); return el; };
+    const content = makeSection('analyzer-content');
+    const simSection = makeSection('simulation-section');
+    const gameSection = makeSection('game-section');
+    const optSection = makeSection('optimization-section');
+    const replaceSection = makeSection('replace-section');
+    const metaSection = makeSection('meta-section');
 
     let isDestroyed = false;
     let simTimeoutId = null;
@@ -77,11 +34,8 @@ export function createDeckAnalyzerView() {
         if (isDestroyed) return;
         const deck = store.currentDeck;
         if (!deck) {
-            content.innerHTML = '<p style="color:var(--text-muted);">Deck non initialisé.</p>';
-            simSection.innerHTML = '';
-            gameSection.innerHTML = '';
-            optSection.innerHTML = '';
-            metaSection.innerHTML = '';
+            content.innerHTML = '<p class="notice">Deck non initialisé.</p>';
+            [simSection, gameSection, optSection, replaceSection, metaSection].forEach(s => { s.innerHTML = ''; });
             return;
         }
 
@@ -90,11 +44,10 @@ export function createDeckAnalyzerView() {
 
         // --- Simulation Monte Carlo ---
         simSection.innerHTML = `
-            <h3 style="color:var(--accent-gold); margin-bottom:12px;">Performance par carte (simulation Monte Carlo)</h3>
-            <button id="run-simulation-btn" class="clear-filters-btn" style="font-size:14px; padding:8px 16px;">
-                ⚡ Lancer la simulation (500 parties)
-            </button>
-            <div id="sim-results" style="margin-top:16px;"></div>
+            <h2 class="panel-title">Performance par carte</h2>
+            <p class="lead">Simulation Monte Carlo : à quelle fréquence chaque carte est jouée, encrée ou reste coincée en main.</p>
+            <div class="actions"><button id="run-simulation-btn" type="button" class="btn btn--primary">Lancer la simulation (500 parties)</button></div>
+            <div id="sim-results" class="table-wrap" aria-live="polite"></div>
         `;
         const runSimBtn = simSection.querySelector('#run-simulation-btn');
         const simResultsDiv = simSection.querySelector('#sim-results');
@@ -110,24 +63,19 @@ export function createDeckAnalyzerView() {
 
         // --- Optimisation ---
         optSection.innerHTML = `
-            <h3 style="color:var(--accent-gold); margin-bottom:12px;">Optimisation des quantités (Copy Optimizer)</h3>
-            <button id="run-optimizer-btn" class="clear-filters-btn" style="font-size:14px; padding:8px 16px;">
-                ⚡ Lancer l'optimisation (500 simulations par carte)
-            </button>
-            <div id="opt-results" style="margin-top:16px;"></div>
+            <h2 class="panel-title">Optimisation des quantités</h2>
+            <p class="lead">Teste, carte par carte, combien d’exemplaires donnent les meilleurs résultats (Copy Optimizer).</p>
+            <div class="actions"><button id="run-optimizer-btn" type="button" class="btn btn--primary">Lancer l'optimisation (500 simulations par carte)</button></div>
+            <div id="opt-results" class="table-wrap" aria-live="polite"></div>
         `;
-        optSection.insertAdjacentHTML('beforeend', `
-            <h3 style="color:var(--accent-gold); margin:28px 0 12px;">Remplacements suggérés</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">
-                Cherche dans vos encres des cartes plus efficaces que les plus faibles du deck, en tenant compte de la courbe d'encre et de la méta, puis vérifie chaque échange par simulation.
-            </p>
-            <button id="run-replace-btn" class="clear-filters-btn" style="font-size:14px; padding:8px 16px;">
-                🔄 Suggérer des remplacements
-            </button>
-            <div id="replace-results" style="margin-top:16px;"></div>
-        `);
-        const replaceBtn = optSection.querySelector('#run-replace-btn');
-        const replaceResultsDiv = optSection.querySelector('#replace-results');
+        replaceSection.innerHTML = `
+            <h2 class="panel-title">Remplacements suggérés</h2>
+            <p class="lead">Cherche dans vos encres des cartes plus efficaces que les plus faibles du deck, en tenant compte de la courbe d'encre et de la méta, puis vérifie chaque échange par simulation.</p>
+            <div class="actions"><button id="run-replace-btn" type="button" class="btn btn--primary">Suggérer des remplacements</button></div>
+            <div id="replace-results" class="table-wrap" aria-live="polite"></div>
+        `;
+        const replaceBtn = replaceSection.querySelector('#run-replace-btn');
+        const replaceResultsDiv = replaceSection.querySelector('#replace-results');
         replaceBtn.addEventListener('click', () => {
             if (isDestroyed || !store.cardDB || !store.cardDB.ready) return;
             runReplacements(deck, replaceBtn, replaceResultsDiv);
@@ -149,59 +97,52 @@ export function createDeckAnalyzerView() {
         if (!deck) return;
         const decksHtml = renderRealMetaDecks(deck);
         if (!metaStore.hasData) {
-            metaSection.innerHTML = decksHtml + '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3><p style="color:var(--text-muted);">Pas encore de statistiques de méta réelles : les chiffres précédemment affichés étaient des exemples fictifs et ont été retirés. Les suggestions de remplacement s\'appuient pour l\'instant sur la courbe d\'encre, les statistiques des cartes et la simulation.</p>';
+            metaSection.innerHTML = decksHtml || '<h2 class="panel-title">Méta</h2><p class="notice">Aucune donnée méta disponible. Les suggestions s’appuient sur la courbe d’encre, les statistiques des cartes et la simulation.</p>';
             return;
         }
         const deckColors = getDeckColors(deck);
         if (deckColors.length === 0) {
-            metaSection.innerHTML = '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3><p style="color:var(--text-muted);">Ajoutez des cartes pour connaître le winrate de cet archétype.</p>';
+            metaSection.innerHTML = decksHtml + '<h3 class="panel-sub">Données méta</h3><p class="notice">Ajoutez des cartes pour connaître le winrate de cet archétype.</p>';
             return;
         }
 
-        let html = '<h3 style="color:var(--accent-gold); margin-bottom:12px;">Données Méta</h3>';
+        let html = '<h3 class="panel-sub">Données méta</h3>';
 
         // Winrate global
         const winrate = metaStore.getArchetypeWinrate(deckColors);
         if (winrate !== null) {
-            html += `<p>Winrate global de <strong>${deckColors.join('/')}</strong> : <span style="color:var(--accent-gold); font-weight:bold;">${winrate}%</span></p>`;
+            html += `<p>Winrate global de <strong>${deckColors.join('/')}</strong> : <span class="accent">${winrate} %</span></p>`;
         } else {
-            html += `<p style="color:var(--text-muted);">Pas encore de données pour ${deckColors.join('/')}.</p>`;
+            html += `<p class="notice">Pas encore de données pour ${deckColors.join('/')}.</p>`;
         }
 
         // Matchups
         const matchups = metaStore.getMatchups(deckColors);
         if (matchups.length > 0) {
-            html += '<h4 style="color:var(--accent-gold); margin-top:16px;">Matchups</h4><ul style="list-style:none; padding:0;">';
+            html += '<h3 class="panel-sub">Matchups</h3><ul class="plain-list">';
             matchups.forEach(m => {
                 const isA = m.archetypeA === deckColors.join('/');
                 const opponent = isA ? m.archetypeB : m.archetypeA;
                 const myWinrate = isA ? m.winrateA : m.winrateB;
                 const colorClass = myWinrate >= 50 ? '#4caf50' : '#f44336';
-                html += `<li style="margin-bottom:4px;">
-                    <span style="color:var(--text-muted);">vs ${opponent}</span> :
-                    <span style="color:${colorClass}; font-weight:bold;">${myWinrate.toFixed(1)}%</span>
-                    <span style="color:var(--text-muted); font-size:12px;"> (${m.gamesPlayed} parties)</span>
-                </li>`;
+                html += `<li><span class="muted">vs ${opponent}</span> : <strong class="${myWinrate >= 50 ? 'good' : 'bad'}">${myWinrate.toFixed(1)} %</strong> <span class="hint">(${m.gamesPlayed} parties)</span></li>`;
             });
             html += '</ul>';
         } else {
-            html += '<p style="color:var(--text-muted);">Aucune donnée de matchup.</p>';
+            html += '<p class="notice">Aucune donnée de matchup.</p>';
         }
 
         // Cartes performantes du deck (si données méta)
-        html += '<h4 style="color:var(--accent-gold); margin-top:16px;">Winrate des cartes (méta)</h4>';
+        html += '<h3 class="panel-sub">Winrate des cartes (méta)</h3>';
         let cardFound = false;
         deck.cards.forEach(({ fullName }) => {
             const wr = metaStore.getCardWinrate(fullName);
             if (wr !== null) {
                 cardFound = true;
-                html += `<div style="display:flex; justify-content:space-between; font-size:13px; margin:4px 0;">
-                    <span>${fullName}</span>
-                    <span style="color:${wr>=50?'#4caf50':'#f44336'}; font-weight:bold;">${wr}%</span>
-                </div>`;
+                html += `<div class="meter-label"><span>${fullName}</span><strong class="${wr >= 50 ? 'good' : 'bad'}">${wr} %</strong></div>`;
             }
         });
-        if (!cardFound) html += '<p style="color:var(--text-muted);">Aucune donnée pour ces cartes.</p>';
+        if (!cardFound) html += '<p class="notice">Aucune donnée pour ces cartes.</p>';
 
         metaSection.innerHTML = decksHtml + html;
     }
@@ -211,34 +152,34 @@ export function createDeckAnalyzerView() {
         if (!metaStore.hasDecks || !store.cardDB || !store.cardDB.ready) return '';
         const db = store.cardDB;
         const info = metaStore.decksInfo;
-        const link = info?.url ? `<a href="${escapeHtml(info.url)}" target="_blank" rel="noopener" style="color:var(--accent-gold);">${escapeHtml(sourceLabel(info))}</a>` : escapeHtml(sourceLabel(info));
-        let html = `<h3 style="color:var(--accent-gold); margin-bottom:6px;">Decks méta réels</h3>
-            <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">${metaStore.decks.length} decks · source : ${link}</p>`;
+        const link = info?.url ? `<a href="${escapeHtml(info.url)}" target="_blank" rel="noopener">${escapeHtml(sourceLabel(info))}</a>` : escapeHtml(sourceLabel(info));
+        let html = `<h2 class="panel-title">Decks méta réels</h2>
+            <p class="lead">${metaStore.decks.length} decks · source : ${link}</p>`;
         if (!db.isLoaded('en')) {
             db.ensureEnglish().then(() => { if (!isDestroyed && store.currentDeck === deck) updateMetaSection(deck); }).catch(() => {});
-            return html + '<p style="color:var(--text-muted);">Chargement…</p>';
+            return html + '<p class="notice">Chargement…</p>';
         }
         const toLocal = name => db.translateFullName(name, 'en', db.language);
         const mine = deck.cards.map(({ fullName, quantity }) => ({ fullName: db.translateFullName(fullName, db.language, 'en'), quantity }));
-        if (mine.length === 0) return html + '<p style="color:var(--text-muted);">Ajoutez des cartes pour comparer votre deck aux decks méta.</p>';
+        if (mine.length === 0) return html + '<p class="notice">Ajoutez des cartes pour comparer votre deck aux decks méta.</p>';
         const close = closestMetaDecks(mine, metaStore.decks, 3);
         const stats = d => [d.winrate != null ? `${d.winrate} % de victoires` : (d.criteria || ''), d.games ? `${d.games} parties` : '', d.lists ? `${d.lists} listes` : ''].filter(Boolean).join(', ');
-        html += '<ul style="list-style:none; padding:0;">' + close.map(c => {
+        html += '<ul class="plain-list">' + close.map(c => {
             const index = metaStore.decks.indexOf(c.deck);
-            return `<li style="margin-bottom:6px;"><strong>${escapeHtml(c.deck.archetype)}</strong>
-                <span style="color:var(--text-muted); font-size:13px;">${escapeHtml(stats(c.deck))}</span> :
-                <span style="color:var(--accent-gold); font-weight:600;">${Math.round(c.similarity * 100)} % de cartes en commun</span>
-                <button type="button" class="clear-filters-btn" data-meta-load="${index}" style="font-size:12px; padding:3px 10px; margin-left:6px;">Charger</button></li>`;
+            return `<li><strong>${escapeHtml(c.deck.archetype)}</strong>
+                <span class="hint">${escapeHtml(stats(c.deck))}</span> :
+                <span class="accent">${Math.round(c.similarity * 100)} % de cartes en commun</span>
+                <button type="button" class="btn btn--sm" data-meta-load="${index}">Charger</button></li>`;
         }).join('') + '</ul>';
         const best = close[0];
         if (best && best.similarity >= 0.3 && best.missing.length) {
             const list = arr => arr.slice(0, 12).map(e => `<li>${e.quantity} × ${escapeHtml(toLocal(e.fullName))}</li>`).join('');
-            html += `<div style="display:flex; gap:24px; flex-wrap:wrap; font-size:13px; margin-top:8px;">
-                <div><h4 style="color:var(--accent-gold);">Dans « ${escapeHtml(best.deck.archetype)} », pas dans le vôtre</h4><ul>${list(best.missing)}</ul></div>
-                <div><h4 style="color:var(--accent-gold);">Dans le vôtre, pas dans « ${escapeHtml(best.deck.archetype)} »</h4><ul>${list(best.extra)}</ul></div>
+            html += `<div class="columns">
+                <div><h3 class="panel-sub">Dans « ${escapeHtml(best.deck.archetype)} », pas dans le vôtre</h3><ul class="bullet-list">${list(best.missing)}</ul></div>
+                <div><h3 class="panel-sub">Dans le vôtre, pas dans « ${escapeHtml(best.deck.archetype)} »</h3><ul class="bullet-list">${list(best.extra)}</ul></div>
             </div>`;
         }
-        return html + '<div style="margin-bottom:28px;"></div>';
+        return html;
     }
 
     metaSection.addEventListener('click', e => {
@@ -271,7 +212,7 @@ export function createDeckAnalyzerView() {
     function runSimulation(deck, btn, resultsDiv) {
         if (isDestroyed) return;
         btn.disabled = true;
-        btn.textContent = '⏳ Simulation en cours... (quelques secondes)';
+        btn.textContent = 'Simulation en cours… (quelques secondes)';
         resultsDiv.innerHTML = '';
         if (simTimeoutId) clearTimeout(simTimeoutId);
         simTimeoutId = setTimeout(() => {
@@ -280,11 +221,11 @@ export function createDeckAnalyzerView() {
                 const perfMap = evaluateCardPerformance(deck, store.cardDB, 500);
                 resultsDiv.innerHTML = renderPerformanceTable(perfMap, deck);
             } catch (e) {
-                resultsDiv.innerHTML = '<p style="color:var(--text-muted);">Erreur lors de la simulation.</p>';
+                resultsDiv.innerHTML = '<p class="notice notice--error">Erreur lors de la simulation.</p>';
                 console.error(e);
             }
             btn.disabled = false;
-            btn.textContent = '⚡ Relancer la simulation';
+            btn.textContent = 'Relancer la simulation';
             simTimeoutId = null;
         }, 50);
     }
@@ -292,7 +233,7 @@ export function createDeckAnalyzerView() {
     function runOptimizer(deck, btn, resultsDiv) {
         if (isDestroyed) return;
         btn.disabled = true;
-        btn.textContent = '⏳ Optimisation en cours... (peut être long)';
+        btn.textContent = 'Optimisation en cours… (peut être long)';
         resultsDiv.innerHTML = '';
         if (simTimeoutId) clearTimeout(simTimeoutId);
         simTimeoutId = setTimeout(() => {
@@ -301,11 +242,11 @@ export function createDeckAnalyzerView() {
                 const results = optimizeCopies(deck, store.cardDB, 500);
                 resultsDiv.innerHTML = renderOptimizationResults(results);
             } catch (e) {
-                resultsDiv.innerHTML = '<p style="color:var(--text-muted);">Erreur lors de l\'optimisation.</p>';
+                resultsDiv.innerHTML = '<p class="notice notice--error">Erreur lors de l\'optimisation.</p>';
                 console.error(e);
             }
             btn.disabled = false;
-            btn.textContent = '⚡ Relancer l\'optimisation';
+            btn.textContent = 'Relancer l\'optimisation';
             simTimeoutId = null;
         }, 50);
     }
@@ -313,18 +254,13 @@ export function createDeckAnalyzerView() {
     function renderGameSection(deck) {
         const total = deck.getTotalCards();
         gameSection.innerHTML = `
-            <h3 style="color:var(--accent-gold); margin-bottom:12px;">Simulateur de parties (règles complètes)</h3>
-            <p style="color:var(--text-muted); font-size:14px; margin-bottom:12px;">
-                Deux joueurs, tour par tour : encrier, jeu des cartes, quêtes, défis (Evasive, Bodyguard, Resist, Challenger, Rush, Reckless, Ward), Shift, chansons, lieux.
-                À chaque tour l'IA explore toutes les suites d'actions possibles et joue la meilleure. Ici, votre deck joue contre lui-même (miroir) : le résultat mesure surtout sa vitesse et sa régularité.
-            </p>
-            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-                <button id="run-game-btn" class="clear-filters-btn" style="font-size:14px; padding:8px 16px;" ${total < 40 ? 'disabled' : ''}>
-                    ♟️ Simuler 100 parties
-                </button>
-                <span id="game-progress" style="color:var(--text-muted); font-size:13px;">${total < 40 ? 'Il faut au moins 40 cartes.' : ''}</span>
+            <h2 class="panel-title">Simulateur de parties</h2>
+            <p class="lead">Deux joueurs, règles complètes : encrier, quêtes, défis, Shift, chansons, lieux. À chaque tour l'IA explore les suites d'actions possibles et joue la meilleure. Ici votre deck joue contre lui-même (miroir) : le résultat mesure surtout sa vitesse et sa régularité. Pour l'affronter aux decks méta, utilisez <a href="#lab">Théorie &amp; matchups</a>.</p>
+            <div class="toolbar">
+                <button id="run-game-btn" type="button" class="btn btn--primary" ${total < 40 ? 'disabled' : ''}>Simuler 100 parties</button>
+                <span id="game-progress" class="toolbar-status" role="status">${total < 40 ? 'Il faut au moins 40 cartes.' : ''}</span>
             </div>
-            <div id="game-results" style="margin-top:16px;"></div>`;
+            <div id="game-results" aria-live="polite"></div>`;
         const btn = gameSection.querySelector('#run-game-btn');
         const progress = gameSection.querySelector('#game-progress');
         const out = gameSection.querySelector('#game-results');
@@ -348,24 +284,24 @@ export function createDeckAnalyzerView() {
                 progress.textContent = 'Erreur pendant la simulation.';
             }
             btn.disabled = false;
-            btn.textContent = '♟️ Relancer 100 parties';
+            btn.textContent = 'Relancer 100 parties';
         });
     }
 
     function runReplacements(deck, btn, resultsDiv) {
         btn.disabled = true;
-        btn.textContent = '⏳ Recherche en cours...';
+        btn.textContent = 'Recherche en cours…';
         setTimeout(() => {
             if (isDestroyed) return;
             try {
                 const suggestions = suggestReplacements(deck, store.cardDB, { metaStore, maxSuggestions: 5, simulations: 300 });
                 resultsDiv.innerHTML = renderReplacements(suggestions);
             } catch (e) {
-                resultsDiv.innerHTML = '<p style="color:var(--text-muted);">Erreur lors de la recherche de remplacements.</p>';
+                resultsDiv.innerHTML = '<p class="notice notice--error">Erreur lors de la recherche de remplacements.</p>';
                 console.error(e);
             }
             btn.disabled = false;
-            btn.textContent = '🔄 Relancer la recherche';
+            btn.textContent = 'Relancer la recherche';
         }, 50);
     }
 
@@ -393,79 +329,64 @@ export function createDeckAnalyzerView() {
 
 // ---------- Fonctions de rendu ----------
 
+const miniBar = (p, tone) => `<span class="meter meter--${tone} meter--inline" role="img" aria-label="${(p * 100).toFixed(0)} %"><span class="meter-fill" style="width:${Math.min(100, p * 100).toFixed(1)}%"></span></span>`;
+
 function renderPerformanceTable(perfMap, deck) {
-    if (!perfMap || perfMap.size === 0) return '<p style="color:var(--text-muted);">Aucune donnée de simulation disponible.</p>';
+    if (!perfMap || perfMap.size === 0) return '<p class="notice">Aucune donnée de simulation disponible.</p>';
 
     const rows = [];
     for (const [fullName, perf] of perfMap) {
         const card = store.cardDB.getCardById(fullName);
         const displayName = card ? card.fullName : fullName;
         const isPlayable = card && card.type === 'Character';
-        const playRate = isPlayable ? (perf.playRate * 100).toFixed(1) + '%' : 'Non jouable';
-        const inkRate = (perf.inkRate * 100).toFixed(1) + '%';
-        const deadRate = (perf.deadRate * 100).toFixed(1) + '%';
+        const playRate = isPlayable ? (perf.playRate * 100).toFixed(1) + ' %' : 'Non jouable';
+        const inkRate = (perf.inkRate * 100).toFixed(1) + ' %';
+        const deadRate = (perf.deadRate * 100).toFixed(1) + ' %';
         const avgCopies = isPlayable ? perf.avgCopiesPlayed.toFixed(2) : '–';
-
-        const playBar = isPlayable ? `<div style="background:var(--surface-card); height:6px; border-radius:3px; width:100px; display:inline-block; margin-left:8px;"><div style="width:${(perf.playRate*100).toFixed(1)}%; height:100%; background:#4caf50; border-radius:3px;"></div></div>` : '';
-        const deadBar = `<div style="background:var(--surface-card); height:6px; border-radius:3px; width:100px; display:inline-block; margin-left:8px;"><div style="width:${(perf.deadRate*100).toFixed(1)}%; height:100%; background:#f44336; border-radius:3px;"></div></div>`;
-
         rows.push(`
             <tr>
-                <td style="font-weight:500;">${displayName}</td>
-                <td>${playRate} ${playBar}</td>
+                <th scope="row">${escapeHtml(displayName)}</th>
+                <td>${playRate} ${isPlayable ? miniBar(perf.playRate, 'good') : ''}</td>
                 <td>${inkRate}</td>
-                <td>${deadRate} ${deadBar}</td>
-                <td>${avgCopies}</td>
-            </tr>
-        `);
+                <td>${deadRate} ${miniBar(perf.deadRate, 'bad')}</td>
+                <td class="num">${avgCopies}</td>
+            </tr>`);
     }
 
     return `
-        <table style="width:100%; border-collapse: collapse; margin-top:12px;">
-            <thead>
-                <tr style="border-bottom:1px solid var(--border-color); text-align:left;">
-                    <th style="padding:8px;">Carte</th>
-                    <th style="padding:8px;">Taux de jeu</th>
-                    <th style="padding:8px;">Taux d'encrage</th>
-                    <th style="padding:8px;">Taux de carte morte</th>
-                    <th style="padding:8px;">Copies jouées (moy.)</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${rows.join('')}
-            </tbody>
+        <table class="data-table">
+            <caption>Une ligne par carte du deck, sur 500 parties simulées.</caption>
+            <thead><tr><th scope="col">Carte</th><th scope="col">Taux de jeu</th><th scope="col">Taux d'encrage</th><th scope="col">Taux de carte morte</th><th scope="col" class="num">Copies jouées (moy.)</th></tr></thead>
+            <tbody>${rows.join('')}</tbody>
         </table>
-        <p style="color:var(--text-muted); font-size:12px; margin-top:8px;">
-            <strong>Taux de jeu</strong> : probabilité que la carte soit jouée au moins une fois (personnages uniquement).<br>
-            <strong>Taux d'encrage</strong> : probabilité qu'elle soit utilisée comme encre.<br>
-            <strong>Taux de carte morte</strong> : probabilité qu'elle reste en main sans être ni jouée ni encrée.<br>
-            <strong>Copies jouées</strong> : nombre moyen d'exemplaires mis en jeu par partie.
-        </p>
-    `;
+        <ul class="fineprint plain-list">
+            <li><strong>Taux de jeu</strong> : probabilité que la carte soit jouée au moins une fois (personnages uniquement).</li>
+            <li><strong>Taux d'encrage</strong> : probabilité qu'elle soit utilisée comme encre.</li>
+            <li><strong>Taux de carte morte</strong> : probabilité qu'elle reste en main sans être ni jouée ni encrée.</li>
+            <li><strong>Copies jouées</strong> : nombre moyen d'exemplaires mis en jeu par partie.</li>
+        </ul>`;
 }
 
 function renderGameStats(stats, fidelity) {
     const games = stats.games || 1;
-    const pct = n => `${((n / games) * 100).toFixed(0)} %`;
     const decided = stats.wins[0] + stats.wins[1];
     const firstShare = decided ? (stats.byFirst[0] / decided) * 100 : 50;
     const avgTurns = stats.turns / games / 2; // tours par joueur
     const fid = Math.round(fidelity.ratio * 100);
-    const fidColor = fid >= 80 ? '#4caf50' : fid >= 50 ? '#ff9800' : '#f44336';
+    const fidTone = fid >= 80 ? 'good' : fid >= 50 ? 'warn' : 'bad';
     const missing = fidelity.incomplete.slice(0, 12).map(c => `<li><strong>${escapeHtml(c.id)}</strong> : ${escapeHtml(c.unparsed.slice(0, 2).join(' / ').slice(0, 140))}</li>`).join('');
+    const card = (label, value) => `<div class="stat-card"><div class="stat-card-label">${label}</div><div class="stat-card-value">${value}</div></div>`;
     return `
-        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;">
-            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Parties</div><div style="font-size:24px; font-weight:700;">${stats.games}</div></div>
-            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Victoire du joueur qui commence</div><div style="font-size:24px; font-weight:700;">${firstShare.toFixed(0)} %</div></div>
-            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Durée moyenne</div><div style="font-size:24px; font-weight:700;">${avgTurns.toFixed(1)} tours</div></div>
-            <div class="stat-card"><div style="color:var(--text-muted); font-size:12px;">Lore moyen en fin de partie</div><div style="font-size:24px; font-weight:700;">${(stats.lore[0] / games).toFixed(1)}</div></div>
+        <div class="stat-grid">
+            ${card('Parties', stats.games)}
+            ${card('Victoire du joueur qui commence', firstShare.toFixed(0) + ' %')}
+            ${card('Durée moyenne', avgTurns.toFixed(1) + ' tours')}
+            ${card('Lore moyen en fin de partie', (stats.lore[0] / games).toFixed(1))}
         </div>
-        <p style="margin-top:14px; font-size:13px;">
-            Fidélité aux règles : <strong style="color:${fidColor};">${fid} %</strong> des cartes du deck sont entièrement modélisées.
-            ${fid < 100 ? 'Pour les autres, les mots-clés et les statistiques sont appliqués, mais certains effets de texte sont ignorés : le résultat est une estimation.' : ''}
-        </p>
-        ${missing ? `<details style="margin-top:8px; font-size:13px; color:var(--text-muted);"><summary style="cursor:pointer;">Effets non modélisés (${fidelity.incomplete.length} cartes)</summary><ul style="padding-left:20px; margin-top:8px;">${missing}</ul></details>` : ''}
-        ${stats.truncated ? `<p style="color:var(--text-muted); font-size:12px; margin-top:8px;">${stats.truncated} tours ont dépassé le budget d'exploration (meilleur coup trouvé retenu).</p>` : ''}`;
+        <p class="hint">Fidélité aux règles : <strong class="meter-value--${fidTone}">${fid} %</strong> des cartes du deck sont entièrement modélisées.
+            ${fid < 100 ? 'Pour les autres, les mots-clés et les statistiques sont appliqués, mais certains effets de texte sont ignorés : le résultat est une estimation.' : ''}</p>
+        ${missing ? `<details class="details"><summary class="hint">Effets non modélisés (${fidelity.incomplete.length} cartes)</summary><ul class="bullet-list">${missing}</ul></details>` : ''}
+        ${stats.truncated ? `<p class="hint">${stats.truncated} tours ont dépassé le budget d'exploration (meilleur coup trouvé retenu).</p>` : ''}`;
 }
 
 function escapeHtml(str) {
@@ -474,134 +395,95 @@ function escapeHtml(str) {
 
 function renderReplacements(list) {
     if (!list || list.length === 0) {
-        return '<p style="color:var(--text-muted);">Aucun remplacement clairement meilleur trouvé dans vos encres.</p>';
+        return '<p class="notice">Aucun remplacement clairement meilleur trouvé dans vos encres.</p>';
     }
     const rows = list.map(s => `
-        <tr style="border-top:1px solid var(--border-color);">
-            <td style="padding:8px;">${s.copies} × ${escapeHtml(s.out)}</td>
-            <td style="padding:8px; color:var(--accent-gold); font-weight:600;">→ ${escapeHtml(s.in)}</td>
-            <td style="padding:8px; color:var(--text-muted); font-size:13px;">${s.reasons.map(escapeHtml).join(' · ')}</td>
+        <tr>
+            <td>${s.copies} × ${escapeHtml(s.out)}</td>
+            <td class="accent">→ ${escapeHtml(s.in)}</td>
+            <td class="muted">${s.reasons.map(escapeHtml).join(' · ')}</td>
         </tr>`).join('');
-    return `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse;">
-        <thead><tr style="text-align:left;"><th style="padding:8px;">Retirer</th><th style="padding:8px;">Ajouter</th><th style="padding:8px;">Pourquoi</th></tr></thead>
-        <tbody>${rows}</tbody></table></div>
-        <p style="color:var(--text-muted); font-size:12px; margin-top:8px;">
-            Seules les cartes légales en format Core sont proposées. Le simulateur ne modélise pas les effets des actions et objets : ils sont comparés entre eux uniquement.
-        </p>`;
+    return `<table class="data-table">
+        <thead><tr><th scope="col">Retirer</th><th scope="col">Ajouter</th><th scope="col">Pourquoi</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+        <p class="fineprint">Seules les cartes légales en format Core sont proposées. Le simulateur ne modélise pas les effets des actions et objets : ils sont comparés entre eux uniquement.</p>`;
 }
 
 function renderOptimizationResults(optResults) {
-    if (!optResults || optResults.length === 0) return '<p style="color:var(--text-muted);">Aucun résultat.</p>';
+    if (!optResults || optResults.length === 0) return '<p class="notice">Aucun résultat.</p>';
 
-    let html = `<table style="width:100%; border-collapse:collapse;">
-        <thead>
-            <tr style="border-bottom:1px solid var(--border-color); text-align:left;">
-                <th style="padding:8px;">Carte</th>
-                <th style="padding:8px;">Qté actuelle</th>
-                <th style="padding:8px;">Qté optimale</th>
-                <th style="padding:8px;">Lore moyen</th>
-                <th style="padding:8px;">Stabilité encre</th>
-                <th style="padding:8px;">Score</th>
-            </tr>
-        </thead>
-        <tbody>`;
-
+    let rows = '';
     for (const item of optResults) {
         const card = store.cardDB.getCardById(item.fullName);
         const displayName = card ? card.fullName : item.fullName;
         const currentQty = store.currentDeck.cards.find(c => c.fullName === item.fullName)?.quantity || 0;
         const best = item.results.find(r => r.quantity === item.bestQuantity);
         if (!best) continue;
-        const score = best.score.toFixed(1);
-
-        html += `<tr>
-            <td>${displayName}</td>
-            <td>${currentQty}</td>
-            <td style="font-weight:bold; color:var(--accent-gold);">${item.bestQuantity}</td>
-            <td>${best.avgLore.toFixed(1)}</td>
-            <td>${(best.inkStability*100).toFixed(1)}%</td>
-            <td>${score}</td>
+        rows += `<tr>
+            <th scope="row">${escapeHtml(displayName)}</th>
+            <td class="num">${currentQty}</td>
+            <td class="num accent">${item.bestQuantity}</td>
+            <td class="num">${best.avgLore.toFixed(1)}</td>
+            <td class="num">${(best.inkStability * 100).toFixed(1)} %</td>
+            <td class="num">${best.score.toFixed(1)}</td>
         </tr>`;
     }
-
-    html += `</tbody></table>`;
-    html += `<p style="color:var(--text-muted); font-size:12px; margin-top:8px;">
-        Score = lore moyen sur 10 tours + ½ lore au tour 6 + bonus de stabilité d'encre (×4). Les parties simulées sont identiques d'une variante à l'autre ; un changement n'est proposé que s'il gagne plus de 1 %.
-    </p>`;
-    return html;
+    return `<table class="data-table">
+        <thead><tr><th scope="col">Carte</th><th scope="col" class="num">Qté actuelle</th><th scope="col" class="num">Qté optimale</th><th scope="col" class="num">Lore moyen</th><th scope="col" class="num">Stabilité encre</th><th scope="col" class="num">Score</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+        <p class="fineprint">Score = lore moyen sur 10 tours + ½ lore au tour 6 + bonus de stabilité d'encre (×4). Les parties simulées sont identiques d'une variante à l'autre ; un changement n'est proposé que s'il gagne plus de 1 %.</p>`;
 }
 
 function renderAnalysis(a) {
-    if (a.error) return `<p style="color:var(--text-muted)">${a.error}</p>`;
+    if (a.error) return `<h2 class="panel-title">Analyse du deck</h2><p class="notice">${a.error}</p>`;
 
-    const progressBar = (value, max, color = 'var(--accent-gold)') => {
-        const pct = Math.min(100, (value / max) * 100);
-        return `<div style="background:var(--surface-card); height:8px; border-radius:4px; margin:6px 0;">
-            <div style="width:${pct}%; height:100%; background:${color}; border-radius:4px;"></div>
+    const meter = (label, valueHtml, value, max, tone) => `
+        <div class="meter-row">
+            <div class="meter-label"><span>${label}</span><span class="${tone && tone !== 'info' ? 'meter-value--' + tone : ''}">${valueHtml}</span></div>
+            <div class="meter meter--${tone || 'gold'}" role="img" aria-label="${label} : ${value}"><div class="meter-fill" style="width:${Math.min(100, (value / max) * 100)}%"></div></div>
         </div>`;
-    };
 
     const curveRows = a.costCurve.map((count, cost) => {
-        let color = 'var(--text-muted)';
-        if (cost >= 1 && cost <= 3) color = count >= 8 ? '#4caf50' : '#ff9800';
-        else if (cost >= 4 && cost <= 5) color = count >= 4 ? '#4caf50' : '#ff9800';
-        else if (cost >= 6) color = count <= 4 ? '#4caf50' : '#f44336';
-        return `
-            <div style="margin-bottom:12px;">
-                <div style="display:flex; justify-content:space-between; font-size:13px;">
-                    <span>Coût ${cost === 9 ? '9+' : cost}</span>
-                    <span style="font-weight:bold; color:${color}">${count} carte${count>1?'s':''}</span>
-                </div>
-                ${progressBar(count, 12, color)}
-            </div>`;
+        let tone = 'muted';
+        if (cost >= 1 && cost <= 3) tone = count >= 8 ? 'good' : 'warn';
+        else if (cost >= 4 && cost <= 5) tone = count >= 4 ? 'good' : 'warn';
+        else if (cost >= 6) tone = count <= 4 ? 'good' : 'bad';
+        return meter(`Coût ${cost === 9 ? '9+' : cost}`, `${count} carte${count > 1 ? 's' : ''}`, count, 12, tone === 'muted' ? 'info' : tone);
     }).join('');
 
-    const typeBars = Object.entries(a.types).map(([type, count]) => {
-        const max = Math.max(...Object.values(a.types), 1);
-        const color = type === 'Personnage' ? '#4caf50' : (type === 'Action' ? '#2196f3' : (type === 'Objet' ? '#ff9800' : (type === 'Lieu' ? '#9c27b0' : '#607d8b')));
-        return `
-            <div style="margin-bottom:10px;">
-                <div style="display:flex; justify-content:space-between; font-size:13px;">
-                    <span>${type}</span>
-                    <span>${count}</span>
-                </div>
-                ${progressBar(count, max, color)}
-            </div>`;
-    }).join('');
+    const maxType = Math.max(...Object.values(a.types), 1);
+    const typeTone = { Personnage: 'good', Action: 'info', Objet: 'warn', Lieu: 'gold' };
+    const typeBars = Object.entries(a.types).map(([type, count]) => meter(type, count, count, maxType, typeTone[type] || 'info')).join('');
 
-    const synergyItems = a.synergies.map(s => `<li>${s.message}</li>`).join('');
+    const list = (items, empty) => items.length ? `<ul class="check-list">${items.map(i => `<li>${i}</li>`).join('')}</ul>` : `<p class="muted">${empty}</p>`;
 
     return `
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:30px;">
+        <h2 class="panel-title">Analyse du deck</h2>
+        <p class="lead">Lecture rapide de la courbe, des types, de l'encre et des points faibles de votre deck.</p>
+        <div class="grid-2">
             <div>
-                <h3 style="color:var(--accent-gold); margin-bottom:10px;">Courbe de coût</h3>
+                <h3 class="panel-sub">Courbe de coût</h3>
                 ${curveRows}
             </div>
             <div>
-                <h3 style="color:var(--accent-gold); margin-bottom:10px;">Types</h3>
+                <h3 class="panel-sub">Types</h3>
                 ${typeBars}
-                <h3 style="color:var(--accent-gold); margin-top:20px; margin-bottom:10px;">Encre</h3>
-                <div style="font-size:14px;">
-                    <div>Encrables : ${a.inkableCount} / ${a.totalCards}</div>
-                    <div>Ratio : <span style="font-weight:bold; color:${a.inkRatio>=0.6?'#4caf50':'#f44336'}">${(a.inkRatio*100).toFixed(1)}%</span></div>
-                </div>
-                <h3 style="color:var(--accent-gold); margin-top:20px; margin-bottom:10px;">Probabilités</h3>
-                <div>Probabilité d'avoir au moins une carte jouable (coût ≤2) en main de départ : <strong>${(a.probEarlyPlay*100).toFixed(1)}%</strong></div>
-                <div>Probabilité d'avoir au moins une carte encrable en main : <strong>${(a.probInkable*100).toFixed(1)}%</strong></div>
+                <h3 class="panel-sub">Encre</h3>
+                <p>Encrables : ${a.inkableCount} / ${a.totalCards}</p>
+                <p>Ratio : <strong class="meter-value--${a.inkRatio >= 0.6 ? 'good' : 'bad'}">${(a.inkRatio * 100).toFixed(1)} %</strong></p>
+                <h3 class="panel-sub">Probabilités</h3>
+                <p>Au moins une carte jouable (coût ≤ 2) en main de départ : <strong>${(a.probEarlyPlay * 100).toFixed(1)} %</strong></p>
+                <p>Au moins une carte encrable en main : <strong>${(a.probInkable * 100).toFixed(1)} %</strong></p>
             </div>
         </div>
-        <div style="margin-top:30px;">
-            <h3 style="color:var(--accent-gold); margin-bottom:10px;">Points faibles</h3>
-            ${a.warnings.length ? '<ul style="color:var(--text-muted); padding-left:20px;">' + a.warnings.map(w => `<li style="margin-bottom:6px;">${w}</li>`).join('') + '</ul>' : '<p style="color:var(--text-muted);">Aucun problème détecté.</p>'}
-        </div>
-        <div style="margin-top:20px;">
-            <h3 style="color:var(--accent-gold); margin-bottom:10px;">Synergies</h3>
-            ${synergyItems ? '<ul style="color:var(--text-muted); padding-left:20px;">' + synergyItems + '</ul>' : '<p style="color:var(--text-muted);">Aucune synergie forte détectée.</p>'}
-        </div>
-        <div style="margin-top:30px; text-align:center;">
-            <h3 style="color:var(--accent-gold);">Score de cohérence</h3>
-            <div style="font-size:48px; font-weight:bold; color:var(--accent-gold);">${a.score}/100</div>
-            <p style="color:var(--text-muted);">Ce score est indicatif et reflète l'équilibre du deck.</p>
+        <h3 class="panel-sub">Points faibles</h3>
+        ${list(a.warnings, 'Aucun problème détecté.')}
+        <h3 class="panel-sub">Synergies</h3>
+        ${list(a.synergies.map(s => s.message), 'Aucune synergie forte détectée.')}
+        <div class="score-card">
+            <h3 class="panel-sub">Score de cohérence</h3>
+            <div class="result-main">${a.score}/100</div>
+            <p class="fineprint">Ce score est indicatif et reflète l'équilibre du deck.</p>
         </div>
     `;
 }
