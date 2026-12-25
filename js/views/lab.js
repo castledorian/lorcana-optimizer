@@ -13,6 +13,7 @@ import Deck from '../core/deck.js';
 import { copyLimit } from '../core/deck-rules.js';
 import { replayMatch, keyMoments } from '../lab/replay.js';
 import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
+import { swapCandidates, optimizeAgainstMeta } from '../lab/optimize.js';
 import { matchupMatrix, overall, compareVersions, swapCard, cardContributions } from '../lab/stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,6 +40,7 @@ export function createLabView() {
 
     const TABS = [
         { id: 'matchups', label: 'Matchups', render: renderMatchups },
+        { id: 'optimize', label: 'Optimiser contre la méta', render: renderOptimize },
         { id: 'ab', label: 'Test A/B d’une carte', render: renderAB },
         { id: 'contrib', label: 'Contribution des cartes', render: renderContrib },
         { id: 'hands', label: 'Main de départ & pioche', render: renderHands },
@@ -131,6 +133,51 @@ export function createLabView() {
                         sorted.map(r => `<tr><td>${esc(r.name)}</td><td>${pct(r.p)} <span class="hint">(${pct(r.lo)} – ${pct(r.hi)})</span></td><td>${bar(r.p, r.lo, r.hi)}</td></tr>`).join('')}</tbody></table>
                     <p class="hint"><strong>Pire matchup :</strong> ${esc(sorted[0].name)} (${pct(sorted[0].p)}) · <strong>Meilleur :</strong> ${esc(sorted[sorted.length - 1].name)} (${pct(sorted[sorted.length - 1].p)})</p>`;
             } catch (e) { console.error(e); out.innerHTML = '<p class="notice notice--error">Erreur pendant la simulation.</p>'; }
+            busy = false; btn.disabled = false;
+        });
+    }
+
+    // ---------- Optimiser contre la méta ----------
+    function renderOptimize(deck) {
+        const db = store.cardDB;
+        body.innerHTML = `<h2 class="panel-title">Optimiser contre la méta</h2>
+            <p class="lead">Essaie des échanges de 1 ou 2 exemplaires avec des cartes jouées dans les decks méta réels, les trie vite, puis vérifie les meilleurs sur des parties neuves contre les 10 premiers decks. Comptez quelques minutes, plus sur téléphone.</p>
+            <div class="toolbar"><button id="op-run" type="button" ${BTN}>Chercher des améliorations</button><span id="lab-progress" class="toolbar-status" role="status"></span></div>
+            <div id="lab-out" aria-live="polite"></div>
+            <p class="fineprint">Le moteur joue comme un bot, pas comme un bon joueur, et ses taux de victoire n’ont pas été comparés à de vrais résultats : testez tout changement en partie réelle avant un tournoi.</p>`;
+        const out = body.querySelector('#lab-out'), prog = body.querySelector('#lab-progress'), btn = body.querySelector('#op-run');
+        btn.addEventListener('click', async () => {
+            busy = true; btn.disabled = true; out.innerHTML = '';
+            try {
+                await db.ensureEnglish();
+                const toEn = n => db.translateFullName(n, db.language, 'en');
+                const toLocal = n => db.translateFullName(n, 'en', db.language);
+                const entries = deck.cards.map(c => ({ fullName: toEn(c.fullName), quantity: c.quantity }));
+                const getCard = n => db.englishCard(db.getCardById(toLocal(n)));
+                const build = list => toEngineDeck(list.map(e => ({ fullName: toLocal(e.fullName), quantity: e.quantity })), db);
+                const swaps = swapCandidates(entries, metaStore.decks, getCard);
+                if (!swaps.length) { out.innerHTML = '<p class="notice">Aucun échange à essayer : ce deck contient déjà les cartes de la méta pour ses encres.</p>'; }
+                else {
+                    const r = await optimizeAgainstMeta(entries, swaps, metaOpponents(10).map(o => o.deck), build, {
+                        onProgress: x => { if (!destroyed) prog.textContent = `Recherche… ${Math.round(x * 100)} %`; }
+                    });
+                    if (destroyed) return;
+                    const pts = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
+                    out.innerHTML = `<p>Deck actuel : <strong>${pct(r.winrate)}</strong> <span class="hint">(${r.tested} échanges essayés, ${r.games} parties de vérification par version)</span></p>` +
+                        (r.results.length ? `<table class="data-table"><thead><tr><th scope="col">Échange</th><th scope="col">Gain</th><th scope="col"></th></tr></thead><tbody>${r.results.map((x, i) => `<tr>
+                            <td>−${x.count} ${esc(toLocal(x.out))}<br><span class="accent">+${x.count} ${esc(toLocal(x.in))}</span></td>
+                            <td>${pts(x.gain)} pts <span class="hint">(± ${(x.margin * 100).toFixed(1)})</span><br><span class="${x.proven ? 'good' : 'muted'}">${x.proven ? 'gain confirmé' : 'non prouvé'}</span></td>
+                            <td><button type="button" class="btn btn--sm" data-apply="${i}">Appliquer</button></td></tr>`).join('')}</tbody></table>` : '<p class="notice">Aucun échange n’a fait mieux que votre deck au premier tri.</p>');
+                    out.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', () => {
+                        const d = new Deck();
+                        r.results[Number(b.dataset.apply)].entries.forEach(e => d.addCard(toLocal(e.fullName), e.quantity, copyLimit(db.getCardById(toLocal(e.fullName)))));
+                        busy = false;
+                        store.setDeck(d);
+                        showToast('Échange appliqué');
+                    }));
+                }
+                prog.textContent = '';
+            } catch (e) { console.error(e); out.innerHTML = '<p class="notice notice--error">Erreur pendant la recherche.</p>'; }
             busy = false; btn.disabled = false;
         });
     }

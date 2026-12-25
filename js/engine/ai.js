@@ -3,7 +3,7 @@
 // recherche avec élagage des doublons et budget de nœuds), évalue la position obtenue en fin
 // de tour et joue la meilleure suite. Aucune information cachée n'est utilisée (ni la main
 // adverse, ni l'ordre du deck).
-import { kw, cloneState, applyAction, legalActions, opp, isCharacter, isLocation, strengthOf, loreOf, willpowerOf, readyInk, LORE_TO_WIN, HAND_SIZE } from './rules.js';
+import { kw, numKw, cloneState, applyAction, legalActions, opp, isCharacter, isLocation, strengthOf, loreOf, willpowerOf, readyInk, LORE_TO_WIN, HAND_SIZE } from './rules.js';
 
 const WIN = 1e6;
 
@@ -12,7 +12,7 @@ const WIN = 1e6;
 /* ------------------------------------------------------------------ */
 
 /** Poids de l'évaluation (réglés par parties d'auto-jeu, voir scripts/tune-ai.mjs). */
-export const DEFAULT_WEIGHTS = { lore: 10, endgame: 6, charLore: 3.2, charStr: 1.1, charHp: 0.9, hand: 1.8, oppHand: 1.2, ink: 6, oppInk: 0.6, idleInk: 0.5, oppBoard: 1.05, location: 4, threatWin: 400, threatNear: 25, overflow: 1 };
+export const DEFAULT_WEIGHTS = { lore: 10, endgame: 6, charLore: 3.2, charStr: 1.1, charHp: 0.9, hand: 1.8, oppHand: 1.2, ink: 6, oppInk: 0.6, idleInk: 0.5, oppBoard: 1.05, location: 4, threatWin: 400, threatNear: 25, overflow: 1, risk: 0, oppLoreChar: 8 };
 let W = DEFAULT_WEIGHTS;
 
 const loreValue = l => l * W.lore + (l > 14 ? (l - 14) * W.endgame : 0);
@@ -50,6 +50,11 @@ function inkValue(n) {
     return v;
 }
 
+function vulnerable(i, attackers) {
+    const hp = willpowerOf(i) - i.damage + numKw(i, 'resist');
+    return attackers.some(a => strengthOf(a) + numKw(a, 'challenger') >= hp && (!kw(i, 'evasive') || kw(a, 'evasive') || kw(a, 'alert')));
+}
+
 export function evaluate(s, me, weights = DEFAULT_WEIGHTS) {
     W = weights;
     if (s.winner === me) return WIN - s.turn;
@@ -58,13 +63,15 @@ export function evaluate(s, me, weights = DEFAULT_WEIGHTS) {
     const them = s.p[opp(me)];
     let v = loreValue(you.lore) - loreValue(them.lore);
 
+    // Un personnage épuisé qu'un personnage adverse peut bannir en défiant risque de ne pas survivre.
+    const attackers = W.risk ? them.play.filter(isCharacter) : [];
     for (const i of you.play) {
-        if (isCharacter(i)) v += charValue(i);
+        if (isCharacter(i)) v += charValue(i) * (i.exerted && vulnerable(i, attackers) ? 1 - W.risk : 1);
         else if (isLocation(i)) v += i.card.lore * W.location + 1.5;
         else v += 1;
     }
     for (const i of them.play) {
-        if (isCharacter(i)) v -= charValue(i) * W.oppBoard;
+        if (isCharacter(i)) v -= charValue(i) * W.oppBoard + loreOf(i) * W.oppLoreChar;
         else if (isLocation(i)) v -= i.card.lore * W.location + 1.5;
         else v -= 1;
     }

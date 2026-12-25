@@ -143,7 +143,7 @@ export function createDeckBuilderView() {
     metaArea.innerHTML = `
         <div class="meta-card" role="dialog" aria-label="Deck méta automatique">
             <h3>Deck méta automatique</h3>
-            <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Les 4 meilleurs disputent ensuite une finale avec beaucoup plus de parties, qui désigne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (toutes les cartes ne sont pas encore modélisées).</p>
+            <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Les 4 meilleurs disputent ensuite une finale avec beaucoup plus de parties, qui désigne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (le bot joue mal les decks complexes : certains decks construits battent ici des decks de tournoi, ce qui serait peu probable en vrai). Pour la compétition, partez d’un deck méta réel puis utilisez « Théorie & matchups » → « Optimiser contre la méta ».</p>
             <label class="meta-option"><input type="checkbox" class="meta-modelled" checked> Uniquement des cartes dont tout le texte est modélisé (résultats fiables, decks plus simples)</label>
             <label class="meta-option meta-real-option" hidden><input type="checkbox" class="meta-real" checked> <span class="meta-real-label"></span></label>
             <div class="meta-progress" hidden><div class="meta-progress-fill"></div></div>
