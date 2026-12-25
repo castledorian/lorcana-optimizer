@@ -1,6 +1,6 @@
 // js/analyzers/card-performance-evaluator.js
 
-import { simulateGame } from '../simulation/game-simulator.js';
+import { simulateGame, createRng } from '../simulation/game-simulator.js';
 
 /**
  * Évalue la performance individuelle des cartes dans un deck via simulation Monte Carlo.
@@ -26,7 +26,7 @@ import { simulateGame } from '../simulation/game-simulator.js';
  * @param {number} [simulations=500] - Nombre de simulations (500 recommandé pour précision correcte)
  * @returns {Map<string, CardPerformance>} Clé = fullName, valeur = métriques
  */
-export function evaluateCardPerformance(deck, cardDB, simulations = 500) {
+export function evaluateCardPerformance(deck, cardDB, simulations = 500, seed = 1) {
     const totalCards = deck.getTotalCards();
     if (totalCards === 0) return new Map();
 
@@ -43,7 +43,7 @@ export function evaluateCardPerformance(deck, cardDB, simulations = 500) {
     });
 
     for (let i = 0; i < simulations; i++) {
-        const result = simulateGame(deck, cardDB, { maxTurns: 10 });
+        const result = simulateGame(deck, cardDB, { maxTurns: 10, rng: createRng(seed * 100003 + i) });
         const { metrics } = result;
 
         accumulators.forEach((acc, fullName) => {

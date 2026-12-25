@@ -1,16 +1,35 @@
+import { MAX_COPIES, copyLimit } from './deck-rules.js';
+
 // js/core/deck.js (inchangé)
 export default class Deck {
     constructor() {
         this.cards = []; // { fullName: string, quantity: number }
     }
 
-    addCard(fullName, quantity = 1) {
+    /**
+     * Ajoute des exemplaires sans dépasser `limit` (voir copyLimit).
+     * @returns {number} exemplaires réellement ajoutés
+     */
+    addCard(fullName, quantity = 1, limit = MAX_COPIES) {
         const existing = this.cards.find(c => c.fullName === fullName);
-        if (existing) {
-            existing.quantity = Math.min(4, existing.quantity + quantity);
-        } else {
-            this.cards.push({ fullName, quantity });
-        }
+        const have = existing ? existing.quantity : 0;
+        const added = Math.max(0, Math.min(quantity, limit - have));
+        if (added === 0) return 0;
+        if (existing) existing.quantity += added;
+        else this.cards.push({ fullName, quantity: added });
+        return added;
+    }
+
+    getQuantity(fullName) {
+        return this.cards.find(c => c.fullName === fullName)?.quantity || 0;
+    }
+
+    /** Retire un exemplaire (la carte disparaît à zéro). */
+    removeOne(fullName) {
+        const existing = this.cards.find(c => c.fullName === fullName);
+        if (!existing) return;
+        if (existing.quantity > 1) existing.quantity--;
+        else this.removeCard(fullName);
     }
 
     removeCard(fullName) {
@@ -56,12 +75,14 @@ export default class Deck {
         return total > 0 ? (inkable / total * 100).toFixed(1) : 0;
     }
 
-    validate() {
+    /** Problèmes du deck ; `cardDB` permet de tenir compte des limites propres à certaines cartes. */
+    validate(cardDB) {
         const errors = [];
         const totalCards = this.getTotalCards();
         if (totalCards < 60) errors.push("Le deck doit contenir au moins 60 cartes.");
         this.cards.forEach(({ fullName, quantity }) => {
-            if (quantity > 4) errors.push(`${fullName} : maximum 4 exemplaires.`);
+            const limit = copyLimit(cardDB?.getCardById(fullName));
+            if (quantity > limit) errors.push(`${fullName} : maximum ${limit} exemplaires.`);
         });
         return errors;
     }

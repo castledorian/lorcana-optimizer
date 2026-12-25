@@ -1,4 +1,5 @@
 import { startingHandProbability } from '../core/probability.js';
+import { cardType } from '../core/card-fields.js';
 
 /**
  * Analyse complète d'un deck
@@ -31,14 +32,9 @@ export function analyzeDeck(deck, cardDB) {
 
     // Types
     const types = { Personnage: 0, Action: 0, Objet: 0, Lieu: 0, Autre: 0 };
-    cards.forEach(({ type, quantity }) => {
-        if (!type) { types.Autre += quantity; return; }
-        // Mapping simple
-        if (type.toLowerCase().includes('character') || type === 'Personnage') types.Personnage += quantity;
-        else if (type.toLowerCase().includes('action') || type === 'Action') types.Action += quantity;
-        else if (type.toLowerCase().includes('item') || type === 'Objet') types.Objet += quantity;
-        else if (type.toLowerCase().includes('location') || type === 'Lieu') types.Lieu += quantity;
-        else types.Autre += quantity;
+    const TYPE_LABEL = { Character: 'Personnage', Action: 'Action', Item: 'Objet', Location: 'Lieu' };
+    cards.forEach(card => {
+        types[TYPE_LABEL[cardType(card)] || 'Autre'] += card.quantity;
     });
 
     // Encre
@@ -83,7 +79,8 @@ export function analyzeDeck(deck, cardDB) {
     });
     const synergies = [];
     Object.entries(subtypeMap).forEach(([subtype, count]) => {
-        if (count >= 8 && !['personnage', 'character', 'action', 'item', 'objet', 'lieu', 'location', 'storyborn', 'dreamborn', 'floodborn'].includes(subtype.toLowerCase())) {
+        if (count >= 8 && !['personnage', 'character', 'action', 'item', 'objet', 'lieu', 'location', 'storyborn', 'dreamborn', 'floodborn',
+            'sagengestalt', 'traumgestalt', 'flutgestalt', 'classico', 'immaginato', 'imbevuto'].includes(subtype.toLowerCase())) {
             synergies.push({
                 type: subtype,
                 count,

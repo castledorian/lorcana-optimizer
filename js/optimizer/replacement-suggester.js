@@ -6,6 +6,7 @@
 
 import { normalizeCard } from '../simulation/game-simulator.js';
 import { evaluateVariant } from './copy-optimizer.js';
+import { copyLimit } from '../core/deck-rules.js';
 
 /** Courbe cible pour 60 cartes (index = coût, 7 = 7 et plus). */
 export const TARGET_CURVE = [0, 7, 12, 12, 10, 8, 5, 6];
@@ -138,6 +139,12 @@ export function suggestReplacements(deck, cardDB, options = {}) {
         .sort((a, b) => a.rating - b.rating);
     const weakest = deckEntries.slice(0, Math.max(3, Math.ceil(deckEntries.length / 3)));
 
+    // Plancher d'encrables : un échange ne doit pas faire passer le deck sous 44 sur 60
+    // (ou sous son niveau actuel s'il est déjà plus bas).
+    const inkableCount = deckEntries.reduce((s, e) => s + (e.card.inkwell ? e.quantity : 0), 0);
+    const totalCount = deckEntries.reduce((s, e) => s + e.quantity, 0);
+    const inkFloor = Math.min(inkableCount, Math.floor((44 * totalCount) / 60));
+
     // Paires (sortante, entrante) classées par gain de note + gain de courbe.
     const pairs = [];
     const isEffectCard = card => ['Action', 'Item'].includes(normalizeCard(card).type);
@@ -146,6 +153,8 @@ export function suggestReplacements(deck, cardDB, options = {}) {
             // Le simulateur ne modélise pas les effets : une action ou un objet n'est
             // remplacé que par une autre action ou un autre objet.
             if (isEffectCard(out.card) !== isEffectCard(cand.card)) continue;
+            if (copyLimit(cand.card) < out.quantity) continue;
+            if (out.card.inkwell && !cand.card.inkwell && inkableCount - out.quantity < inkFloor) continue;
             const ratingGain = cand.rating - out.rating;
             const curveGain = curveDelta(curve, out.card.cost, cand.card.cost) * out.quantity;
             const total = ratingGain + curveGain * 0.15;

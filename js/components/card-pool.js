@@ -4,6 +4,8 @@
 import { store } from '../store.js';
 import { createSearchBar } from './search-bar.js';
 import { cardImgAttrs } from '../ui/card-image.js';
+import { copyLimit } from '../core/deck-rules.js';
+import { showToast } from '../ui/toast.js';
 
 const BATCH = 30;
 
@@ -15,8 +17,12 @@ export function createCardPool() {
     const container = document.createElement('div');
     container.className = 'card-pool';
     container.innerHTML = '<h2>Cartes disponibles</h2>';
-    const searchBar = createSearchBar({ onSearch: () => { /* branché dans la vue */ } });
+    let onSearch = () => {};
+    const searchBar = createSearchBar({ onSearch: value => onSearch(value), delay: 120 });
     container.appendChild(searchBar);
+    const filtersEl = document.createElement('div');
+    filtersEl.className = 'pool-filters';
+    container.appendChild(filtersEl);
     const gridContainer = document.createElement('div');
     gridContainer.className = 'card-pool-grid';
     container.appendChild(gridContainer);
@@ -25,6 +31,15 @@ export function createCardPool() {
 
     let list = [];
     let shown = 0;
+
+    // Pastille « ×2 » sur les cartes déjà dans le deck, mise à jour sans redessiner la liste.
+    const mark = item => {
+        const n = store.currentDeck?.getQuantity(item.dataset.fullname) || 0;
+        if (n) item.dataset.qty = `×${n}`;
+        else delete item.dataset.qty;
+    };
+    const refreshBadges = () => gridContainer.querySelectorAll('.card-pool-item').forEach(mark);
+    store.on('deck-changed', refreshBadges);
 
     const appendBatch = () => {
         if (shown >= list.length) return;
@@ -35,6 +50,7 @@ export function createCardPool() {
                 <img ${cardImgAttrs(card)} alt="${escapeAttr(card.fullName)}" loading="lazy" decoding="async">
             </div>`).join(''));
         gridContainer.appendChild(sentinel); // toujours en dernier
+        refreshBadges();
     };
 
     // Observe le bas de la liste : dans la zone qui défile (PC) et dans la page.
@@ -49,7 +65,12 @@ export function createCardPool() {
     gridContainer.addEventListener('click', e => {
         const item = e.target.closest('.card-pool-item');
         if (!item) return;
-        store.currentDeck.addCard(item.dataset.fullname);
+        const fullName = item.dataset.fullname;
+        const limit = copyLimit(store.cardDB.getCardById(fullName));
+        if (!store.currentDeck.addCard(fullName, 1, limit)) {
+            showToast(`Déjà ${limit} exemplaires (maximum)`);
+            return;
+        }
         store.emit('deck-changed', store.currentDeck);
     });
 
@@ -65,5 +86,14 @@ export function createCardPool() {
         appendBatch();
     };
 
-    return { element: container, renderPool, destroy: () => observers.forEach(o => o.disconnect()) };
+    return {
+        element: container,
+        filtersEl,
+        renderPool,
+        onSearch: callback => { onSearch = callback; },
+        destroy: () => {
+            observers.forEach(o => o.disconnect());
+            store.off('deck-changed', refreshBadges);
+        }
+    };
 }

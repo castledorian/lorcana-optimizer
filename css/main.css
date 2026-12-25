@@ -1349,3 +1349,38 @@ input[type="search"]::-webkit-search-cancel-button { filter: invert(0.7); cursor
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7); padding: 24px; width: min(600px, 100%); max-height: 94vh; overflow-y: auto;
 }
 .dialog textarea { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+
+/* ---------- Deck Builder : filtres, pastilles de quantité, erreurs ---------- */
+.pool-filters { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 12px; }
+.pool-filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pool-chip {
+    min-width: 34px; height: 34px; padding: 0 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--slate-500); border-radius: 999px; background: var(--slate-700);
+    color: var(--text-dim); font: 600 13px var(--font-sans); cursor: pointer;
+}
+.pool-chip img { width: 20px; height: 20px; }
+.pool-chip:hover { border-color: var(--gold); }
+.pool-chip[aria-pressed="true"] { border-color: var(--gold); background: rgba(242, 182, 52, 0.22); color: var(--text); }
+.card-pool-item { position: relative; }
+.card-pool-item[data-qty]::before {
+    content: attr(data-qty);
+    position: absolute; top: 6px; right: 6px; z-index: 2;
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--gold); color: var(--ink-900); font: 700 12px var(--font-sans);
+    box-shadow: 0 2px 6px rgba(3, 6, 14, 0.6);
+}
+.deck-card-quantity button:disabled { opacity: 0.35; cursor: default; }
+.deck-stats .deck-warning span { color: var(--danger); }
+.load-error { margin: 0 14px 20px; padding: 16px; border: 1px solid var(--danger); border-radius: var(--radius); text-align: center; }
+.load-error p { margin-bottom: 10px; }
+
+/* La fenêtre du tournoi passe au-dessus de la barre d'onglets et tient sur un téléphone. */
+.meta-modal { z-index: 1000; }
+@media (max-width: 600px) {
+    .meta-modal { padding: 8px; }
+    .meta-card { padding: 14px; }
+    #app .meta-table { font-size: 12.5px; }
+    #app .meta-table th, #app .meta-table td { padding: 6px 3px !important; letter-spacing: 0; }
+    .meta-table .clear-filters-btn { padding: 6px 8px; font-size: 12px; }
+}

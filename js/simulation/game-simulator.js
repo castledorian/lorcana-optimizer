@@ -192,12 +192,17 @@ export function simulateGameFromList(cardList, options = {}) {
 
     const hand = deckList.splice(0, 7);
     const toDiscard = mulliganFn(hand) || [];
+    const returned = [];
     toDiscard.forEach(card => {
         const idx = hand.indexOf(card);
-        if (idx !== -1) deckList.push(hand.splice(idx, 1)[0]);
+        if (idx !== -1) returned.push(hand.splice(idx, 1)[0]);
     });
-    shuffle(deckList, rng);
+    // Règle : on pioche d'abord les remplaçantes, puis les cartes remises sont mélangées au paquet.
     while (hand.length < 7 && deckList.length > 0) hand.push(deckList.shift());
+    if (returned.length) {
+        deckList.push(...returned);
+        shuffle(deckList, rng);
+    }
 
     const draw = (n = 1) => {
         for (let i = 0; i < n && deckList.length > 0; i++) hand.push(deckList.shift());

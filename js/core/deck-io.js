@@ -7,6 +7,7 @@
 // de doute elle est signalée (inconnue, ambiguë ou corrigée) au lieu d'être remplacée en silence.
 import { store } from '../store.js';
 import Deck from './deck.js';
+import { copyLimit } from './deck-rules.js';
 
 const LANGS = ['fr', 'en', 'de', 'it'];
 
@@ -176,8 +177,9 @@ export async function importDeckFromText(text, cardDB = store.cardDB) {
     }
 
     for (const [fullName, qty] of totals) {
-        if (qty > 4) result.warnings.push(`${fullName} : ${qty} exemplaires demandés, 4 maximum.`);
-        deck.addCard(fullName, Math.min(4, qty));
+        const limit = copyLimit(active.byName.get(fullName));
+        if (qty > limit) result.warnings.push(`${fullName} : ${qty} exemplaires demandés, ${limit} maximum.`);
+        deck.addCard(fullName, qty, limit);
     }
     result.total = deck.getTotalCards();
     if (result.total > 0 && result.total !== 60) result.warnings.push(`Le deck contient ${result.total} cartes (60 attendues).`);

@@ -2,6 +2,7 @@ import { store } from './store.js';
 import { registerRoute } from './router.js';
 import cardDB from './core/card-database.js';
 import Deck from './core/deck.js';
+import { copyLimit } from './core/deck-rules.js';
 import { createCardBrowserView } from './views/card-browser.js';
 import { createDeckBuilderView } from './views/deck-builder.js';
 import { createDeckAnalyzerView } from './views/deck-analyzer.js';
@@ -30,7 +31,7 @@ cardDB.load(store.language).then(() => {
         const shared = decodeDeck(new URLSearchParams(location.search).get('d'));
         if (shared) {
             const d = new Deck();
-            for (const { print, quantity } of shared) { const c = cardDB.getCardByPrint(print); if (c) d.addCard(c.fullName, quantity); }
+            for (const { print, quantity } of shared) { const c = cardDB.getCardByPrint(print); if (c) d.addCard(c.fullName, quantity, copyLimit(c)); }
             if (d.getTotalCards() > 0) store.currentDeck = d;
             history.replaceState(null, '', location.pathname + location.hash);
         }
@@ -44,6 +45,15 @@ cardDB.load(store.language).then(() => {
     metaStore.load().then(() => {
         store.emit('meta-loaded');
     });
+}).catch(err => {
+    // Sans les cartes rien ne fonctionne : on le dit, avec un moyen de réessayer.
+    console.error(err);
+    const box = document.createElement('div');
+    box.className = 'load-error';
+    box.setAttribute('role', 'alert');
+    box.innerHTML = '<p>Impossible de charger les cartes. Vérifiez votre connexion.</p><button type="button" class="btn btn--primary">Réessayer</button>';
+    box.querySelector('button').addEventListener('click', () => location.reload());
+    document.getElementById('app').before(box);
 });
 
 // Enregistrement des routes
