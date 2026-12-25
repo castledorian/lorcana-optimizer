@@ -2,14 +2,17 @@ import { store } from '../store.js';
 import { showToast } from '../ui/toast.js';
 import { compareCardsBySetDesc } from '../core/playability.js';
 import { createCardPool } from '../components/card-pool.js';
+import { filterPool } from '../core/pool-filter.js';
+import { colorOrder, colorSVGDataURIs, translations } from '../i18n.js';
 import { createDeckPanel } from '../components/deck-panel.js';
 import { createLanguageSelector } from '../components/language-selector.js';
 import { importDeckFromText, exportDeckToText } from '../core/deck-io.js';
 import Deck from '../core/deck.js';
 import metaStore from '../core/meta-store.js';
-import { buildCandidateDecks, toEngineCards, standings } from '../optimizer/meta-deck.js';
+import { buildCandidateDecks, toEngineCards, standings, rankWithFinal, margin } from '../optimizer/meta-deck.js';
 import { sourceLabel } from '../core/meta-decks.js';
 import { runTournament } from '../engine/simulate.js';
+import { copyLimit } from '../core/deck-rules.js';
 
 export function createDeckBuilderView() {
     const container = document.createElement('div');
@@ -22,7 +25,8 @@ export function createDeckBuilderView() {
 
     const topRow = document.createElement('div');
     topRow.className = 'toolbar toolbar--center';
-    topRow.appendChild(createLanguageSelector());
+    const languageSelector = createLanguageSelector();
+    topRow.appendChild(languageSelector);
 
     // Boutons Importer / Exporter
     const importBtn = document.createElement('button');
@@ -139,7 +143,7 @@ export function createDeckBuilderView() {
     metaArea.innerHTML = `
         <div class="meta-card" role="dialog" aria-label="Deck méta automatique">
             <h3>Deck méta automatique</h3>
-            <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Le meilleur taux de victoire donne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (toutes les cartes ne sont pas encore modélisées).</p>
+            <p class="meta-note">Pour chacune des 15 paires d'encres, un deck légal en Core est construit, puis les 15 decks s'affrontent dans le simulateur de parties. Les 4 meilleurs disputent ensuite une finale avec beaucoup plus de parties, qui désigne le deck proposé. Ce n'est pas la méta des joueurs : le résultat vaut ce que vaut le moteur (toutes les cartes ne sont pas encore modélisées).</p>
             <label class="meta-option"><input type="checkbox" class="meta-modelled" checked> Uniquement des cartes dont tout le texte est modélisé (résultats fiables, decks plus simples)</label>
             <label class="meta-option meta-real-option" hidden><input type="checkbox" class="meta-real" checked> <span class="meta-real-label"></span></label>
             <div class="meta-progress" hidden><div class="meta-progress-fill"></div></div>
@@ -174,7 +178,10 @@ export function createDeckBuilderView() {
     const loadMetaDeck = index => {
         const deck = new Deck();
         const db = store.cardDB;
-        metaDecks[index].entries.forEach(e => deck.addCard(db.translateFullName(e.fullName, 'en', db.language), e.quantity));
+        metaDecks[index].entries.forEach(e => {
+            const name = db.translateFullName(e.fullName, 'en', db.language);
+            deck.addCard(name, e.quantity, copyLimit(db.getCardById(name)));
+        });
         store.setDeck(deck);
         showToast('Deck chargé dans le Deck Builder');
         closeMeta();
@@ -203,19 +210,32 @@ export function createDeckBuilderView() {
             const names = metaDecks.map(d => d.real ? `Méta : ${d.real.archetype}` : d.inks.map(i => FR_INK[i] || i).join(' / '));
             const decks = metaDecks.map(d => toEngineCards(d, store.cardDB));
             metaStatus.textContent = 'Tournoi en cours…';
-            const { wins, games } = await runTournament(decks, {
-                // Même volume de parties qu'avec 15 decks (630), au moins 2 par paire (chacun commence une fois)
-                gamesPerPair: Math.max(2, 2 * Math.round(315 / (decks.length * (decks.length - 1) / 2))),
-                onProgress: ratio => { metaFill.style.width = `${Math.round(ratio * 100)}%`; }
+            // Poules : même volume qu'avec 15 decks (630 parties), au moins 2 par paire (chacun commence une fois),
+            // puis finale entre les 4 premiers avec beaucoup plus de parties pour ne pas couronner un coup de chance.
+            const gamesPerPair = Math.max(2, 2 * Math.round(315 / (decks.length * (decks.length - 1) / 2)));
+            const rounds = await runTournament(decks, {
+                gamesPerPair,
+                onProgress: ratio => { metaFill.style.width = `${Math.round(ratio * 70)}%`; }
             });
-            const ranking = standings(names, wins, games);
-            metaStatus.textContent = `${ranking[0].games} parties pour le meilleur deck. Écart de quelques points = simple hasard : seuls les grands écarts comptent.`;
+            let ranking = standings(names, rounds.wins, rounds.games);
+            const finalists = ranking.slice(0, 4).map(r => r.index);
+            metaStatus.textContent = 'Finale entre les 4 meilleurs…';
+            const final = await runTournament(finalists.map(i => decks[i]), {
+                gamesPerPair: 40, seed: 2,
+                onProgress: ratio => { metaFill.style.width = `${70 + Math.round(ratio * 30)}%`; }
+            });
+            ranking = rankWithFinal(ranking, rounds, finalists, final);
+            const [first, second] = ranking;
+            const close = first.final.winrate - second.final.winrate < first.final.margin;
+            metaStatus.textContent = `Finale : ${first.final.games} parties par deck, marge d'erreur ± ${Math.round(first.final.margin * 100)} points. ` +
+                (close ? 'Les premiers sont au coude à coude : essayez les deux.' : 'Le premier se détache nettement.');
             const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
             const hasReal = metaDecks.some(d => d.real);
             const realWr = d => !d.real ? '' : d.real.winrate != null ? `${d.real.winrate} %` : esc(d.real.criteria || '');
-            metaResults.innerHTML = `<table class="meta-table"><thead><tr><th>#</th><th>Deck</th><th>Victoires (simulées)</th>${hasReal ? '<th>Réel</th>' : ''}<th></th></tr></thead><tbody>${
-                ranking.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${Math.round(r.winrate * 100)} %</td>${hasReal ? `<td>${realWr(metaDecks[r.index])}</td>` : ''}<td><button type="button" class="clear-filters-btn" data-load="${r.index}">Charger</button></td></tr>`).join('')
-            }</tbody></table>`;
+            const pct = x => `${Math.round(x * 100)} %`;
+            metaResults.innerHTML = `<div class="table-wrap"><table class="meta-table"><thead><tr><th>#</th><th>Deck</th><th>Poules</th><th>Finale</th>${hasReal ? '<th>Réel</th>' : ''}<th></th></tr></thead><tbody>${
+                ranking.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td title="± ${Math.round(margin(r.winrate, r.games) * 100)} points">${pct(r.winrate)}</td><td>${r.final ? pct(r.final.winrate) : '—'}</td>${hasReal ? `<td>${realWr(metaDecks[r.index])}</td>` : ''}<td><button type="button" class="clear-filters-btn" data-load="${r.index}">Charger</button></td></tr>`).join('')
+            }</tbody></table></div>`;
         } catch (err) {
             console.error(err);
             metaStatus.textContent = 'Le tournoi a échoué : ' + (err.message || err);
@@ -249,26 +269,44 @@ export function createDeckBuilderView() {
         }
     });
 
-    // Recherche dans le pool (cartes jouables uniquement, même ordre que la liste)
-    const searchInput = cardPool.element.querySelector('input');
+    // Recherche et filtres du pool (cartes jouables uniquement, même ordre que la liste)
     let allCards = [];
-    let searchTimer = null;
-    const updatePool = (query = '') => {
+    const filter = { query: '', inks: new Set(), costs: new Set(), inkableOnly: false };
+    const updatePool = () => {
         if (!store.cardDB || !store.cardDB.ready) return;
-        const q = query.trim().toLowerCase();
-        const filtered = q ? allCards.filter(c => c.searchText && c.searchText.includes(q)) : allCards;
-        cardPool.renderPool(filtered);
+        cardPool.renderPool(filterPool(allCards, filter));
     };
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(searchTimer);
-            searchTimer = setTimeout(() => updatePool(e.target.value), 150);
+    cardPool.onSearch(value => { filter.query = value; updatePool(); });
+
+    const chip = (attrs, content) => `<button type="button" class="pool-chip" aria-pressed="false" ${attrs}>${content}</button>`;
+    const drawFilters = () => {
+        const names = translations[store.language].colorNames;
+        cardPool.filtersEl.innerHTML = `
+            <div class="pool-filter-row" role="group" aria-label="Encres">${colorOrder.map(c => chip(`data-ink="${c}" title="${names[c] || c}" aria-label="${names[c] || c}"`, `<img src="${colorSVGDataURIs[c]}" alt="">`)).join('')}</div>
+            <div class="pool-filter-row" role="group" aria-label="Coût">${[1, 2, 3, 4, 5, 6, 7].map(n => chip(`data-cost="${n}"`, n === 7 ? '7+' : n)).join('')}</div>
+            ${chip('data-inkable', 'Encrables')}`;
+        cardPool.filtersEl.querySelectorAll('.pool-chip').forEach(b => {
+            const { ink, cost } = b.dataset;
+            const on = ink ? filter.inks.has(ink) : cost ? filter.costs.has(Number(cost)) : filter.inkableOnly;
+            b.setAttribute('aria-pressed', String(on));
         });
-    }
+    };
+    cardPool.filtersEl.addEventListener('click', e => {
+        const b = e.target.closest('.pool-chip');
+        if (!b) return;
+        const toggle = (set, value) => { if (!set.delete(value)) set.add(value); return set.has(value); };
+        const on = b.dataset.ink ? toggle(filter.inks, b.dataset.ink)
+            : b.dataset.cost ? toggle(filter.costs, Number(b.dataset.cost))
+                : (filter.inkableOnly = !filter.inkableOnly);
+        b.setAttribute('aria-pressed', String(on));
+        updatePool();
+    });
+    drawFilters();
 
     const onDataLoaded = () => {
         allCards = store.cardDB.cards.filter(c => c.playable !== false).sort(compareCardsBySetDesc);
-        updatePool(searchInput ? searchInput.value : '');
+        drawFilters();
+        updatePool();
     };
     store.on('data-loaded', onDataLoaded);
     if (store.cardDB && store.cardDB.ready) onDataLoaded();
@@ -276,7 +314,7 @@ export function createDeckBuilderView() {
     const destroy = () => {
         store.off('data-loaded', onDataLoaded);
         store.off('deck-changed', updateJump);
-        clearTimeout(searchTimer);
+        languageSelector.destroy();
         if (cardPool && typeof cardPool.destroy === 'function') cardPool.destroy();
         if (deckPanel && typeof deckPanel.destroy === 'function') {
             deckPanel.destroy();

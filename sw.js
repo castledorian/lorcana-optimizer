@@ -1,6 +1,6 @@
 // Service worker de Lorcana Optimizer : installation sur téléphone et mode hors ligne.
 // VERSION doit être identique au ?v= de index.html (vérifié par tests/pwa.test.js).
-const VERSION = '2026121192';
+const VERSION = '2026122501';
 const SHELL_CACHE = `shell-${VERSION}`;
 const DATA_CACHE = 'data-v1';
 const ASSET_CACHE = 'assets-v1';
@@ -15,6 +15,12 @@ const SHELL = [
     'icons/icon-512.png',
     'icons/apple-touch-icon.png',
     'js/analyzers/card-performance-evaluator.js',
+    'js/analyzers/run.js',
+    'js/analyzers/tasks.js',
+    'js/analyzers/worker.js',
+    'js/core/card-fields.js',
+    'js/core/deck-rules.js',
+    'js/core/pool-filter.js',
     'js/analyzers/deck-analyzer.js',
     'js/components/card-grid.js',
     'js/components/card-pool.js',

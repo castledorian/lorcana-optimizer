@@ -1,9 +1,9 @@
 // js/views/deck-analyzer.js
 import { store } from '../store.js';
 import { analyzeDeck } from '../analyzers/deck-analyzer.js';
-import { evaluateCardPerformance } from '../analyzers/card-performance-evaluator.js';
-import { optimizeCopies } from '../optimizer/copy-optimizer.js';
-import { suggestReplacements } from '../optimizer/replacement-suggester.js';
+import { buildPayload, runAnalysis } from '../analyzers/run.js';
+import { cardInks, cardType } from '../core/card-fields.js';
+import { copyLimit } from '../core/deck-rules.js';
 import metaStore from '../core/meta-store.js';
 import Deck from '../core/deck.js';
 import { closestMetaDecks, sourceLabel } from '../core/meta-decks.js';
@@ -28,10 +28,12 @@ export function createDeckAnalyzerView() {
     const metaSection = makeSection('meta-section');
 
     let isDestroyed = false;
-    let simTimeoutId = null;
+    const running = new Set();   // calculs en cours dans des workers
+    const cancelAll = () => { running.forEach(job => job.cancel()); running.clear(); };
 
     function update() {
         if (isDestroyed) return;
+        cancelAll();   // le deck a changé : les calculs en cours ne le concernent plus
         const deck = store.currentDeck;
         if (!deck) {
             content.innerHTML = '<p class="notice">Deck non initialisé.</p>';
@@ -45,8 +47,8 @@ export function createDeckAnalyzerView() {
         // --- Simulation Monte Carlo ---
         simSection.innerHTML = `
             <h2 class="panel-title">Performance par carte</h2>
-            <p class="lead">Simulation Monte Carlo : à quelle fréquence chaque carte est jouée, encrée ou reste coincée en main.</p>
-            <div class="actions"><button id="run-simulation-btn" type="button" class="btn btn--primary">Lancer la simulation (500 parties)</button></div>
+            <p class="lead">Simulation Monte Carlo sur 2 000 parties : à quelle fréquence chaque carte est jouée, encrée ou reste coincée en main.</p>
+            <div class="actions"><button id="run-simulation-btn" type="button" class="btn btn--primary">Lancer la simulation (2 000 parties)</button></div>
             <div id="sim-results" class="table-wrap" aria-live="polite"></div>
         `;
         const runSimBtn = simSection.querySelector('#run-simulation-btn');
@@ -65,7 +67,7 @@ export function createDeckAnalyzerView() {
         optSection.innerHTML = `
             <h2 class="panel-title">Optimisation des quantités</h2>
             <p class="lead">Teste, carte par carte, combien d’exemplaires donnent les meilleurs résultats (Copy Optimizer).</p>
-            <div class="actions"><button id="run-optimizer-btn" type="button" class="btn btn--primary">Lancer l'optimisation (500 simulations par carte)</button></div>
+            <div class="actions"><button id="run-optimizer-btn" type="button" class="btn btn--primary">Lancer l'optimisation (1 500 simulations par variante)</button></div>
             <div id="opt-results" class="table-wrap" aria-live="polite"></div>
         `;
         replaceSection.innerHTML = `
@@ -188,7 +190,10 @@ export function createDeckAnalyzerView() {
         if (!meta || !store.cardDB?.ready) return;
         const db = store.cardDB;
         const deck = new Deck();
-        meta.entries.forEach(en => deck.addCard(db.translateFullName(en.fullName, 'en', db.language), en.quantity));
+        meta.entries.forEach(en => {
+            const name = db.translateFullName(en.fullName, 'en', db.language);
+            deck.addCard(name, en.quantity, copyLimit(db.getCardById(name)));
+        });
         store.setDeck(deck);
         showToast(`Deck méta « ${meta.archetype} » chargé`);
     });
@@ -197,59 +202,43 @@ export function createDeckAnalyzerView() {
         const colorSet = new Set();
         deck.cards.forEach(({ fullName }) => {
             const card = store.cardDB.getCardById(fullName);
-            if (card) {
-                card.color.split('-').forEach(c => {
-                    const trimmed = c.trim();
-                    if (['Amber', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Steel'].includes(trimmed)) {
-                        colorSet.add(trimmed);
-                    }
-                });
-            }
+            cardInks(card).forEach(ink => colorSet.add(ink));
         });
         return [...colorSet].sort();
     }
 
-    function runSimulation(deck, btn, resultsDiv) {
+    /** Lance un calcul en arrière-plan et affiche son résultat. */
+    async function runJob(task, deck, btn, resultsDiv, { busy, again, render, error }) {
         if (isDestroyed) return;
         btn.disabled = true;
-        btn.textContent = 'Simulation en cours… (quelques secondes)';
+        btn.textContent = busy;
         resultsDiv.innerHTML = '';
-        if (simTimeoutId) clearTimeout(simTimeoutId);
-        simTimeoutId = setTimeout(() => {
-            if (isDestroyed) return;
-            try {
-                const perfMap = evaluateCardPerformance(deck, store.cardDB, 500);
-                resultsDiv.innerHTML = renderPerformanceTable(perfMap, deck);
-            } catch (e) {
-                resultsDiv.innerHTML = '<p class="notice notice--error">Erreur lors de la simulation.</p>';
-                console.error(e);
-            }
-            btn.disabled = false;
-            btn.textContent = 'Relancer la simulation';
-            simTimeoutId = null;
-        }, 50);
+        const job = runAnalysis(task, buildPayload(task, deck, store.cardDB, { metaStore }),
+            ratio => { btn.textContent = `${busy} ${Math.round(ratio * 100)} %`; });
+        running.add(job);
+        try {
+            resultsDiv.innerHTML = render(await job.promise);
+        } catch (e) {
+            resultsDiv.innerHTML = `<p class="notice notice--error">${error}</p>`;
+            console.error(e);
+        }
+        running.delete(job);
+        btn.disabled = false;
+        btn.textContent = again;
     }
 
-    function runOptimizer(deck, btn, resultsDiv) {
-        if (isDestroyed) return;
-        btn.disabled = true;
-        btn.textContent = 'Optimisation en cours… (peut être long)';
-        resultsDiv.innerHTML = '';
-        if (simTimeoutId) clearTimeout(simTimeoutId);
-        simTimeoutId = setTimeout(() => {
-            if (isDestroyed) return;
-            try {
-                const results = optimizeCopies(deck, store.cardDB, 500);
-                resultsDiv.innerHTML = renderOptimizationResults(results);
-            } catch (e) {
-                resultsDiv.innerHTML = '<p class="notice notice--error">Erreur lors de l\'optimisation.</p>';
-                console.error(e);
-            }
-            btn.disabled = false;
-            btn.textContent = 'Relancer l\'optimisation';
-            simTimeoutId = null;
-        }, 50);
-    }
+    const runSimulation = (deck, btn, out) => runJob('performance', deck, btn, out, {
+        busy: 'Simulation en cours…', again: 'Relancer la simulation',
+        render: perfMap => renderPerformanceTable(perfMap, deck), error: 'Erreur lors de la simulation.'
+    });
+    const runOptimizer = (deck, btn, out) => runJob('optimize', deck, btn, out, {
+        busy: 'Optimisation en cours…', again: 'Relancer l\'optimisation',
+        render: renderOptimizationResults, error: 'Erreur lors de l\'optimisation.'
+    });
+    const runReplacements = (deck, btn, out) => runJob('replace', deck, btn, out, {
+        busy: 'Recherche en cours…', again: 'Relancer la recherche',
+        render: renderReplacements, error: 'Erreur lors de la recherche de remplacements.'
+    });
 
     function renderGameSection(deck) {
         const total = deck.getTotalCards();
@@ -288,23 +277,6 @@ export function createDeckAnalyzerView() {
         });
     }
 
-    function runReplacements(deck, btn, resultsDiv) {
-        btn.disabled = true;
-        btn.textContent = 'Recherche en cours…';
-        setTimeout(() => {
-            if (isDestroyed) return;
-            try {
-                const suggestions = suggestReplacements(deck, store.cardDB, { metaStore, maxSuggestions: 5, simulations: 300 });
-                resultsDiv.innerHTML = renderReplacements(suggestions);
-            } catch (e) {
-                resultsDiv.innerHTML = '<p class="notice notice--error">Erreur lors de la recherche de remplacements.</p>';
-                console.error(e);
-            }
-            btn.disabled = false;
-            btn.textContent = 'Relancer la recherche';
-        }, 50);
-    }
-
     // Écouteurs
     const onDeckChanged = update;
     const onDataLoaded = update;
@@ -317,7 +289,7 @@ export function createDeckAnalyzerView() {
 
     const destroy = () => {
         isDestroyed = true;
-        if (simTimeoutId) clearTimeout(simTimeoutId);
+        cancelAll();
         store.off('deck-changed', onDeckChanged);
         store.off('data-loaded', onDataLoaded);
     };
@@ -338,7 +310,7 @@ function renderPerformanceTable(perfMap, deck) {
     for (const [fullName, perf] of perfMap) {
         const card = store.cardDB.getCardById(fullName);
         const displayName = card ? card.fullName : fullName;
-        const isPlayable = card && card.type === 'Character';
+        const isPlayable = cardType(card) === 'Character';
         const playRate = isPlayable ? (perf.playRate * 100).toFixed(1) + ' %' : 'Non jouable';
         const inkRate = (perf.inkRate * 100).toFixed(1) + ' %';
         const deadRate = (perf.deadRate * 100).toFixed(1) + ' %';
@@ -355,7 +327,7 @@ function renderPerformanceTable(perfMap, deck) {
 
     return `
         <table class="data-table">
-            <caption>Une ligne par carte du deck, sur 500 parties simulées.</caption>
+            <caption>Une ligne par carte du deck, sur 2 000 parties simulées.</caption>
             <thead><tr><th scope="col">Carte</th><th scope="col">Taux de jeu</th><th scope="col">Taux d'encrage</th><th scope="col">Taux de carte morte</th><th scope="col" class="num">Copies jouées (moy.)</th></tr></thead>
             <tbody>${rows.join('')}</tbody>
         </table>
@@ -423,15 +395,15 @@ function renderOptimizationResults(optResults) {
             <th scope="row">${escapeHtml(displayName)}</th>
             <td class="num">${currentQty}</td>
             <td class="num accent">${item.bestQuantity}</td>
-            <td class="num">${best.avgLore.toFixed(1)}</td>
+            <td class="num">${best.avgTurns.toFixed(1)}</td>
             <td class="num">${(best.inkStability * 100).toFixed(1)} %</td>
             <td class="num">${best.score.toFixed(1)}</td>
         </tr>`;
     }
     return `<table class="data-table">
-        <thead><tr><th scope="col">Carte</th><th scope="col" class="num">Qté actuelle</th><th scope="col" class="num">Qté optimale</th><th scope="col" class="num">Lore moyen</th><th scope="col" class="num">Stabilité encre</th><th scope="col" class="num">Score</th></tr></thead>
+        <thead><tr><th scope="col">Carte</th><th scope="col" class="num">Qté actuelle</th><th scope="col" class="num">Qté optimale</th><th scope="col" class="num">Tour des 20 lore</th><th scope="col" class="num">Stabilité encre</th><th scope="col" class="num">Score</th></tr></thead>
         <tbody>${rows}</tbody></table>
-        <p class="fineprint">Score = lore moyen sur 10 tours + ½ lore au tour 6 + bonus de stabilité d'encre (×4). Les parties simulées sont identiques d'une variante à l'autre ; un changement n'est proposé que s'il gagne plus de 1 %.</p>`;
+        <p class="fineprint">Score = lore + 2 points par tour gagné pour atteindre 20 lore + ½ lore au tour 6 + bonus de stabilité d'encre (×4). Parties en solitaire, sans adversaire : pour juger une carte contre la méta, utilisez « Théorie & matchups ». Les parties simulées sont identiques d'une variante à l'autre ; un changement n'est proposé que s'il gagne plus de 1 %.</p>`;
 }
 
 function renderAnalysis(a) {

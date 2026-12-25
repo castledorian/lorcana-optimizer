@@ -6,14 +6,14 @@ const MAX_ENTRIES = 100;
 export function encodeDeck(entries) {
     return entries
         .filter(e => e.print != null && /^\d+$/.test(String(e.print)) && e.quantity > 0)
-        .map(e => `${e.print}.${Math.min(4, Math.round(e.quantity))}`)
+        .map(e => `${e.print}.${Math.min(99, Math.round(e.quantity))}`)
         .sort((a, b) => Number(a.split('.')[0]) - Number(b.split('.')[0]))
         .join(',');
 }
 
 /** Lit un code de partage ; renvoie null s'il est invalide. */
 export function decodeDeck(code) {
-    if (typeof code !== 'string' || !/^\d+\.[1-4](,\d+\.[1-4])*$/.test(code)) return null;
+    if (typeof code !== 'string' || !/^\d+\.[1-9]\d?(,\d+\.[1-9]\d?)*$/.test(code)) return null;
     const parts = code.split(',');
     if (parts.length > MAX_ENTRIES) return null;
     const seen = new Set(), out = [];

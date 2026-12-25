@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { raritySortRank } from '../core/rarity.js';
 import { compareCardsBySetDesc } from '../core/playability.js';
+import { filterPool } from '../core/pool-filter.js';
 import { createSearchBar } from '../components/search-bar.js';
 import { createLanguageSelector } from '../components/language-selector.js';
 import { createFiltersBar } from '../components/filters-bar.js';
@@ -25,7 +26,8 @@ export function createCardBrowserView() {
     let searchQuery = '';
     const onSearch = (q) => { searchQuery = q; applyFiltersAndRender(); };
     searchLangRow.appendChild(createSearchBar({ onSearch }));
-    searchLangRow.appendChild(createLanguageSelector());
+    const languageSelector = createLanguageSelector();
+    searchLangRow.appendChild(languageSelector);
     header.querySelector('.header-container').appendChild(searchLangRow);
 
     // Filtres
@@ -158,8 +160,7 @@ export function createCardBrowserView() {
 
         // Recherche textuelle
         if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            filtered = filtered.filter(c => c.searchText && c.searchText.includes(q));
+            filtered = filterPool(filtered, { query: searchQuery });
         }
 
         if (sortField === 'set') {
@@ -218,6 +219,8 @@ export function createCardBrowserView() {
 
     const destroy = () => {
         store.off('data-loaded', onDataLoaded);
+        languageSelector.destroy();
+        filters.destroy();
         if (modal && typeof modal.destroy === 'function') modal.destroy();
     };
 

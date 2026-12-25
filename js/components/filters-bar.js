@@ -247,7 +247,7 @@ export function createFiltersBar({ onFilterChange }) {
     container.querySelector('#sort').addEventListener('change', onFilterChange);
 
     // Mise à jour de la langue
-    store.on('language-changed', () => {
+    const onLanguage = () => {
         setGroup.querySelector('label').textContent = translations[store.language].filterSetLabel;
         sortGroup.querySelector('label').textContent = 'Tri'; // ou traduire si nécessaire
         const sortSelect = container.querySelector('#sort');
@@ -264,7 +264,12 @@ export function createFiltersBar({ onFilterChange }) {
             const key = btn.dataset.type;
             btn.textContent = translations[store.language][key];
         });
-    });
+    };
+    store.on('language-changed', onLanguage);
+    container.destroy = () => {
+        store.off('data-loaded', populateSets);
+        store.off('language-changed', onLanguage);
+    };
 
     return container;
 }

@@ -41,6 +41,8 @@ export function createLanguageSelector() {
         if (store.currentDeck) store.emit('deck-changed', store.currentDeck);
     });
     // Synchronise les autres sélecteurs de langue (plusieurs vues peuvent en afficher un).
-    store.on('language-changed', lang => { select.value = lang; });
+    const sync = lang => { select.value = lang; };
+    store.on('language-changed', sync);
+    container.destroy = () => store.off('language-changed', sync);
     return container;
 }

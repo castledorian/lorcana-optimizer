@@ -10,6 +10,7 @@ import { importDeckFromText } from '../core/deck-io.js';
 import { listVersions, saveVersion, deleteVersion, diffCards } from '../lab/versions.js';
 import { shareUrl } from '../lab/share.js';
 import Deck from '../core/deck.js';
+import { copyLimit } from '../core/deck-rules.js';
 import { replayMatch, keyMoments } from '../lab/replay.js';
 import { simulateHands, drawTable, isGoodHand } from '../lab/hands.js';
 import { matchupMatrix, overall, compareVersions, swapCard, cardContributions } from '../lab/stats.js';
@@ -163,7 +164,7 @@ export function createLabView() {
             if (!inCard) { out.innerHTML = '<p class="notice">Choisissez une carte existante à ajouter.</p>'; return; }
             const entries = swapCard(deck.cards, outName, inName);
             if (!entries) { out.innerHTML = '<p class="notice">Carte à retirer introuvable.</p>'; return; }
-            if ((entries.find(e => e.fullName === inName)?.quantity || 0) > 4) { out.innerHTML = '<p class="notice">Maximum 4 exemplaires par carte.</p>'; return; }
+            if ((entries.find(e => e.fullName === inName)?.quantity || 0) > copyLimit(inCard)) { out.innerHTML = `<p class="notice">Maximum ${copyLimit(inCard)} exemplaires de cette carte.</p>`; return; }
             busy = true; btn.disabled = true; out.innerHTML = '';
             try {
                 await db.ensureEnglish();
@@ -268,7 +269,7 @@ export function createLabView() {
             });
             body.querySelectorAll('[data-ver-load]').forEach(b => b.addEventListener('click', () => {
                 const v = listVersions().find(x => x.id === b.dataset.verLoad); if (!v) return;
-                const d = new Deck(); toLocal(v.cards).forEach(c => d.addCard(c.fullName, c.quantity));
+                const d = new Deck(); toLocal(v.cards).forEach(c => d.addCard(c.fullName, c.quantity, copyLimit(db.getCardById(c.fullName))));
                 store.setDeck(d);
             }));
             body.querySelectorAll('[data-ver-del]').forEach(b => b.addEventListener('click', () => { deleteVersion(b.dataset.verDel); draw(); }));
